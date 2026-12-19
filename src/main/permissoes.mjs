@@ -3,12 +3,27 @@
 // tela: os comandos saem pelo acesso da casa e o Solar recusa o que o morador não pode.
 //
 // Níveis: "oculto" (não vê), "ver" (vê o estado, não comanda) e "controlar".
-// Regras por chave: o aparelho (light.sala), o cômodo (area:banheiro) ou a casa toda (*). A regra
-// mais específica vale; na mesma especificidade, a do morador vence a dos conjuntos, e entre
-// conjuntos vale o nível mais alto.
+// Regras por chave: o aparelho (light.sala), o cômodo (area:banheiro), o tipo (tipo:luzes) ou a casa
+// toda (*). A regra mais específica vale (aparelho, cômodo, tipo, casa); na mesma especificidade, a do
+// morador vence a dos conjuntos, e entre conjuntos vale o nível mais alto.
 import { ler, escrever } from './executor.mjs';
 
 export const NIVEIS = ['oculto', 'ver', 'controlar'];
+
+// Tipos de aparelho, na ordem da tela (luzes por último). Uma regra "tipo:<id>" vale para todos do tipo.
+export const TIPOS = [
+  { id: 'fechaduras', nome: 'Fechaduras', dominios: ['lock'] },
+  { id: 'portas', nome: 'Portas e persianas', dominios: ['cover'] },
+  { id: 'clima', nome: 'Climatização', dominios: ['climate'] },
+  { id: 'ventiladores', nome: 'Ventiladores', dominios: ['fan'] },
+  { id: 'tomadas', nome: 'Tomadas e interruptores', dominios: ['switch', 'input_boolean'] },
+  { id: 'midia', nome: 'Som e TV', dominios: ['media_player'] },
+  { id: 'aspiradores', nome: 'Aspiradores', dominios: ['vacuum'] },
+  { id: 'sensores', nome: 'Sensores', dominios: ['sensor', 'binary_sensor'] },
+  { id: 'cenas', nome: 'Cenas e rotinas', dominios: ['scene', 'script'] },
+  { id: 'luzes', nome: 'Luzes', dominios: ['light'] },
+];
+export const tipoDe = (dominio) => TIPOS.find((t) => t.dominios.includes(dominio))?.id || 'outros';
 const ARQUIVO = 'permissoes.json';
 
 // Conjuntos que toda casa já tem, e o que cada perfil recebe enquanto o administrador não mexer.
@@ -56,12 +71,13 @@ export function regrasDe(p, morador) {
 
 const maior = (niveis) => niveis.reduce((a, b) => (NIVEIS.indexOf(b) > NIVEIS.indexOf(a) ? b : a), 'oculto');
 
-// Nível de um morador num aparelho. item: { id, comodo }.
+// Nível de um morador num aparelho. item: { id, comodo, dominio }.
 export function nivel(p, morador, item) {
   if (!morador) return 'oculto';
   if (morador.perfil === 'admin') return 'controlar';
   const { conjuntos, regras } = regrasDe(p, morador);
-  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, '*'].filter(Boolean);
+  const dominio = item.dominio || String(item.id).split('.')[0];
+  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(dominio)}`, '*'].filter(Boolean);
   for (const k of chaves) {
     if (regras[k]) return regras[k];
     const dosConjuntos = conjuntos.map((id) => p.conjuntos.find((c) => c.id === id)?.regras?.[k]).filter(Boolean);

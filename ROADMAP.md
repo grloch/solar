@@ -20,7 +20,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
 - [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
 - [x] Tela Casa própria (a central pela API WebSocket, `central.mjs`): moradores em casa/fora, cômodos com cartões que ligam e desligam ao vivo; a interface do HA foi para "Avançado" (2026-12-19)
-- [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
+- [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/tipo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

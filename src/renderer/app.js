@@ -375,11 +375,13 @@ const NIVEIS = ['oculto', 'ver', 'controlar'];
 let disp = null; // o que veio do programa
 let perm = null; // cópia em edição: { conjuntos, moradores: { id: { conjuntos, regras } } }
 let alvo = '';   // '' (só a lista), 'm:<id>' (morador) ou 'c:<id>' (conjunto)
+let agrupar = 'tipo'; // 'tipo' (luzes por último) ou 'comodo'
+const tipoDe = (dominio) => disp.tipos.find((t) => t.dominios.includes(dominio))?.id || 'outros';
 
 // Mesma conta do programa (permissoes.mjs), só para mostrar na tela o que fica valendo.
 function nivelEfetivo(moradorId, item) {
   const m = perm.moradores[moradorId];
-  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, '*'].filter(Boolean);
+  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(item.dominio)}`, '*'].filter(Boolean);
   for (const k of chaves) {
     if (m.regras[k]) return { nivel: m.regras[k], de: 'deste morador' };
     const achados = m.conjuntos.map((id) => perm.conjuntos.find((c) => c.id === id)).filter((c) => c?.regras?.[k]);
@@ -404,25 +406,62 @@ function fica(item) {
   const r = nivelEfetivo(alvo.slice(2), item);
   return `<span class="fica">Fica: ${NIVEL_ROTULO[r.nivel]}${r.de ? ` (${esc(r.de)})` : ''}</span>`;
 }
+// Grupos da lista: por tipo (na ordem de TIPOS, luzes por último) ou por cômodo. Cada grupo traz a
+// chave da regra que vale para ele inteiro (tipo:<id> ou area:<id>).
+function gruposDaLista() {
+  const itens = disp.comodos.flatMap((c) => c.itens.map((i) => ({ ...i, comodoNome: c.id ? c.nome : '' })));
+  if (agrupar === 'comodo')
+    return disp.comodos.map((c) => ({ nome: c.nome, chave: c.id ? `area:${c.id}` : '', itens: itens.filter((i) => i.comodo === c.id) }));
+  const grupos = [...disp.tipos, { id: 'outros', nome: 'Outros', dominios: [] }].map((t) => ({
+    nome: t.nome,
+    chave: t.id === 'outros' ? '' : `tipo:${t.id}`,
+    itens: itens.filter((i) => tipoDe(i.dominio) === t.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+  }));
+  return grupos.filter((g) => g.itens.length);
+}
 function desenharDispositivos() {
-  const editando = Boolean(alvo);
   $('#disp-acoes').hidden = !disp.admin;
-  if (!editando) {
-    $('#disp-lista').innerHTML = disp.comodos.map((c) => `
-      <section class="disp-comodo"><h3>${esc(c.nome)}</h3>
-        ${c.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span><span class="sub">${esc(textoEstado(i))}</span><span class="nivel ${i.nivel}">${NIVEL_ROTULO[i.nivel]}</span><span></span></div>`).join('')}
-      </section>`).join('') || '<p class="vazio">Nenhum aparelho.</p>';
+  $$('#disp-agrupar button').forEach((b) => b.classList.toggle('ativo', b.dataset.agrupar === agrupar));
+  const grupos = gruposDaLista();
+  if (!grupos.length) {
+    $('#disp-lista').innerHTML = '<p class="vazio">A casa ainda não tem aparelhos. Eles aparecem aqui assim que forem adicionados à central.</p>';
     return;
   }
-  $('#disp-lista').innerHTML = `
-    <div class="disp-linha cabeca"><span>Aparelho</span><span>Estado</span><span>Regra</span><span></span></div>
-    <div class="disp-linha todos"><span>Todos os aparelhos da casa</span><span></span>${seletor('*')}<span></span></div>
-    ${disp.comodos.map((c) => `
+  const comodoCol = (i) => `<span class="sub">${agrupar === 'tipo' ? esc(i.comodoNome || '—') : ''}</span>`;
+  const cabeca = (ultima) => `<div class="disp-linha cabeca"><span>Aparelho</span><span>${agrupar === 'tipo' ? 'Cômodo' : ''}</span><span>Estado</span><span>${ultima}</span><span></span></div>`;
+  if (!alvo) {
+    $('#disp-lista').innerHTML =
+      cabeca('Acesso') +
+      grupos
+        .map(
+          (g) => `
+        <section class="disp-comodo">
+          <div class="disp-linha comodo-linha"><span>${esc(g.nome)}</span><span></span><span></span><span></span><span></span></div>
+          ${g.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span>${comodoCol(i)}<span class="sub">${esc(textoEstado(i))}</span><span class="nivel ${i.nivel}">${NIVEL_ROTULO[i.nivel]}</span><span></span></div>`).join('')}
+        </section>`,
+        )
+        .join('');
+    return;
+  }
+  $('#disp-lista').innerHTML =
+    cabeca('Regra') +
+    `<div class="disp-linha todos"><span>Todos os aparelhos da casa</span><span></span><span></span>${seletor('*')}<span></span></div>` +
+    grupos
+      .map(
+        (g) => `
       <section class="disp-comodo">
-        <div class="disp-linha comodo-linha"><span>${esc(c.nome)}${c.id ? '' : ' <small class="sub">(sem cômodo)</small>'}</span><span></span>${c.id ? seletor(`area:${c.id}`) : '<span></span>'}<span></span></div>
-        ${c.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span><span class="sub">${esc(textoEstado(i))}</span>${seletor(i.id)}${fica(i)}</div>`).join('')}
-      </section>`).join('')}`;
+        <div class="disp-linha comodo-linha"><span>${esc(g.nome)}</span><span></span><span></span>${g.chave ? seletor(g.chave) : '<span></span>'}<span></span></div>
+        ${g.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span>${comodoCol(i)}<span class="sub">${esc(textoEstado(i))}</span>${seletor(i.id)}${fica(i)}</div>`).join('')}
+      </section>`,
+      )
+      .join('');
 }
+$('#disp-agrupar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-agrupar]');
+  if (!b) return;
+  agrupar = b.dataset.agrupar;
+  desenharDispositivos();
+});
 function desenharAlvos() {
   const opcoes = ['<option value="">Ninguém (só ver a lista)</option>'];
   if (disp.moradores.length) opcoes.push(`<optgroup label="Moradores">${disp.moradores.map((m) => `<option value="m:${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</optgroup>`);

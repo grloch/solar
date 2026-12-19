@@ -13,7 +13,7 @@ import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha, comWebSocket } from './ha.mjs';
-import { lerPermissoes, salvarPermissoes, regrasDe, nivel } from './permissoes.mjs';
+import { lerPermissoes, salvarPermissoes, regrasDe, nivel, TIPOS } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
@@ -334,11 +334,11 @@ ipcMain.handle('dispositivos:ler', async () => {
     const { p, eu } = await contexto();
     const admin = eu?.perfil === 'admin';
     const comodos = comNivel(painel.comodos, p, eu, { todos: admin });
-    if (!admin) return { ok: true, admin: false, comodos };
+    if (!admin) return { ok: true, admin: false, comodos, tipos: TIPOS };
     const moradores = moradoresCache
       .filter((m) => m.perfil !== 'admin')
       .map((m) => ({ id: m.id, nome: m.nome, perfil: m.perfil, ...regrasDe(p, m) }));
-    return { ok: true, admin: true, comodos, moradores, conjuntos: p.conjuntos };
+    return { ok: true, admin: true, comodos, moradores, conjuntos: p.conjuntos, tipos: TIPOS };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

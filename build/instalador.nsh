@@ -1,20 +1,35 @@
 ﻿; Instalador do Solar (Windows): ganchos do electron-builder.
-; 1. Solar aberto: pede para fechar (pelo próprio Solar, que desliga a casa antes de sair; matar o
-;    processo deixaria os contêineres rodando).
+; 1. Solar aberto: o instalador fecha sozinho. Primeiro pede (como o X da janela), para o Solar desligar
+;    a casa antes de sair; se em 90 s ele não fechou, encerra à força (a casa para quando o Solar abrir
+;    e fechar de novo).
 ; 2. Já instalado: reparar (mantém a casa e os dados) ou instalar do zero (apaga tudo). Quem apaga a
 ;    casa é o próprio Solar ao abrir, porque só ele sabe onde ela roda (este computador, WSL ou SSH):
 ;    o instalador deixa o pedido em %APPDATA%\Solar\pedido-do-instalador.txt.
 
 ; Sem rótulos: o electron-builder insere a checagem mais de uma vez na mesma seção.
 !macro solarEsperarFechar
-  ${Do}
-    ${nsProcess::FindProcess} "Solar.exe" $R0
-    ${If} $R0 != 0
-      ${Break}
-    ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O Solar está aberto.$\r$\n$\r$\nFeche o Solar (o X da janela ou Sair, na bandeja). Ele desliga a casa antes de fechar.$\r$\n$\r$\nDepois clique em Repetir." IDRETRY +2
-    Quit
-  ${Loop}
+  ${nsProcess::FindProcess} "Solar.exe" $R0
+  ${If} $R0 == 0
+    DetailPrint "Fechando o Solar (ele desliga a casa antes de sair)..."
+    nsExec::Exec 'taskkill /IM Solar.exe'
+    Pop $R2
+    StrCpy $R1 0
+    ${Do}
+      Sleep 1000
+      ${nsProcess::FindProcess} "Solar.exe" $R0
+      ${If} $R0 != 0
+        ${Break}
+      ${EndIf}
+      IntOp $R1 $R1 + 1
+      ${If} $R1 >= 90
+        DetailPrint "O Solar não fechou: encerrando à força."
+        nsExec::Exec 'taskkill /F /T /IM Solar.exe'
+        Pop $R2
+        Sleep 2000
+        ${Break}
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
 !macroend
 
 !macro customCheckAppRunning
@@ -29,8 +44,6 @@
       Goto solar_fim
     ${EndIf}
   !endif
-  !insertmacro solarEsperarFechar
-
   ReadRegStr $R1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $R1 == ""
     ReadRegStr $R1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -54,5 +67,6 @@
       FileWrite $R3 $R2
       FileClose $R3
   ${EndIf}
+  !insertmacro solarEsperarFechar
   solar_fim:
 !macroend

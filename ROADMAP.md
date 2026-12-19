@@ -16,7 +16,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Segredos por morador (`segredos/<id>.json`, 600): só o próprio morador grava; o administrador vê só se estão preenchidos
 - [x] Sem a barra do sistema (como o Spotify): a tela vai até o topo e os botões de janela ficam por cima, na cor do fundo; no Mac, as bolinhas sobre a lateral (2026-12-19)
 - [x] Casa sob o Solar: abrir liga os contêineres, fechar (ou Sair) para todos; sem "restart" no Docker (2026-12-19)
-- [x] Instalador do Windows: pede para fechar o Solar aberto; já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
+- [x] Instalador do Windows: fecha o Solar aberto sozinho (pede e, em 90 s, força); já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
 - [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
 - [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
 - [x] Tela Casa própria (a central pela API WebSocket, `central.mjs`): moradores em casa/fora, cômodos com cartões que ligam e desligam ao vivo; a interface do HA foi para "Avançado" (2026-12-19)

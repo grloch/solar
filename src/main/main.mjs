@@ -12,7 +12,8 @@ import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
-import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha } from './ha.mjs';
+import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha, comWebSocket } from './ha.mjs';
+import { lerPermissoes, salvarPermissoes, regrasDe, nivel } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
@@ -185,6 +186,38 @@ async function atualizarCasaSePreciso() {
   }
 }
 
+// ---------- Sessão: quem está usando o Solar ----------
+// Cada morador entra com o login dele (o mesmo da central). O que ele vê e comanda segue as
+// permissões (permissoes.mjs); o que é de administrador é barrado aqui, não só escondido na tela.
+let moradoresCache = null;
+let permissoesCache = null;
+async function contexto() {
+  const c = lerConfig();
+  if (!moradoresCache) moradoresCache = await lerMoradores(c.destino);
+  if (!permissoesCache) permissoesCache = await lerPermissoes(c.destino);
+  const s = c?.sessao;
+  const m = s && moradoresCache.find((x) => x.id === s.moradorId);
+  const eu = m || (s ? { id: s.moradorId, nome: s.nome, perfil: s.perfil } : null);
+  return { p: permissoesCache, eu };
+}
+async function souAdmin() {
+  if (!lerConfig()?.instalado) return true; // instalação: quem instala é o administrador
+  return (await contexto()).eu?.perfil === 'admin';
+}
+// Canal só de administrador.
+function soAdmin(canal, fn) {
+  ipcMain.handle(canal, async (...a) => {
+    if (!(await souAdmin())) throw new Error('Só um administrador pode fazer isso.');
+    return fn(...a);
+  });
+}
+// Os aparelhos com o nível de quem está usando; os ocultos saem (o administrador vê todos).
+function comNivel(comodos, p, eu, { todos = false } = {}) {
+  return comodos
+    .map((c) => ({ ...c, itens: c.itens.map((i) => ({ ...i, nivel: nivel(p, eu, i) })).filter((i) => todos || i.nivel !== 'oculto') }))
+    .filter((c) => c.itens.length);
+}
+
 // ---------- IPC ----------
 
 const semSegredos = (c) => {
@@ -208,12 +241,12 @@ ipcMain.handle('licenca:conferir', () => conferirLicenca());
 ipcMain.handle('ambiente:detectar', (_e, destino) => detectar(destino));
 ipcMain.handle('ambiente:preparar', (_e, destino, falta) => preparar(destino, falta));
 
-ipcMain.handle('env:campos', async () => {
+soAdmin('env:campos', async () => {
   const c = lerConfig();
   return camposParaTela(c?.instalado ? await pilha.lerEnvDaCasa(c.destino) : {});
 });
 // Junta o .env colado e os campos digitados ao .env da casa e reaplica os contêineres.
-ipcMain.handle('env:salvar', async (_e, { colado, valores }) => {
+soAdmin('env:salvar', async (_e, { colado, valores }) => {
   const c = lerConfig();
   // O pessoal (e-mail, agenda, chat...) é de cada morador: fica fora do .env da casa.
   const daCasa = Object.fromEntries(Object.entries(lerEnv(colado)).filter(([k]) => !CHAVES_PESSOAIS.includes(k)));
@@ -247,13 +280,13 @@ ipcMain.handle('instalar', async (_e, dados) => {
   }
 });
 
-ipcMain.handle('pilha:status', () => { const c = lerConfig(); return c?.instalado ? pilha.status(c.destino) : { servicos: [] }; });
-ipcMain.handle('pilha:acao', async (_e, qual, servico) => {
+soAdmin('pilha:status', () => { const c = lerConfig(); return c?.instalado ? pilha.status(c.destino) : { servicos: [] }; });
+soAdmin('pilha:acao', async (_e, qual, servico) => {
   const c = lerConfig();
   const r = await pilha.acao(c.destino, qual, servico);
   return { ok: r.codigo === 0, saida: [r.saida, r.erro].filter(Boolean).join('\n') };
 });
-ipcMain.handle('pilha:atualizar', async () => {
+soAdmin('pilha:atualizar', async () => {
   const c = lerConfig();
   try {
     await pilha.instalar(c.destino, {}, (t) => enviar('instalar:log', t));
@@ -263,41 +296,92 @@ ipcMain.handle('pilha:atualizar', async () => {
   }
 });
 
-ipcMain.handle('moradores:ler', async () => {
+soAdmin('moradores:ler', async () => {
   const c = lerConfig();
   return moradoresParaTela(c?.instalado ? await lerMoradores(c.destino) : [], c?.haDonoId);
 });
-ipcMain.handle('moradores:salvar', (_e, daTela) => salvarMoradoresCasa(daTela));
+soAdmin('moradores:salvar', async (_e, daTela) => {
+  const r = await salvarMoradoresCasa(daTela);
+  moradoresCache = null;
+  return r;
+});
 
 // Tela Casa do Solar: a central (HA) pela API, sem a interface dela.
 ipcMain.handle('casa:painel', async () => {
   try {
-    return { ok: true, ...(await central.painel()) };
+    const painel = await central.painel();
+    const { p, eu } = await contexto();
+    return { ok: true, moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
 });
 ipcMain.handle('casa:comando', async (_e, entityId) => {
   try {
+    const { p, eu } = await contexto();
+    if (nivel(p, eu, { id: entityId, comodo: central.comodoDoAparelho(entityId) }) !== 'controlar')
+      return { ok: false, mensagem: 'Você não tem permissão para comandar este aparelho.' };
     await central.comando(entityId);
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
 });
-ipcMain.handle('casa:entrar', async (_e, { usuario, senha }) => {
-  const c = lerConfig();
+// Página Dispositivos: o morador vê os dele com o nível; o administrador vê todos e as permissões.
+ipcMain.handle('dispositivos:ler', async () => {
   try {
-    const tokens = await entrarComSenha(c.haUrl, String(usuario || '').trim().toLowerCase(), senha || '');
-    salvarSegredos({ refresh_token: tokens.refresh_token });
-    salvarConfig({ haUsuario: String(usuario).trim().toLowerCase(), haClientId: tokens.clientId });
-    central.desconectar();
-    return { ok: true };
+    const painel = await central.painel();
+    const { p, eu } = await contexto();
+    const admin = eu?.perfil === 'admin';
+    const comodos = comNivel(painel.comodos, p, eu, { todos: admin });
+    if (!admin) return { ok: true, admin: false, comodos };
+    const moradores = moradoresCache
+      .filter((m) => m.perfil !== 'admin')
+      .map((m) => ({ id: m.id, nome: m.nome, perfil: m.perfil, ...regrasDe(p, m) }));
+    return { ok: true, admin: true, comodos, moradores, conjuntos: p.conjuntos };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
 });
-ipcMain.handle('vista:mostrar', (_e, qual, limites) => mostrarVista(qual, limites));
+soAdmin('permissoes:salvar', async (_e, novas) => {
+  try {
+    permissoesCache = await salvarPermissoes(lerConfig().destino, novas);
+    return { ok: true, mensagem: 'Permissões salvas.' };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+
+// Entrar no Solar com o login da central: confere a senha na central (sem a tela dela) e descobre
+// de qual morador é. Administrador: o acesso dele passa a ser o acesso da casa.
+ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
+  const c = lerConfig();
+  try {
+    const login = String(usuario || '').trim().toLowerCase();
+    const tokens = await entrarComSenha(c.haUrl, login, senha || '');
+    const quem = await comWebSocket(c.haUrl, tokens.access_token, (ws) => ws({ type: 'auth/current_user' }));
+    moradoresCache = await lerMoradores(c.destino);
+    const m = moradoresCache.find((x) => x.ha_user_id === quem.id) || moradoresCache.find((x) => (x.usuario_ha || '').toLowerCase() === login);
+    if (!m && !quem.is_admin) throw new Error('Este login não é de nenhum morador da casa.');
+    const perfil = m?.perfil || 'admin';
+    if (perfil === 'admin') {
+      salvarSegredos({ refresh_token: tokens.refresh_token });
+      salvarConfig({ haUsuario: login, haClientId: tokens.clientId });
+      central.desconectar();
+    }
+    const sessao = { moradorId: m?.id || '', nome: m?.nome || quem.name, perfil };
+    salvarConfig({ sessao });
+    return { ok: true, sessao };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('sessao:sair', () => {
+  salvarConfig({ sessao: null });
+  mostrarVista(null);
+  return true;
+});
+ipcMain.handle('vista:mostrar', async (_e, qual, limites) => mostrarVista(qual && (await souAdmin()) ? qual : null, limites));
 ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
 ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.handle('atualizacao:instalar', async () => {
@@ -306,7 +390,7 @@ ipcMain.handle('atualizacao:instalar', async () => {
 });
 
 // Esquecer a casa neste computador (os contêineres e os dados no destino ficam).
-ipcMain.handle('casa:esquecer', async () => {
+soAdmin('casa:esquecer', async () => {
   const { response } = await dialog.showMessageBox(janela, {
     type: 'warning',
     buttons: ['Cancelar', 'Esquecer'],
@@ -383,7 +467,14 @@ async function atenderInstalador() {
 }
 
 app.whenReady().then(async () => {
-  central.iniciarCentral({ mudou: (item) => enviar('casa:item', item), precisaEntrar: () => pedirEntrada() });
+  central.iniciarCentral({
+    mudou: async (item) => {
+      const { p, eu } = await contexto();
+      const n = item.dominio === 'person' ? 'ver' : nivel(p, eu, item);
+      if (n !== 'oculto') enviar('casa:item', { ...item, nivel: n });
+    },
+    precisaEntrar: () => pedirEntrada(),
+  });
   criarBandeja();
   criarJanela();
   iniciarAtualizacao();

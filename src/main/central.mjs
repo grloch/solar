@@ -16,6 +16,7 @@ let conectando = null;
 let id = 0;
 const pendentes = new Map();
 const estados = new Map();
+const comodoDe = new Map(); // entity_id -> área (para as permissões por cômodo)
 let avisos = { mudou: () => {}, precisaEntrar: () => {} };
 
 export function iniciarCentral(callbacks) {
@@ -88,7 +89,7 @@ function abrir(url, token) {
         const novo = m.event.data.new_state;
         if (!novo) return;
         estados.set(novo.entity_id, novo);
-        if (MOSTRAR.includes(dominio(novo.entity_id)) || dominio(novo.entity_id) === 'person') avisos.mudou(resumo(novo));
+        if (MOSTRAR.includes(dominio(novo.entity_id)) || dominio(novo.entity_id) === 'person') avisos.mudou({ ...resumo(novo), comodo: comodoDe.get(novo.entity_id) || '' });
         return;
       }
       const p = pendentes.get(m.id);
@@ -143,7 +144,8 @@ export async function painel() {
     if (r && (r.hidden_by || r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
     if (r && (INTERNAS.includes(r.platform) || r.unique_id === 'solar_casa_vazia')) continue; // coisas da própria central
     const area = r?.area_id || (r?.device_id && areaDoAparelho.get(r.device_id)) || '';
-    (comodos.get(area) || outros).itens.push(resumo(e, r));
+    comodoDe.set(e.entity_id, comodos.has(area) ? area : '');
+    (comodos.get(area) || outros).itens.push({ ...resumo(e, r), comodo: comodos.has(area) ? area : '' });
   }
   const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
   const lista2 = [...comodos.values(), outros].filter((c) => c.itens.length).sort((a, b) => (a.id === '') - (b.id === '') || ordenar(a, b));
@@ -155,6 +157,8 @@ export async function painel() {
 const ordem = (i) => (['scene', 'script'].includes(i.dominio) ? 0 : ['sensor', 'binary_sensor'].includes(i.dominio) ? 2 : 1);
 
 // Toque num aparelho: o comando certo para cada tipo.
+export const comodoDoAparelho = (entityId) => comodoDe.get(entityId) || '';
+
 export async function comando(entityId) {
   await conectar();
   const dom = dominio(entityId);

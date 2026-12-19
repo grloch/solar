@@ -291,6 +291,7 @@ async function abrirAba(aba) {
   if (aba === 'docs' && !$('#docs').src) $('#docs').src = await chamar('docs:url');
   if (aba === 'sobre') desenharSobre();
   if (aba === 'casa' && !precisaEntrar) carregarCasa();
+  if (aba === 'dispositivos') carregarDispositivos();
 }
 $$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 
@@ -324,7 +325,7 @@ function cartao(i) {
     const valor = i.disponivel ? (Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : i.estado) : '—';
     return `<div class="${classes}" data-id="${esc(i.id)}"><span class="nome">${esc(i.nome)}</span><span class="valor">${esc(valor)}<small>${esc(i.unidade)}</small></span></div>`;
   }
-  const tag = ACIONAVEIS.includes(i.dominio) && i.disponivel ? 'button' : 'div';
+  const tag = ACIONAVEIS.includes(i.dominio) && i.disponivel && i.nivel !== 'ver' ? 'button' : 'div';
   return `<${tag} class="${classes}" data-id="${esc(i.id)}" data-dominio="${i.dominio}" data-estado="${esc(i.estado)}"><span class="nome">${esc(i.nome)}</span><span class="estado">${esc(textoEstado(i))}</span></${tag}>`;
 }
 const itensCasa = new Map();
@@ -368,26 +369,187 @@ $('#comodos').addEventListener('click', async (e) => {
 });
 
 // A interface da central (HA) é uma vista do próprio programa, sobre a área da aba Avançado.
+// ---------- Dispositivos e permissões ----------
+const NIVEL_ROTULO = { oculto: 'Não vê', ver: 'Só vê', controlar: 'Controla' };
+const NIVEIS = ['oculto', 'ver', 'controlar'];
+let disp = null; // o que veio do programa
+let perm = null; // cópia em edição: { conjuntos, moradores: { id: { conjuntos, regras } } }
+let alvo = '';   // '' (só a lista), 'm:<id>' (morador) ou 'c:<id>' (conjunto)
+
+// Mesma conta do programa (permissoes.mjs), só para mostrar na tela o que fica valendo.
+function nivelEfetivo(moradorId, item) {
+  const m = perm.moradores[moradorId];
+  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, '*'].filter(Boolean);
+  for (const k of chaves) {
+    if (m.regras[k]) return { nivel: m.regras[k], de: 'deste morador' };
+    const achados = m.conjuntos.map((id) => perm.conjuntos.find((c) => c.id === id)).filter((c) => c?.regras?.[k]);
+    if (achados.length) {
+      const c = achados.reduce((a, b) => (NIVEIS.indexOf(b.regras[k]) > NIVEIS.indexOf(a.regras[k]) ? b : a));
+      return { nivel: c.regras[k], de: c.nome };
+    }
+  }
+  return { nivel: 'oculto', de: '' };
+}
+function regrasDoAlvo() {
+  if (alvo.startsWith('m:')) return perm.moradores[alvo.slice(2)].regras;
+  if (alvo.startsWith('c:')) return perm.conjuntos.find((c) => c.id === alvo.slice(2))?.regras;
+  return null;
+}
+function seletor(chave) {
+  const atual = regrasDoAlvo()[chave] || '';
+  return `<select data-regra="${esc(chave)}"><option value="">Herdar</option>${NIVEIS.map((n) => `<option value="${n}" ${atual === n ? 'selected' : ''}>${NIVEL_ROTULO[n]}</option>`).join('')}</select>`;
+}
+function fica(item) {
+  if (!alvo.startsWith('m:')) return '';
+  const r = nivelEfetivo(alvo.slice(2), item);
+  return `<span class="fica">Fica: ${NIVEL_ROTULO[r.nivel]}${r.de ? ` (${esc(r.de)})` : ''}</span>`;
+}
+function desenharDispositivos() {
+  const editando = Boolean(alvo);
+  $('#disp-acoes').hidden = !disp.admin;
+  if (!editando) {
+    $('#disp-lista').innerHTML = disp.comodos.map((c) => `
+      <section class="disp-comodo"><h3>${esc(c.nome)}</h3>
+        ${c.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span><span class="sub">${esc(textoEstado(i))}</span><span class="nivel ${i.nivel}">${NIVEL_ROTULO[i.nivel]}</span><span></span></div>`).join('')}
+      </section>`).join('') || '<p class="vazio">Nenhum aparelho.</p>';
+    return;
+  }
+  $('#disp-lista').innerHTML = `
+    <div class="disp-linha cabeca"><span>Aparelho</span><span>Estado</span><span>Regra</span><span></span></div>
+    <div class="disp-linha todos"><span>Todos os aparelhos da casa</span><span></span>${seletor('*')}<span></span></div>
+    ${disp.comodos.map((c) => `
+      <section class="disp-comodo">
+        <div class="disp-linha comodo-linha"><span>${esc(c.nome)}${c.id ? '' : ' <small class="sub">(sem cômodo)</small>'}</span><span></span>${c.id ? seletor(`area:${c.id}`) : '<span></span>'}<span></span></div>
+        ${c.itens.map((i) => `<div class="disp-linha"><span>${esc(i.nome)}</span><span class="sub">${esc(textoEstado(i))}</span>${seletor(i.id)}${fica(i)}</div>`).join('')}
+      </section>`).join('')}`;
+}
+function desenharAlvos() {
+  const opcoes = ['<option value="">Ninguém (só ver a lista)</option>'];
+  if (disp.moradores.length) opcoes.push(`<optgroup label="Moradores">${disp.moradores.map((m) => `<option value="m:${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</optgroup>`);
+  if (perm.conjuntos.length) opcoes.push(`<optgroup label="Conjuntos">${perm.conjuntos.map((c) => `<option value="c:${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</optgroup>`);
+  $('#disp-alvo').innerHTML = opcoes.join('');
+  $('#disp-alvo').value = alvo;
+  const caixa = $('#disp-conjuntos');
+  if (alvo.startsWith('m:')) {
+    const m = perm.moradores[alvo.slice(2)];
+    caixa.hidden = false;
+    caixa.innerHTML = `<b>Conjuntos deste morador</b> <small>O nível mais alto entre os conjuntos vale; as regras abaixo são exceções só dele.</small>
+      <div class="checks">${perm.conjuntos.map((c) => `<label><input type="checkbox" data-conjunto="${esc(c.id)}" ${m.conjuntos.includes(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('') || '<span class="sub">Nenhum conjunto criado.</span>'}</div>`;
+  } else if (alvo.startsWith('c:')) {
+    const c = perm.conjuntos.find((x) => x.id === alvo.slice(2));
+    const quem = disp.moradores.filter((m) => perm.moradores[m.id].conjuntos.includes(c.id)).map((m) => m.nome);
+    caixa.hidden = false;
+    caixa.innerHTML = `<div class="checks"><label>Nome<input id="conjunto-renomear" class="curto" value="${esc(c.nome)}"></label>
+      <button id="conjunto-apagar">Apagar conjunto</button></div>
+      <small>Quem tem este conjunto: ${quem.length ? esc(quem.join(', ')) : 'ninguém ainda'}.</small>`;
+  } else caixa.hidden = true;
+}
+async function carregarDispositivos() {
+  msg($('#disp-msg'), '');
+  const r = await chamar('dispositivos:ler');
+  if (!r.ok) {
+    $('#disp-lista').innerHTML = '';
+    return msg($('#disp-msg'), r.mensagem, 'aviso');
+  }
+  disp = r;
+  $('#disp-editor').hidden = !r.admin;
+  $('#disp-sub').textContent = r.admin
+    ? 'Você vê todos os aparelhos. Escolha um morador ou um conjunto para dizer o que cada um vê e comanda.'
+    : 'Os aparelhos que você pode ver. "Controla": você liga e desliga; "Só vê": você acompanha o estado.';
+  if (r.admin) {
+    perm = {
+      conjuntos: structuredClone(r.conjuntos),
+      moradores: Object.fromEntries(r.moradores.map((m) => [m.id, { conjuntos: [...m.conjuntos], regras: { ...m.regras } }])),
+    };
+    if (alvo && !(alvo.startsWith('m:') ? perm.moradores[alvo.slice(2)] : perm.conjuntos.some((c) => c.id === alvo.slice(2)))) alvo = '';
+    desenharAlvos();
+  } else alvo = '';
+  desenharDispositivos();
+}
+$('#disp-alvo').addEventListener('change', () => {
+  alvo = $('#disp-alvo').value;
+  desenharAlvos();
+  desenharDispositivos();
+});
+$('#disp-lista').addEventListener('change', (e) => {
+  const s = e.target.closest('select[data-regra]');
+  if (!s) return;
+  const regras = regrasDoAlvo();
+  if (s.value) regras[s.dataset.regra] = s.value;
+  else delete regras[s.dataset.regra];
+  desenharDispositivos();
+});
+$('#disp-conjuntos').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-conjunto]');
+  if (cb && alvo.startsWith('m:')) {
+    const m = perm.moradores[alvo.slice(2)];
+    m.conjuntos = cb.checked ? [...new Set([...m.conjuntos, cb.dataset.conjunto])] : m.conjuntos.filter((x) => x !== cb.dataset.conjunto);
+    desenharDispositivos();
+  }
+  if (e.target.id === 'conjunto-renomear') {
+    const c = perm.conjuntos.find((x) => x.id === alvo.slice(2));
+    if (c && e.target.value.trim()) c.nome = e.target.value.trim();
+    desenharAlvos();
+  }
+});
+$('#disp-conjuntos').addEventListener('click', (e) => {
+  if (e.target.id !== 'conjunto-apagar') return;
+  const id = alvo.slice(2);
+  perm.conjuntos = perm.conjuntos.filter((c) => c.id !== id);
+  for (const m of Object.values(perm.moradores)) m.conjuntos = m.conjuntos.filter((x) => x !== id);
+  alvo = '';
+  desenharAlvos();
+  desenharDispositivos();
+  msg($('#disp-msg'), 'Conjunto apagado. Clique em Salvar permissões para valer.', 'aviso');
+});
+$('#conjunto-criar').addEventListener('click', () => {
+  const nome = $('#conjunto-nome').value.trim();
+  if (!nome) return msg($('#disp-msg'), 'Dê um nome para o conjunto.', 'erro');
+  const id = `${nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'conjunto'}-${Math.random().toString(36).slice(2, 6)}`;
+  perm.conjuntos.push({ id, nome, regras: {} });
+  $('#conjunto-nome').value = '';
+  alvo = `c:${id}`;
+  desenharAlvos();
+  desenharDispositivos();
+});
+$('#disp-salvar').addEventListener('click', async () => {
+  msg($('#disp-msg'), 'Salvando...');
+  const r = await chamar('permissoes:salvar', perm);
+  msg($('#disp-msg'), r.mensagem, r.ok ? 'ok' : 'erro');
+  if (r.ok) carregarDispositivos();
+});
+
+// ---------- Entrar no Solar ----------
+// Cada morador entra com o login dele. "casa:entrar" chega quando o acesso da casa caiu: aí só um
+// administrador reconecta.
 let precisaEntrar = false;
-window.solar.ouvir('casa:entrar', ({ usuario }) => {
+function mostrarLogin(texto = '', usuario = '') {
   precisaEntrar = true;
-  if (abaAtual !== 'casa') abrirAba('casa');
-  $('#casa-painel').hidden = true;
-  $('#entrar').hidden = false;
+  chamar('vista:mostrar', null);
+  $('#console').hidden = true;
+  $('#login').hidden = false;
+  $('#entrar-titulo').textContent = `Entrar · ${estado?.config?.casa || 'Solar'}`;
+  msg($('#entrar-msg'), texto, texto ? 'aviso' : '');
   if (usuario && !$('#entrar-usuario').value) $('#entrar-usuario').value = usuario;
   ($('#entrar-usuario').value ? $('#entrar-senha') : $('#entrar-usuario')).focus();
-});
+}
+window.solar.ouvir('casa:entrar', ({ usuario }) =>
+  mostrarLogin('A casa precisa que um administrador entre de novo para reconectar.', usuario),
+);
 $('#entrar').addEventListener('submit', async (e) => {
   e.preventDefault();
   msg($('#entrar-msg'), 'Entrando...');
-  const r = await chamar('casa:entrar', { usuario: $('#entrar-usuario').value, senha: $('#entrar-senha').value });
+  const r = await chamar('sessao:entrar', { usuario: $('#entrar-usuario').value, senha: $('#entrar-senha').value });
   if (!r.ok) return msg($('#entrar-msg'), r.mensagem, 'erro');
   $('#entrar-senha').value = '';
   msg($('#entrar-msg'), '');
   precisaEntrar = false;
-  $('#entrar').hidden = true;
-  $('#casa-painel').hidden = false;
-  carregarCasa();
+  iniciar();
+});
+$('#trocar-usuario').addEventListener('click', async () => {
+  await chamar('sessao:sair');
+  $('#entrar-usuario').value = '';
+  iniciar();
 });
 
 async function posicionarVista() {
@@ -564,6 +726,16 @@ async function iniciar() {
     desenharCampos($('#env-campos-instalar'), await chamar('env:campos'));
     return irPara('licenca');
   }
+  $('#login').hidden = true;
+  const sessao = estado.config.sessao;
+  if (!sessao) {
+    $('#console').hidden = true;
+    return mostrarLogin();
+  }
+  precisaEntrar = false;
+  const admin = sessao.perfil === 'admin';
+  $$('[data-admin]').forEach((b) => (b.hidden = !admin));
+  $('#quem-sou').textContent = sessao.nome;
   $('#nome-casa').textContent = estado.config.casa || 'Solar';
   $('#rodape').textContent = `${estado.config.assistente || ''} · v${estado.versao}`;
   document.title = `Solar · ${estado.config.casa}`;

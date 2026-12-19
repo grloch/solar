@@ -132,7 +132,7 @@ summary { cursor: pointer; }
 @keyframes girar { to { transform: rotate(360deg); } }
 
 /* Entrar na casa (no lugar da tela de login do HA) */
-.entrar { margin: 60px auto; width: 360px; display: flex; flex-direction: column; gap: 12px; }
+.entrar { margin: 0 auto; width: 360px; display: flex; flex-direction: column; gap: 12px; }
 .entrar h2 { margin: 6px 0 0; }
 .entrar .sub { margin: 0 0 6px; }
 
@@ -160,3 +160,30 @@ button.cartao:hover { background: var(--painel2); border-color: transparent; }
 .cartao.indisponivel { opacity: 0.45; }
 .cartao.esperando { opacity: 0.7; }
 .vazio { color: var(--apagado); margin-top: 30px; }
+
+/* Entrar no Solar */
+.login-tela { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+button.link { background: none; border: none; padding: 0; color: var(--apagado); text-decoration: underline; font-size: 12px; }
+button.link:hover { color: var(--texto); }
+#quem-sou { color: var(--texto); margin-bottom: 2px; }
+.rodape #rodape { margin-top: 8px; }
+
+/* Dispositivos e permissões */
+.disp-barra { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-top: 14px; }
+.disp-barra label { width: 320px; }
+.novo-conjunto { display: flex; gap: 8px; margin-left: auto; }
+.novo-conjunto input { width: 220px; margin: 0; }
+.checks { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 8px; }
+.checks label { display: flex; gap: 6px; align-items: center; }
+.checks input { width: auto; margin: 0; }
+.disp-comodo { margin-top: 22px; }
+.disp-linha { display: grid; grid-template-columns: 1fr 140px 170px 110px; gap: 12px; align-items: center; padding: 8px 10px; border-bottom: 1px solid #222; }
+.disp-linha.cabeca { color: var(--apagado); font-size: 12px; border-bottom-color: var(--borda); }
+.disp-linha.comodo-linha { background: var(--painel); border-radius: 8px; border: none; font-weight: 500; }
+.disp-linha.todos { background: var(--painel2); border-radius: 8px; border: none; font-weight: 600; }
+.disp-linha select { margin: 0; padding: 6px 8px; }
+.disp-linha .fica { font-size: 12px; color: var(--apagado); }
+.nivel { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--painel2); color: var(--apagado); justify-self: start; }
+.nivel.controlar { background: #3a2a0c; color: var(--sol); }
+.nivel.oculto { opacity: 0.6; }
+.checks input.curto { width: 240px; }

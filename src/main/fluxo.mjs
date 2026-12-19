@@ -67,6 +67,8 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
     });
     await salvarMoradores(dados.destino, moradores);
     await pilha.acao(dados.destino, 'subir');
+    const dono = moradores.find((m) => m.perfil === 'admin');
+    if (dono) salvarConfig({ sessao: { moradorId: dono.id, nome: dono.nome, perfil: 'admin' } });
   }
   salvarConfig({ instalado: true });
   etapa('configurar', 'feito');

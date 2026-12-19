@@ -105,18 +105,32 @@
     </section>
   </main>
 
+  <!-- Entrar no Solar: cada morador com o login dele (o mesmo da central). -->
+  <main id="login" class="login-tela" hidden>
+    <form id="entrar" class="entrar">
+      <img src="icone.png" alt="" class="logo">
+      <h2 id="entrar-titulo">Entrar</h2>
+      <p class="sub" id="entrar-sub">Use o seu usuário e a sua senha da casa.</p>
+      <label>Usuário<input id="entrar-usuario" autocomplete="username" spellcheck="false"></label>
+      <label>Senha<input id="entrar-senha" type="password" autocomplete="current-password"></label>
+      <p class="msg" id="entrar-msg"></p>
+      <div class="acoes"><button class="primario" id="entrar-botao">Entrar</button></div>
+    </form>
+  </main>
+
   <!-- Console da casa -->
   <div id="console" class="console" hidden>
     <nav class="lateral">
       <div class="marca"><img src="icone.png" alt="" class="logo pequeno"><span id="nome-casa">Solar</span></div>
       <button class="aba" data-aba="casa">Casa</button>
-      <button class="aba" data-aba="status">Status</button>
-      <button class="aba" data-aba="moradores">Moradores</button>
-      <button class="aba" data-aba="chaves">Chaves</button>
+      <button class="aba" data-aba="dispositivos">Dispositivos</button>
+      <button class="aba" data-aba="moradores" data-admin>Moradores</button>
+      <button class="aba" data-aba="status" data-admin>Status</button>
+      <button class="aba" data-aba="chaves" data-admin>Chaves</button>
       <button class="aba" data-aba="docs">Documentação</button>
-      <button class="aba" data-aba="sobre">Licença e versão</button>
-      <button class="aba" data-aba="avancado">Avançado</button>
-      <div class="rodape" id="rodape"></div>
+      <button class="aba" data-aba="sobre" data-admin>Licença e versão</button>
+      <button class="aba" data-aba="avancado" data-admin>Avançado</button>
+      <div class="rodape"><div id="quem-sou"></div><button id="trocar-usuario" class="link">Trocar de usuário</button><div id="rodape"></div></div>
     </nav>
     <section class="conteudo">
       <div class="faixa" id="faixa" hidden></div>
@@ -127,16 +141,22 @@
           <p class="msg" id="casa-msg"></p>
           <div id="comodos"></div>
         </div>
-        <!-- Entrar na casa: só quando o acesso guardado não serve mais (usuário e senha da instalação). -->
-        <form id="entrar" class="entrar" hidden>
-          <img src="icone.png" alt="" class="logo">
-          <h2>Entrar na casa</h2>
-          <p class="sub">Use o usuário e a senha que você criou na instalação.</p>
-          <label>Usuário<input id="entrar-usuario" autocomplete="username" spellcheck="false"></label>
-          <label>Senha<input id="entrar-senha" type="password" autocomplete="current-password"></label>
-          <p class="msg" id="entrar-msg"></p>
-          <div class="acoes"><button class="primario" id="entrar-botao">Entrar</button></div>
-        </form>
+      </div>
+
+      <!-- Dispositivos: o morador vê os dele; o administrador vê todos e edita as permissões. -->
+      <div class="tela" data-tela="dispositivos" hidden>
+        <h2>Dispositivos</h2>
+        <p class="sub" id="disp-sub"></p>
+        <div id="disp-editor" hidden>
+          <div class="disp-barra">
+            <label>Permissões de <select id="disp-alvo"></select></label>
+            <div class="novo-conjunto"><input id="conjunto-nome" placeholder="Nome do novo conjunto"><button id="conjunto-criar">Criar conjunto</button></div>
+          </div>
+          <div id="disp-conjuntos" class="caixa" hidden></div>
+        </div>
+        <p class="msg" id="disp-msg"></p>
+        <div id="disp-lista"></div>
+        <div class="acoes esquerda" id="disp-acoes" hidden><button id="disp-salvar" class="primario">Salvar permissões</button></div>
       </div>
 
       <!-- A interface da central (Home Assistant), para quem precisa de mais. -->

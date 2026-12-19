@@ -38,7 +38,7 @@
 <main>
   <nav>
     <a href="#o-que-e">O que é</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
-    <a href="#moradores">Moradores</a><a href="#chaves">Chaves</a><a href="#rotinas">Rotinas</a>
+    <a href="#moradores">Moradores</a><a href="#permissoes">Permissões</a><a href="#chaves">Chaves</a><a href="#rotinas">Rotinas</a>
     <a href="#raspberry">Raspberry</a><a href="#licenca">Licença</a><a href="#atualizacao">Atualização</a>
     <a href="#problemas">Problemas</a><a href="#roadmap">Roadmap</a>
   </nav>
@@ -107,6 +107,27 @@
     prefira sempre <b>senhas de app</b> (que podem ser revogadas a qualquer momento) no lugar da senha principal.</div>
   <p>A casa fica <b>vazia</b> quando nenhum morador está em casa (sensor <code>binary_sensor.casa_vazia</code>);
     as rotinas de "saí de casa" usam isso.</p>
+
+  <h2 id="permissoes">Entrar e permissões</h2>
+  <p>Cada morador entra no Solar com o usuário e a senha dele (os mesmos da central da casa). O Solar confere a
+    senha sem mostrar a central e mostra só o que aquele morador pode. <i>Trocar de usuário</i> fica no pé da lateral.</p>
+  <p>Na aba <b>Dispositivos</b>, cada morador vê os aparelhos dele. O administrador vê todos e diz, para cada
+    morador, o que ele vê e o que comanda:</p>
+  <table>
+    <tr><th>Nível</th><th>O que o morador faz</th></tr>
+    <tr><td>Controla</td><td>Vê o aparelho e comanda (liga, desliga, abre, tranca).</td></tr>
+    <tr><td>Só vê</td><td>Acompanha o estado (acesa, aberta, ligada), sem comandar.</td></tr>
+    <tr><td>Não vê</td><td>O aparelho não aparece para ele.</td></tr>
+  </table>
+  <p>A regra pode valer para um aparelho, para um cômodo inteiro ou para a casa toda; a mais específica vale. Os
+    <b>conjuntos de permissões</b> juntam regras com um nome (por exemplo, "Banheiro do gato": vê o cômodo e comanda
+    a caixa de areia) e o administrador marca quais conjuntos cada morador tem. Entre conjuntos vale o nível mais
+    alto; as regras do próprio morador são exceções que vencem os conjuntos.</p>
+  <p>Enquanto o administrador não mexe, o <i>Morador</i> controla a casa toda e a <i>Criança</i> só vê. Quem barra é o
+    programa, não só a tela: um pedido de comando sem permissão é recusado.</p>
+  <div class="nota">Limite honesto: o login do morador é o da central. Quem souber abrir a central direto no navegador
+    (no endereço da casa) entra nela sem as regras do Solar. Para a criança, o login só funciona na rede de casa;
+    fechar isso de vez está no roadmap.</div>
 
   <h2 id="chaves">Chaves da casa</h2>
   <p>O que é da casa toda (bot do Telegram da casa, Tuya, impressora 3D, roteador, Wi-Fi de visitas) fica na aba
@@ -186,6 +207,7 @@
     <li>Instalação em etapas, com barra de progresso</li>
     <li>Sem a tela de login do Home Assistant: o Solar entra sozinho; se precisar, pede a senha da instalação na tela dele</li>
     <li>Tela Casa do próprio Solar: quem está em casa e os cômodos com os aparelhos, que ligam e desligam com um toque; a interface do Home Assistant fica em <i>Avançado</i></li>
+    <li>Login de cada morador e permissões por aparelho, cômodo ou casa toda (Controla, Só vê, Não vê), com conjuntos de permissões</li>
     <li>Esta documentação</li>
   </ul>
   <h3>Próximo (em ordem)</h3>

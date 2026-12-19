@@ -20,6 +20,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
 - [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
 - [x] Tela Casa própria (a central pela API WebSocket, `central.mjs`): moradores em casa/fora, cômodos com cartões que ligam e desligam ao vivo; a interface do HA foi para "Avançado" (2026-12-19)
+- [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -28,7 +29,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 1. [ ] **Assistente no pacote**: o relay, o bot, a presença e o painel do mordomo, genéricos (sem nada de
    uma casa), lendo `moradores.json` e o `.env`; serviços listados em `solar.json > mordomo`. Hoje a lista
    está vazia: é o que faz o Solar valer numa casa nova
-2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam `PERFIS[...].pode` antes de atender
+2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
 3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
@@ -38,6 +39,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
    segredos em repouso
 5. [ ] **Acabamento**
+   - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
    - [ ] Capturas das telas na documentação (`scripts/captura.mjs`)
    - [ ] Solar no próprio Raspberry (Linux arm64, abrindo sozinho com a tela ou sem tela): hoje, por SSH, fechar

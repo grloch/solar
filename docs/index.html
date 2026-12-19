@@ -40,7 +40,7 @@
     <a href="#o-que-e">O que é</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
     <a href="#moradores">Moradores</a><a href="#chaves">Chaves</a><a href="#rotinas">Rotinas</a>
     <a href="#raspberry">Raspberry</a><a href="#licenca">Licença</a><a href="#atualizacao">Atualização</a>
-    <a href="#problemas">Problemas</a>
+    <a href="#problemas">Problemas</a><a href="#roadmap">Roadmap</a>
   </nav>
 
   <h2 id="o-que-e">O que é</h2>
@@ -157,6 +157,33 @@
     <tr><td>Home Assistant não responde</td><td>Aba Status &gt; homeassistant &gt; Registro. A primeira subida leva alguns minutos.</td></tr>
     <tr><td>Raspberry não conecta</td><td>Confira o IP e rode <code>ssh-copy-id</code> de novo.</td></tr>
   </table>
+  <h2 id="roadmap">Roadmap</h2>
+  <h3>Feito (versão 0.1, 2026-12-19)</h3>
+  <ul>
+    <li>Programa para Windows, Mac e Linux, com bandeja, janela da casa e atualização automática</li>
+    <li>Instalação passo a passo: chave, destino (este computador, WSL ou Raspberry por SSH), casa, serviços</li>
+    <li>Configuração inicial do Home Assistant sem as telas dele, e entrada automática na janela</li>
+    <li>Porta do Home Assistant configurável (outro HA no mesmo aparelho)</li>
+    <li>Moradores com perfis (Administrador, Morador, Criança), com login e Pessoa no Home Assistant</li>
+    <li>Chaves da casa, com colar o <code>.env</code> de outra instalação</li>
+    <li>Licença por casa, com lista renovada sozinha todo dia; o corte para só a assistente</li>
+    <li>Rotinas de luzes e presença (blueprints) e o sensor "Casa vazia"</li>
+    <li>Segredos por morador: só o próprio morador grava; o administrador vê só se estão preenchidos</li>
+    <li>Esta documentação</li>
+  </ul>
+  <h3>Próximo (em ordem)</h3>
+  <ol>
+    <li><b>Assistente no pacote</b>: bot do Telegram, avisos, presença pelo celular e painel, lendo os moradores
+      e as chaves da casa.</li>
+    <li><b>Perfis na assistente</b>: o bot e o painel respeitam o perfil (a criança não abre a porta); avisos de
+      chegada e saída da criança para os administradores.</li>
+    <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
+      interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
+    <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um
+      link de uso único, sem passar pelo administrador; segredos cifrados no disco.</li>
+    <li><b>Acabamento</b>: versão do Home Assistant testada antes de atualizar, capturas das telas aqui, Mac
+      com processador Intel, instaladores assinados, Electron atual e desinstalar.</li>
+  </ol>
 </main>
 </body>
 </html>

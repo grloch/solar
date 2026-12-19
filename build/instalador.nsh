@@ -22,6 +22,13 @@
 !macroend
 
 !macro customInit
+  ; Ao pedir administrador, o instalador abre uma segunda cópia de si mesmo (elevada), que roda este
+  ; início de novo: a pergunta e o pedido ficam só na primeira (que é a do usuário, com o %APPDATA% dele).
+  !ifdef UAC_IsInnerInstance
+    ${If} ${UAC_IsInnerInstance}
+      Goto solar_fim
+    ${EndIf}
+  !endif
   !insertmacro solarEsperarFechar
 
   ReadRegStr $R1 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -47,4 +54,5 @@
       FileWrite $R3 $R2
       FileClose $R3
   ${EndIf}
+  solar_fim:
 !macroend

@@ -20,10 +20,14 @@ win:
   target: [nsis]
   icon: build/icone.png
 nsis:
-  oneClick: false
+  # Um clique (como Spotify e Discord): instala na conta do usuário, sem administrador, sem telas de
+  # pasta ou "para todos". As únicas perguntas são as do Solar (fechar, reparar ou do zero).
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true
   # Solar aberto, reparar ou instalar do zero (ver o arquivo).
   include: build/instalador.nsh
-  allowToChangeInstallationDirectory: true
 mac:
   target: [dmg, zip]
   category: public.app-category.utilities

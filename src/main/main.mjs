@@ -74,7 +74,7 @@ function criarBandeja() {
       { label: 'Abrir o Solar', click: mostrar },
       { label: 'Abrir a casa no navegador', click: () => { const c = lerConfig(); if (c?.haUrl) shell.openExternal(c.haUrl); } },
       { type: 'separator' },
-      { label: 'Sair (a casa para junto)', click: () => app.quit() },
+      { label: 'Sair', click: () => app.quit() },
     ]),
   );
   bandeja.on('click', mostrar);

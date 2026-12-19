@@ -182,8 +182,8 @@ async function preencherDoColado(alvo, texto, aviso, destinoPessoal) {
   desenharCampos(alvo, { ...base, grupos });
   const partes = [];
   if (preenchidos) partes.push(`${preenchidos} campo(s) preenchido(s) acima`);
-  if (pessoais.length) partes.push(`pessoais, ${destinoPessoal}: ${pessoais.join(', ')}`);
-  if (extras.length) partes.push(`guardadas como estão: ${extras.join(', ')}`);
+  if (pessoais.length) partes.push(`Pessoais (${destinoPessoal}): ${pessoais.join(', ')}`);
+  if (extras.length) partes.push(`Guardadas como estão: ${extras.join(', ')}`);
   msg(aviso, partes.join('. ') + (partes.length ? '.' : ''), 'ok');
 }
 $('#env-colado').addEventListener('input', () => preencherDoColado($('#env-campos-instalar'), $('#env-colado').value, $('#env-colado-msg'), 'vão para o seu morador'));

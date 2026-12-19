@@ -466,7 +466,24 @@ async function atenderInstalador() {
   }
 }
 
+// Desinstalar tudo (o instalador chama Solar.exe --apagar-casa): derruba e apaga a casa onde ela roda
+// e esquece a configuração, sem abrir janela.
+const APAGAR_CASA = process.argv.includes('--apagar-casa');
+if (APAGAR_CASA) {
+  app.whenReady().then(async () => {
+    try {
+      const c = lerConfig();
+      if (c?.instalado) await pilha.apagarCasa(c.destino);
+    } catch {
+      // Sem Docker ou sem destino: não há casa para apagar.
+    }
+    apagarConfig();
+    app.exit(0);
+  });
+}
+
 app.whenReady().then(async () => {
+  if (APAGAR_CASA) return;
   central.iniciarCentral({
     mudou: async (item) => {
       const { p, eu } = await contexto();

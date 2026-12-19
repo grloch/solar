@@ -174,14 +174,18 @@
   <p>O Solar se atualiza sozinho pelos Releases: baixa a versão nova, avisa e instala ao reiniciar. Na volta,
     atualiza a casa (contêineres e o pacote do Solar no Home Assistant). As automações, os scripts e o
     <code>configuration.yaml</code> da casa não são tocados.</p>
-  <h3>Reparar ou instalar do zero (Windows)</h3>
-  <p>Rodar o instalador com o Solar já instalado oferece duas opções. Se o Solar estiver aberto, o instalador
-    fecha ele sozinho: primeiro pede, para a casa desligar direito, e só encerra à força se ele não fechar.</p>
+  <h3>Reparar, instalar do zero ou desinstalar (Windows)</h3>
+  <p>Se o Solar estiver aberto, o instalador pergunta: <b>Repetir</b> (depois de fechar), <b>Fechar e avançar</b>
+    (o instalador pede ao Solar para fechar, para a casa desligar direito, e força se ele não fechar em 30 segundos)
+    ou <b>Cancelar</b>. Com o Solar já instalado, ele oferece:</p>
   <ul>
     <li><b>Reparar</b>: reinstala o programa e reaplica a casa, mantendo o Home Assistant, os moradores e as chaves.</li>
     <li><b>Instalar do zero</b>: apaga a casa inteira (Home Assistant, moradores, segredos e chaves) e volta ao
       primeiro passo. Pede confirmação, porque não dá para desfazer.</li>
+    <li><b>Desinstalar tudo</b>: tira o Solar do computador e apaga a casa e todos os dados. Também pede confirmação.</li>
   </ul>
+  <p>Desinstalar pelo Windows (Configurações &gt; Aplicativos) pergunta se apaga a casa junto ou se tira só o
+    programa, deixando a casa e os dados para uma instalação futura.</p>
 
   <h2 id="problemas">Problemas comuns</h2>
   <table>

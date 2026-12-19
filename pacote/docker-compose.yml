@@ -1,0 +1,15 @@
+# Casa do Solar. Gerado pelo Solar em ~/solar (não editar aqui: o Solar reescreve ao atualizar).
+# Os valores vêm do .env (o Solar cuida dele pela aba Chaves).
+name: solar
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: solar-homeassistant
+    restart: unless-stopped
+    # Rede do computador: o HA acha os aparelhos da casa (descoberta, mDNS).
+    network_mode: host
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - ./homeassistant:/config

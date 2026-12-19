@@ -1,0 +1,10 @@
+{
+  "versao": 1,
+  "mordomo": [],
+  "preservar": [
+    "homeassistant/configuration.yaml",
+    "homeassistant/automations.yaml",
+    "homeassistant/scripts.yaml",
+    "homeassistant/scenes.yaml"
+  ]
+}

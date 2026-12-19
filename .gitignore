@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+# Chave privada das licenças: nunca neste repositório (fica no solar-chaves, fora do git)
+*.key
+chave-privada*

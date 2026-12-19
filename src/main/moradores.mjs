@@ -1,0 +1,213 @@
+// Moradores da casa: cada um tem o seu mordomo (nome da assistente, Telegram, agendas, tarefas,
+// e-mail, celular na presença). Ficam em ~/solar/moradores.json no destino (só o dono lê), e cada
+// um vira uma Pessoa no Home Assistant, que é o que as rotinas e os blueprints usam.
+import crypto from 'node:crypto';
+import { ler, escrever, rodar } from './executor.mjs';
+
+// Perfis: o que cada morador pode no Home Assistant, no bot e nos avisos. "pode" é a lista que a
+// assistente consulta antes de atender um pedido (no bot e no painel).
+export const PERFIS = {
+  admin: {
+    rotulo: 'Administrador',
+    descricao: 'Tudo, inclusive o Solar (chaves, moradores, atualização). No HA, administrador.',
+    grupoHa: 'system-admin',
+    soRedeDeCasa: false,
+    pode: ['luzes', 'cenas', 'porta', 'cameras', 'rotinas', 'visitas', 'avisos_da_casa', 'configurar'],
+  },
+  morador: {
+    rotulo: 'Morador',
+    descricao: 'Usa a casa toda (luzes, porta, câmeras, rotinas, visitas) e recebe os avisos dele; não mexe nas chaves nem na configuração.',
+    grupoHa: 'system-users',
+    soRedeDeCasa: false,
+    pode: ['luzes', 'cenas', 'porta', 'cameras', 'rotinas', 'visitas', 'avisos_da_casa'],
+  },
+  crianca: {
+    rotulo: 'Criança',
+    descricao: 'Luzes e cenas. Não abre a porta, não vê câmeras, não mexe em rotinas. Os administradores são avisados quando ela chega ou sai. No HA, só entra pela rede de casa.',
+    grupoHa: 'system-users',
+    soRedeDeCasa: true,
+    pode: ['luzes', 'cenas'],
+    avisarAdmins: ['chegou', 'saiu'],
+  },
+};
+
+// Campos de cada morador. "segredo": a tela não mostra o valor, só se está preenchido.
+// "env": a chave do .env antigo (de uma casa de um morador só) que vira esse campo.
+// "uso_unico": usado ao salvar e não guardado (a senha do HA fica só no HA).
+export const CAMPOS_MORADOR = [
+  { chave: 'nome', rotulo: 'Nome', obrigatorio: true },
+  {
+    chave: 'perfil',
+    rotulo: 'Perfil',
+    opcoes: Object.entries(PERFIS).map(([valor, p]) => ({ valor, rotulo: p.rotulo, descricao: p.descricao })),
+  },
+  { chave: 'usuario_ha', rotulo: 'Login no Home Assistant (opcional)', ajuda: 'Para ele entrar pelo app ou navegador. Em branco, sem login.' },
+  { chave: 'senha_ha', rotulo: 'Senha do login', ajuda: 'Só para criar o login (mínimo 8 caracteres); não fica guardada no Solar.', segredo: true, uso_unico: true },
+  { chave: 'assistente', rotulo: 'Nome do mordomo dele', ajuda: 'Em branco, usa o nome da assistente da casa.' },
+  { chave: 'telegram_chat', rotulo: 'Chat do Telegram', ajuda: 'Para onde vão os avisos dele.', env: 'TELEGRAM_CHAT' },
+  { chave: 'telegram_token', rotulo: 'Bot próprio (opcional)', ajuda: 'Token de um bot só dele; em branco, usa o bot da casa.', segredo: true },
+  { chave: 'agendas', rotulo: 'Agendas (links .ics, um por linha)', multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
+  { chave: 'todoist_token', rotulo: 'Token do Todoist', segredo: true, env: 'TODOIST_TOKEN' },
+  { chave: 'gmail_usuario', rotulo: 'Gmail', env: 'GMAIL_USUARIO' },
+  { chave: 'gmail_senha_app', rotulo: 'Senha de app do Google', segredo: true, env: 'GMAIL_SENHA_APP' },
+  { chave: 'duolingo_usuario', rotulo: 'Usuário do Duolingo', env: 'DUOLINGO_USUARIO' },
+  { chave: 'duolingo_lembrete', rotulo: 'Hora do lembrete do Duolingo', env: 'DUOLINGO_LEMBRETE' },
+  { chave: 'celular_mac', rotulo: 'MAC do celular (presença)', ajuda: 'O MAC que o celular usa no Wi-Fi da casa (o Android usa um aleatório por rede).' },
+];
+
+export const CHAVES_PESSOAIS = CAMPOS_MORADOR.filter((c) => c.env).map((c) => c.env);
+
+const novoId = () => crypto.randomBytes(4).toString('hex');
+// O nome vira o id da Pessoa no HA e do rastreador da presença (person.ana, device_tracker.ana).
+export const slug = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '') || 'morador';
+
+// Os segredos de cada morador (senhas, tokens, agendas) não ficam no moradores.json: cada um tem o
+// seu arquivo, segredos/<id>.json, que só o dono do sistema lê. Assim o cadastro da casa pode ser
+// lido (pelo painel, pelo bot) sem levar junto as senhas de ninguém.
+const SEGREDOS = CAMPOS_MORADOR.filter((c) => c.segredo && !c.uso_unico).map((c) => c.chave);
+const arqSegredos = (id) => `segredos/${String(id).replace(/[^a-z0-9]/gi, '')}.json`;
+
+export async function lerMoradores(destino) {
+  let moradores;
+  try {
+    moradores = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}').moradores || [];
+  } catch {
+    return [];
+  }
+  for (const m of moradores) {
+    try {
+      Object.assign(m, JSON.parse((await ler(destino, arqSegredos(m.id))) || '{}'));
+    } catch {}
+  }
+  return moradores;
+}
+
+export async function salvarMoradores(destino, moradores) {
+  const limpos = paraGuardar(moradores).map((m) => ({ ...m, celular_mac: (m.celular_mac || '').trim().toLowerCase() }));
+  const publicos = limpos.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !SEGREDOS.includes(k))));
+  await escrever(destino, 'moradores.json', JSON.stringify({ moradores: publicos }, null, 2) + '\n', { privado: true });
+  for (const m of limpos) {
+    const seus = Object.fromEntries(SEGREDOS.filter((k) => m[k]).map((k) => [k, m[k]]));
+    await escrever(destino, arqSegredos(m.id), JSON.stringify(seus, null, 2) + '\n', { privado: true });
+  }
+  // Morador que saiu da lista: o arquivo de segredos dele vai junto.
+  const ids = new Set(limpos.map((m) => arqSegredos(m.id).slice('segredos/'.length)));
+  const sobra = (await rodar(destino, 'ls "$HOME/solar/segredos" 2>/dev/null')).saida.split('\n').filter((a) => a && !ids.has(a));
+  if (sobra.length) await rodar(destino, `cd "$HOME/solar/segredos" && rm -f ${sobra.map((a) => `'${a.replace(/[^a-z0-9.]/gi, '')}'`).join(' ')}`);
+  await rodar(destino, 'chmod 700 "$HOME/solar/segredos"');
+  return limpos;
+}
+
+// Primeiro morador a partir da instalação: o nome do administrador e as chaves pessoais do .env
+// colado (de uma casa antiga, de um morador só).
+export function primeiroMorador(nome, envColado = {}, usuario = '') {
+  const m = { id: novoId(), nome, pessoa: slug(nome), perfil: 'admin', usuario_ha: usuario };
+  for (const c of CAMPOS_MORADOR) if (c.env && envColado[c.env]) m[c.chave] = envColado[c.env];
+  return m;
+}
+
+// Junta o que veio da tela: segredo em branco mantém o valor que já estava.
+// Quem usa o Solar só mexe nos próprios segredos (euUserId = o login dele no HA): os dos outros
+// moradores (senha do e-mail, tokens, agendas) quem preenche é o próprio morador, e aqui chegam
+// sempre como estavam. A senha do login novo no HA é a exceção: é só a inicial, e ele troca no HA.
+export const ehEu = (m, euUserId) => Boolean(euUserId) && m.ha_user_id === euUserId;
+export function mesclar(antigos, daTela, euUserId) {
+  return daTela.map((t) => {
+    const antigo = antigos.find((a) => a.id === t.id) || {};
+    const m = { ...antigo, id: t.id || novoId() };
+    const meu = ehEu(antigo, euUserId);
+    for (const c of CAMPOS_MORADOR) {
+      if (!(c.chave in t)) continue; // campo que não veio da tela: mantém o que já estava
+      if (c.segredo && !c.uso_unico && !meu) continue; // segredo de outro morador: intocável
+      const v = (t[c.chave] ?? '').toString().trim();
+      if (c.segredo && !v) continue;
+      m[c.chave] = v;
+    }
+    m.pessoa = antigo.pessoa || slug(m.nome);
+    if (!PERFIS[m.perfil]) m.perfil = 'morador';
+    m.usuario_ha = (m.usuario_ha || '').toLowerCase();
+    return m;
+  });
+}
+
+// Confere o que só dá para conferir com todos juntos. Devolve a mensagem do problema, ou ''.
+export function conferir(moradores) {
+  if (!moradores.some((m) => m.perfil === 'admin')) return 'A casa precisa de pelo menos um administrador.';
+  for (const m of moradores) {
+    if (m.usuario_ha && !/^[a-z0-9._-]+$/.test(m.usuario_ha)) return `Login de ${m.nome}: só letras minúsculas, números, ponto, traço ou sublinhado.`;
+    if (m.usuario_ha && !m.ha_user_id && (m.senha_ha || '').length < 8) return `Para criar o login de ${m.nome}, a senha precisa de pelo menos 8 caracteres.`;
+  }
+  const logins = moradores.map((m) => m.usuario_ha).filter(Boolean);
+  if (new Set(logins).size !== logins.length) return 'Dois moradores com o mesmo login.';
+  return '';
+}
+
+// O que vai para o moradores.json (sem o que é de uso único, como a senha).
+export const paraGuardar = (moradores) =>
+  moradores.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !CAMPOS_MORADOR.find((c) => c.chave === k)?.uso_unico)));
+
+// Para a tela: segredos só dizem se estão preenchidos.
+export function moradoresParaTela(moradores, euUserId) {
+  return {
+    campos: CAMPOS_MORADOR,
+    moradores: moradores.map((m) =>
+      Object.fromEntries([
+        ['id', m.id],
+        ['eu', ehEu(m, euUserId)],
+        ['pessoa', m.pessoa],
+        ['temLogin', Boolean(m.ha_user_id)],
+        ...CAMPOS_MORADOR.map((c) => [c.chave, c.segredo ? '' : m[c.chave] || (c.chave === 'perfil' ? 'morador' : '')]),
+        ['preenchidos', CAMPOS_MORADOR.filter((c) => c.segredo && m[c.chave]).map((c) => c.chave)],
+      ]),
+    ),
+  };
+}
+
+// Leva os moradores para o HA (pela API do WebSocket): o login de cada um, no grupo do perfil, e a
+// Pessoa ligada ao login e ao rastreador do celular (device_tracker.<pessoa>, que a presença da
+// casa cria a partir do MAC). Quem já existe é atualizado (perfil, nome, celular).
+// donoUserId: o usuário que fez a instalação, ligado ao primeiro administrador.
+export async function sincronizarPessoas(chamarWs, moradores, { donoUserId } = {}) {
+  const usuarios = await chamarWs({ type: 'config/auth/list' });
+  for (const m of moradores) {
+    const perfil = PERFIS[m.perfil] || PERFIS.morador;
+    if (!m.ha_user_id && donoUserId && m.perfil === 'admin' && !moradores.some((o) => o.ha_user_id === donoUserId)) {
+      m.ha_user_id = donoUserId;
+    }
+    let usuario = usuarios.find((u) => u.id === m.ha_user_id);
+    if (!usuario && m.usuario_ha && m.senha_ha) {
+      const r = await chamarWs({ type: 'config/auth/create', name: m.nome, group_ids: [perfil.grupoHa], local_only: perfil.soRedeDeCasa });
+      usuario = r.user;
+      await chamarWs({ type: 'config/auth_provider/homeassistant/create', user_id: usuario.id, username: m.usuario_ha, password: m.senha_ha });
+      m.ha_user_id = usuario.id;
+    } else if (usuario && !usuario.system_generated) {
+      // Perfil mudou: o grupo e o "só pela rede de casa" acompanham. O dono nunca perde o administrador.
+      const grupo = usuario.id === donoUserId ? 'system-admin' : perfil.grupoHa;
+      if (!usuario.group_ids?.includes(grupo) || usuario.local_only !== perfil.soRedeDeCasa || usuario.name !== m.nome) {
+        await chamarWs({ type: 'config/auth/update', user_id: usuario.id, name: m.nome, group_ids: [grupo], local_only: usuario.id === donoUserId ? false : perfil.soRedeDeCasa });
+      }
+    }
+  }
+
+  const existentes = await chamarWs({ type: 'person/list' });
+  const pessoas = [...(existentes.storage || []), ...(existentes.config || [])];
+  for (const m of moradores) {
+    const rastreadores = m.celular_mac ? [`device_tracker.${m.pessoa}`] : [];
+    const pessoa = pessoas.find((p) => p.id === m.pessoa) || pessoas.find((p) => m.ha_user_id && p.user_id === m.ha_user_id);
+    if (!pessoa) {
+      const criada = await chamarWs({ type: 'person/create', name: m.nome, user_id: m.ha_user_id || null, device_trackers: rastreadores });
+      m.pessoa = criada?.id || m.pessoa;
+    } else {
+      m.pessoa = pessoa.id;
+      // O onboarding já cria a Pessoa do dono: aqui ela ganha o nome e o celular do morador.
+      await chamarWs({ type: 'person/update', person_id: pessoa.id, name: m.nome, user_id: m.ha_user_id || pessoa.user_id || null, device_trackers: rastreadores, picture: pessoa.picture || null });
+    }
+  }
+  return moradores;
+}

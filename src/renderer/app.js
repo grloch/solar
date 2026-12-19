@@ -1,0 +1,388 @@
+// Telas do Solar: a instalação (passo a passo) e o console da casa.
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const chamar = window.solar.chamar;
+
+let estado = null;
+const dados = { licenca: '', destino: { tipo: 'local' }, casa: '', assistente: '', admin: {}, colado: '', valores: {} };
+
+const PASSOS = [
+  ['licenca', 'Chave'],
+  ['destino', 'Onde'],
+  ['casa', 'Casa'],
+  ['chaves', 'Serviços'],
+  ['instalar', 'Instalar'],
+];
+
+function irPara(passo) {
+  $$('.passo').forEach((s) => (s.hidden = s.dataset.passo !== passo));
+  const i = PASSOS.findIndex(([p]) => p === passo);
+  $('#passos').innerHTML = PASSOS.map(([, n], j) => `<li class="${j < i ? 'feito' : j === i ? 'atual' : ''}">${n}</li>`).join('');
+}
+const voltar = () => {
+  const atual = $$('.passo').find((s) => !s.hidden).dataset.passo;
+  const i = PASSOS.findIndex(([p]) => p === atual);
+  irPara(PASSOS[Math.max(0, i - 1)][0]);
+};
+$$('[data-voltar]').forEach((b) => b.addEventListener('click', voltar));
+
+const msg = (el, texto, tipo = '') => {
+  el.textContent = texto || '';
+  el.className = `msg ${tipo}`;
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ---------- Passo 1: chave ----------
+$('#chave-seguir').addEventListener('click', async () => {
+  try {
+    const c = await chamar('licenca:ler', $('#chave').value);
+    dados.licenca = $('#chave').value.trim();
+    msg($('#chave-msg'), `Chave da casa "${c.nome}"${c.validade ? `, válida até ${c.validade}` : ''}.`, 'ok');
+    if (!$('#casa-nome').value) $('#casa-nome').value = c.nome;
+    setTimeout(() => irPara('destino'), 600);
+  } catch (e) {
+    msg($('#chave-msg'), limparErro(e), 'erro');
+  }
+});
+const limparErro = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+// ---------- Passo 2: destino ----------
+const DICA_LOCAL = {
+  win32: 'Windows: roda no Ubuntu do WSL (o Solar ajuda a instalar).',
+  darwin: 'Mac: precisa do Docker Desktop ou do Colima.',
+  linux: 'Linux: usa o Docker do sistema.',
+};
+$$('input[name=destino]').forEach((r) =>
+  r.addEventListener('change', () => {
+    $('#ssh-campos').hidden = r.value !== 'ssh' || !r.checked;
+    $('#ambiente-res').hidden = true;
+    $('#ambiente-preparar').hidden = true;
+  }),
+);
+$('#destino-voltar').addEventListener('click', () => irPara('licenca'));
+
+function lerDestino() {
+  const tipo = $('input[name=destino]:checked').value;
+  const portaHa = Number($('#porta-ha').value.trim()) || undefined;
+  if (tipo === 'local') return { tipo, portaHa };
+  return { tipo, portaHa, host: $('#ssh-host').value.trim(), usuario: $('#ssh-usuario').value.trim(), porta: $('#ssh-porta').value.trim() || undefined };
+}
+$('#porta-ha').addEventListener('input', () => {
+  $('#ambiente-conferir').dataset.pronto = '';
+  $('#ambiente-conferir').textContent = 'Conferir';
+});
+
+let falta = null;
+$('#ambiente-conferir').addEventListener('click', async () => {
+  const destino = lerDestino();
+  if (destino.tipo === 'ssh' && !destino.host) return mostrarAmbiente('Diga o endereço do aparelho.', 'erro');
+  if (falta === null && $('#ambiente-conferir').dataset.pronto === '1') {
+    dados.destino = destino;
+    return irPara('casa');
+  }
+  mostrarAmbiente('Conferindo...', '');
+  $('#ambiente-conferir').disabled = true;
+  try {
+    const r = await chamar('ambiente:detectar', destino);
+    if (r.pronto) {
+      falta = null;
+      dados.destino = destino;
+      mostrarAmbiente(`Tudo certo: Docker ${r.docker}, Compose ${r.compose} (${r.arquitetura}).`, 'ok');
+      $('#ambiente-preparar').hidden = true;
+      $('#ambiente-conferir').textContent = 'Seguir';
+      $('#ambiente-conferir').dataset.pronto = '1';
+    } else {
+      falta = r.falta;
+      mostrarAmbiente(r.explicacao, 'aviso');
+      $('#ambiente-preparar').hidden = !r.falta || r.falta === 'ssh';
+      $('#ambiente-conferir').textContent = 'Conferir de novo';
+    }
+  } catch (e) {
+    mostrarAmbiente(limparErro(e), 'erro');
+  }
+  $('#ambiente-conferir').disabled = false;
+});
+$('#ambiente-preparar').addEventListener('click', async () => {
+  mostrarAmbiente(await chamar('ambiente:preparar', lerDestino(), falta), 'aviso');
+});
+function mostrarAmbiente(texto, tipo) {
+  const el = $('#ambiente-res');
+  el.hidden = false;
+  el.className = `caixa ${tipo}`;
+  el.textContent = texto;
+}
+
+// ---------- Passo 3: casa ----------
+$('#casa-seguir').addEventListener('click', () => {
+  const casa = $('#casa-nome').value.trim();
+  const assistente = $('#casa-assistente').value.trim();
+  const admin = {
+    nome: $('#admin-nome').value.trim(),
+    usuario: $('#admin-usuario').value.trim().toLowerCase(),
+    senha: $('#admin-senha').value,
+  };
+  const erro =
+    !casa ? 'Dê um nome para a casa.'
+    : !assistente ? 'Dê um nome para a assistente.'
+    : !admin.nome || !admin.usuario ? 'Preencha o seu nome e o usuário.'
+    : !/^[a-z0-9._-]+$/.test(admin.usuario) ? 'Usuário só com letras minúsculas, números, ponto, traço ou sublinhado.'
+    : admin.senha.length < 8 ? 'A senha precisa de pelo menos 8 caracteres.'
+    : admin.senha !== $('#admin-senha2').value ? 'As senhas não conferem.'
+    : '';
+  if (erro) return msg($('#casa-msg'), erro, 'erro');
+  Object.assign(dados, { casa, assistente, admin });
+  msg($('#casa-msg'), '');
+  irPara('chaves');
+});
+
+// ---------- Passo 4: chaves ----------
+function desenharCampos(alvo, { grupos }) {
+  alvo.innerHTML = grupos
+    .map(
+      (g) => `
+    <details class="grupo" ${g.campos.some((c) => c.preenchido) ? 'open' : ''}>
+      <summary>${esc(g.nome)} <small>${g.campos.filter((c) => c.preenchido).length}/${g.campos.length}</small></summary>
+      ${g.ajuda ? `<p class="sub">${esc(g.ajuda)}</p>` : ''}
+      <div class="grade">
+        ${g.campos
+          .filter((c) => !c.auto)
+          .map(
+            (c) => `<label>${esc(c.rotulo)}
+              <input data-chave="${c.chave}" type="${c.segredo ? 'password' : 'text'}" value="${esc(c.valor)}"
+                placeholder="${c.segredo && c.preenchido ? 'preenchido' : ''}" autocomplete="off" spellcheck="false">
+              ${c.ajuda ? `<small>${esc(c.ajuda)}</small>` : ''}</label>`,
+          )
+          .join('')}
+      </div>
+    </details>`,
+    )
+    .join('');
+}
+const lerCampos = (alvo) => Object.fromEntries([...alvo.querySelectorAll('[data-chave]')].map((i) => [i.dataset.chave, i.value.trim()]));
+
+$('#env-colado').addEventListener('input', async () => {
+  const chaves = await chamar('env:contar', $('#env-colado').value);
+  msg($('#env-colado-msg'), chaves.length ? `${chaves.length} chave(s) reconhecida(s): ${chaves.join(', ')}` : '', 'ok');
+});
+
+$('#chaves-seguir').addEventListener('click', () => {
+  dados.colado = $('#env-colado').value;
+  dados.valores = lerCampos($('#env-campos-instalar'));
+  instalar();
+});
+
+// ---------- Passo 5: instalar ----------
+async function instalar() {
+  irPara('instalar');
+  $('#registro').textContent = '';
+  msg($('#instalar-msg'), '');
+  $('#instalar-voltar').hidden = true;
+  $('#instalar-abrir').hidden = true;
+  const r = await chamar('instalar', dados);
+  if (r.ok) {
+    msg($('#instalar-msg'), 'A casa está no ar.', 'ok');
+    $('#instalar-abrir').hidden = false;
+  } else {
+    msg($('#instalar-msg'), r.mensagem, 'erro');
+    $('#instalar-voltar').hidden = false;
+  }
+}
+window.solar.ouvir('instalar:log', (t) => {
+  for (const el of [$('#registro'), $('#logs')]) {
+    if (el.offsetParent === null && el.id === 'logs') continue;
+    el.textContent += t;
+    el.scrollTop = el.scrollHeight;
+  }
+});
+$('#instalar-voltar').addEventListener('click', () => irPara('chaves'));
+$('#instalar-abrir').addEventListener('click', () => iniciar());
+
+// ---------- Console ----------
+let abaAtual = 'casa';
+async function abrirAba(aba) {
+  abaAtual = aba;
+  $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === aba));
+  $$('.tela').forEach((t) => (t.hidden = t.dataset.tela !== aba));
+  await posicionarVista();
+  if (aba === 'status') carregarStatus();
+  if (aba === 'moradores') desenharMoradores(await chamar('moradores:ler'));
+  if (aba === 'chaves') desenharCampos($('#env-campos'), await chamar('env:campos'));
+  if (aba === 'docs' && !$('#docs').src) $('#docs').src = await chamar('docs:url');
+  if (aba === 'sobre') desenharSobre();
+}
+$$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
+
+// A janela do HA é uma vista do próprio programa, posicionada sobre a área da aba Casa.
+async function posicionarVista() {
+  if (abaAtual !== 'casa') return chamar('vista:mostrar', null);
+  const r = $('#area-vista').getBoundingClientRect();
+  return chamar('vista:mostrar', 'ha', { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
+}
+window.solar.ouvir('janela:redimensionou', () => posicionarVista());
+window.addEventListener('resize', () => posicionarVista());
+
+async function carregarStatus() {
+  $('#servicos').innerHTML = '<tr><td colspan="3">Carregando...</td></tr>';
+  const r = await chamar('pilha:status');
+  if (r.erro) return ($('#servicos').innerHTML = `<tr><td colspan="3" class="erro">${esc(r.erro)}</td></tr>`);
+  $('#servicos').innerHTML = r.servicos
+    .map(
+      (s) => `<tr>
+        <td><b>${esc(s.nome)}</b><br><small>${esc(s.imagem)}</small></td>
+        <td><span class="ponto ${s.estado === 'running' ? 'ok' : 'erro'}"></span>${esc(s.status)}</td>
+        <td class="botoes">
+          <button data-acao="logs" data-servico="${esc(s.nome)}">Registro</button>
+          <button data-acao="reiniciar" data-servico="${esc(s.nome)}">Reiniciar</button>
+          <button data-acao="${s.estado === 'running' ? 'parar' : 'subir'}" data-servico="${esc(s.nome)}">${s.estado === 'running' ? 'Parar' : 'Ligar'}</button>
+        </td></tr>`,
+    )
+    .join('') || '<tr><td colspan="3">Nenhum serviço.</td></tr>';
+}
+$('#servicos').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-acao]');
+  if (!b) return;
+  b.disabled = true;
+  const r = await chamar('pilha:acao', b.dataset.acao, b.dataset.servico);
+  if (b.dataset.acao === 'logs') {
+    $('#logs').hidden = false;
+    $('#logs').textContent = r.saida;
+    $('#logs').scrollTop = $('#logs').scrollHeight;
+  }
+  b.disabled = false;
+  if (b.dataset.acao !== 'logs') carregarStatus();
+});
+$('#status-atualizar').addEventListener('click', carregarStatus);
+$('#casa-atualizar').addEventListener('click', async () => {
+  $('#logs').hidden = false;
+  $('#logs').textContent = '';
+  const r = await chamar('pilha:atualizar');
+  $('#logs').textContent += r.ok ? '\nPronto.\n' : `\nErro: ${r.mensagem}\n`;
+  carregarStatus();
+});
+
+$('#chaves-salvar').addEventListener('click', async () => {
+  msg($('#chaves-msg'), 'Salvando...');
+  const r = await chamar('env:salvar', { colado: $('#env-colado2').value, valores: lerCampos($('#env-campos')) });
+  msg($('#chaves-msg'), r.mensagem, r.ok ? 'ok' : 'erro');
+  if (r.ok) {
+    $('#env-colado2').value = '';
+    desenharCampos($('#env-campos'), await chamar('env:campos'));
+  }
+});
+
+// ---------- Moradores ----------
+let camposMorador = [];
+function cartaoMorador(m) {
+  return `<details class="grupo morador" data-id="${esc(m.id || '')}" ${m.id ? '' : 'open'}>
+    <summary>${esc(m.nome || 'Novo morador')} ${m.pessoa ? `<small>person.${esc(m.pessoa)}</small>` : ''}</summary>
+    <div class="grade">
+      ${camposMorador
+        .map((c) => {
+          const preenchido = (m.preenchidos || []).includes(c.chave);
+          const ph = c.segredo && preenchido ? 'preenchido' : '';
+          const bloqueado = c.chave === 'usuario_ha' && m.temLogin;
+          if (c.chave === 'senha_ha' && m.temLogin) return '';
+          // Segredo de outro morador: só ele preenche; aqui aparece só se está preenchido.
+          if (c.segredo && !c.uso_unico && !m.eu) {
+            const preenchido = (m.preenchidos || []).includes(c.chave);
+            return `<label class="${c.multilinha ? 'largo' : ''}">${esc(c.rotulo)}<input disabled value="${preenchido ? 'Preenchido pelo morador' : ''}" placeholder="O morador preenche pelo link pessoal"><small>Só o próprio morador vê e muda.</small></label>`;
+          }
+          const campo = c.opcoes
+            ? `<select data-campo="${c.chave}">${c.opcoes.map((o) => `<option value="${o.valor}" ${(m[c.chave] || 'morador') === o.valor ? 'selected' : ''} title="${esc(o.descricao)}">${esc(o.rotulo)}</option>`).join('')}</select>
+               <small class="perfil-desc">${esc(c.opcoes.find((o) => o.valor === (m[c.chave] || 'morador'))?.descricao)}</small>`
+            : bloqueado
+            ? `<input data-campo="${c.chave}" value="${esc(m[c.chave])}" disabled title="Login já criado no Home Assistant">`
+            : c.multilinha
+            ? `<textarea data-campo="${c.chave}" rows="2" spellcheck="false" placeholder="${ph}">${esc(m[c.chave])}</textarea>`
+            : `<input data-campo="${c.chave}" type="${c.segredo ? 'password' : 'text'}" value="${esc(m[c.chave])}" placeholder="${ph}" autocomplete="off" spellcheck="false">`;
+          return `<label class="${c.multilinha ? 'largo' : ''}">${esc(c.rotulo)}${campo}${c.ajuda ? `<small>${esc(c.ajuda)}</small>` : ''}</label>`;
+        })
+        .join('')}
+    </div>
+    <div class="acoes esquerda"><button data-remover>Tirar da lista</button></div>
+  </details>`;
+}
+function desenharMoradores(r) {
+  camposMorador = r.campos;
+  $('#moradores').innerHTML = r.moradores.map(cartaoMorador).join('');
+}
+const lerMoradoresDaTela = () =>
+  $$('#moradores .morador').map((el) => ({
+    id: el.dataset.id || undefined,
+    ...Object.fromEntries([...el.querySelectorAll('[data-campo]')].map((i) => [i.dataset.campo, i.value])),
+  }));
+$('#morador-novo').addEventListener('click', () => {
+  $('#moradores').insertAdjacentHTML('beforeend', cartaoMorador({}));
+});
+$('#moradores').addEventListener('change', (e) => {
+  if (e.target.matches('select[data-campo=perfil]')) {
+    const o = camposMorador.find((c) => c.chave === 'perfil').opcoes.find((x) => x.valor === e.target.value);
+    e.target.parentElement.querySelector('.perfil-desc').textContent = o?.descricao || '';
+  }
+});
+$('#moradores').addEventListener('click', (e) => {
+  if (e.target.matches('[data-remover]')) e.target.closest('.morador').remove();
+});
+$('#moradores-salvar').addEventListener('click', async () => {
+  msg($('#moradores-msg'), 'Salvando...');
+  const r = await chamar('moradores:salvar', lerMoradoresDaTela());
+  msg($('#moradores-msg'), r.mensagem, r.ok ? 'ok' : 'erro');
+  if (r.ok) desenharMoradores(r);
+});
+
+async function desenharSobre() {
+  estado = await chamar('estado');
+  const c = estado.config || {};
+  const l = c.licencaEstado || {};
+  $('#sobre-info').innerHTML = `
+    <p><b>Casa:</b> ${esc(c.casa)} · <b>Assistente:</b> ${esc(c.assistente)}</p>
+    <p><b>Onde roda:</b> ${c.destino?.tipo === 'ssh' ? `${esc(c.destino.host)} (SSH)` : 'este computador'} · <b>HA:</b> ${esc(c.haUrl)}</p>
+    <p><b>Licença:</b> ${esc(l.mensagem || 'ainda não conferida')} ${l.em ? `<small>(${new Date(l.em).toLocaleString('pt-BR')})</small>` : ''}</p>
+    <p><b>Versão do Solar:</b> ${esc(estado.versao)}</p>`;
+}
+$('#licenca-conferir').addEventListener('click', async () => {
+  await chamar('licenca:conferir');
+  desenharSobre();
+});
+$('#casa-esquecer').addEventListener('click', async () => {
+  if (await chamar('casa:esquecer')) location.reload();
+});
+
+function faixa(texto, tipo = '', botao) {
+  const f = $('#faixa');
+  f.hidden = !texto;
+  f.className = `faixa ${tipo}`;
+  f.innerHTML = esc(texto) + (botao ? ` <button id="faixa-botao">${esc(botao.rotulo)}</button>` : '');
+  if (botao) $('#faixa-botao').addEventListener('click', botao.acao);
+  posicionarVista();
+}
+window.solar.ouvir('licenca:estado', (l) => {
+  if (l.estado === 'cortada' || l.estado === 'vencida') faixa(`${l.mensagem} A assistente parou; o Home Assistant segue funcionando.`, 'erro');
+  else if (l.estado === 'sem_lista') faixa(l.mensagem, 'aviso');
+  else faixa('');
+});
+window.solar.ouvir('atualizacao', (a) => {
+  if (a.estado === 'pronta') faixa(`Versão ${a.versao} do Solar pronta.`, 'aviso', { rotulo: 'Reiniciar e atualizar', acao: () => chamar('atualizacao:instalar') });
+});
+window.solar.ouvir('casa:atualizando', (a) => faixa(`Atualizando a casa para a versão ${a.para}...`, 'aviso'));
+window.solar.ouvir('casa:atualizada', (a) => faixa(a.erro ? `A atualização da casa falhou: ${a.erro}` : '', a.erro ? 'erro' : ''));
+
+// ---------- Início ----------
+async function iniciar() {
+  estado = await chamar('estado');
+  $('#local-dica').textContent = DICA_LOCAL[estado.plataforma] || '';
+  const instalado = estado.config?.instalado;
+  $('#instalador').hidden = instalado;
+  $('#console').hidden = !instalado;
+  if (!instalado) {
+    if (estado.config?.casa) $('#casa-nome').value = estado.config.casa;
+    if (estado.config?.assistente) $('#casa-assistente').value = estado.config.assistente;
+    desenharCampos($('#env-campos-instalar'), await chamar('env:campos'));
+    return irPara('licenca');
+  }
+  $('#nome-casa').textContent = estado.config.casa || 'Solar';
+  $('#rodape').textContent = `${estado.config.assistente || ''} · v${estado.versao}`;
+  document.title = `Solar · ${estado.config.casa}`;
+  await abrirAba('casa');
+}
+iniciar();

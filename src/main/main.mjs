@@ -1,0 +1,270 @@
+// Solar: a casa num programa só. Instala e cuida do Home Assistant e da assistente da casa
+// (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria, confere a
+// licença da casa e se atualiza sozinho pelos Releases do GitHub.
+import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification } from 'electron';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import updater from 'electron-updater';
+import { lerConfig, salvarConfig, apagarConfig, lerSegredos, salvarSegredos } from './config.mjs';
+import { lerChave, verificar } from './licenca.mjs';
+import { detectar, preparar } from './ambiente.mjs';
+import { lerEnv, camposParaTela } from './env.mjs';
+import * as pilha from './pilha.mjs';
+import { renovar, scriptEntrar } from './ha.mjs';
+import { lerMoradores, moradoresParaTela } from './moradores.mjs';
+import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
+
+const { autoUpdater } = updater;
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const renderer = (f) => path.join(aqui, '..', 'renderer', f);
+const pastaDocs = () => (app.isPackaged ? path.join(process.resourcesPath, 'docs') : path.join(aqui, '..', '..', 'docs'));
+
+let janela = null;
+let vista = null;
+let vistaAtual = null;
+let bandeja = null;
+let saindo = false;
+let ultimoEstadoLicenca = null;
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => mostrar());
+
+const enviar = (canal, dados) => janela?.webContents.send(canal, dados);
+
+function mostrar() {
+  if (!janela) return criarJanela();
+  if (janela.isMinimized()) janela.restore();
+  janela.show();
+  janela.focus();
+}
+
+function criarJanela() {
+  janela = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 900,
+    minHeight: 600,
+    title: 'Solar',
+    backgroundColor: '#121212',
+    icon: renderer('icone.png'),
+    autoHideMenuBar: true,
+    webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
+  });
+  janela.loadFile(renderer('index.html'));
+  // Fechar a janela deixa o Solar na bandeja (a casa continua rodando de qualquer jeito).
+  janela.on('close', (e) => {
+    if (!saindo && bandeja) {
+      e.preventDefault();
+      janela.hide();
+    }
+  });
+  janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
+  janela.on('resize', () => enviar('janela:redimensionou'));
+}
+
+function criarBandeja() {
+  const icone = nativeImage.createFromPath(renderer('icone.png')).resize({ width: 18, height: 18 });
+  bandeja = new Tray(icone);
+  bandeja.setToolTip('Solar');
+  bandeja.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Abrir o Solar', click: mostrar },
+      { label: 'Abrir a casa no navegador', click: () => { const c = lerConfig(); if (c?.haUrl) shell.openExternal(c.haUrl); } },
+      { type: 'separator' },
+      { label: 'Sair (a casa continua rodando)', click: () => { saindo = true; app.quit(); } },
+    ]),
+  );
+  bandeja.on('click', mostrar);
+}
+
+// ---------- Vista do HA (e de outros endereços) dentro da janela ----------
+
+async function mostrarVista(qual, limites) {
+  if (!janela) return;
+  if (!qual) {
+    if (vista) janela.contentView.removeChildView(vista);
+    vistaAtual = null;
+    return;
+  }
+  const config = lerConfig();
+  if (!vista) {
+    vista = new WebContentsView({ webPreferences: { partition: 'persist:casa', contextIsolation: true } });
+    vista.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+    vista.webContents.on('did-finish-load', () => entrarSozinho());
+  }
+  janela.contentView.addChildView(vista);
+  vista.setBounds(limites);
+  if (vistaAtual !== qual) {
+    vistaAtual = qual;
+    if (qual === 'ha' && config?.haUrl) vista.webContents.loadURL(config.haUrl);
+  }
+}
+
+// Primeira vez na janela do HA: entra com o acesso guardado na instalação, sem pedir senha.
+async function entrarSozinho() {
+  const config = lerConfig();
+  const { refresh_token } = lerSegredos();
+  if (!vista || !refresh_token || !config?.haUrl || !vista.webContents.getURL().startsWith(config.haUrl)) return;
+  try {
+    const ja = await vista.webContents.executeJavaScript("Boolean(localStorage.getItem('hassTokens'))");
+    if (ja) return;
+    const tokens = await renovar(config.haUrl, refresh_token);
+    const gravou = await vista.webContents.executeJavaScript(scriptEntrar(config.haUrl, { ...tokens, refresh_token }));
+    if (gravou) vista.webContents.loadURL(config.haUrl);
+  } catch {
+    // Sem o acesso guardado, a pessoa entra pela tela de login do HA mesmo.
+  }
+}
+
+// ---------- Licença ----------
+
+async function conferirLicenca() {
+  const config = lerConfig();
+  if (!config?.instalado) return null;
+  const r = await verificar(config);
+  if (r.guardar) salvarConfig({ ultimaLista: r.guardar });
+  const parado = r.estado === 'cortada' || r.estado === 'vencida';
+  if (parado && ultimoEstadoLicenca !== r.estado) {
+    await pilha.cortar(config.destino);
+    if (Notification.isSupported()) new Notification({ title: 'Solar', body: `${r.mensagem} A assistente parou; o Home Assistant segue funcionando.` }).show();
+  }
+  if (!parado && (ultimoEstadoLicenca === 'cortada' || ultimoEstadoLicenca === 'vencida')) await pilha.retomar(config.destino);
+  ultimoEstadoLicenca = r.estado;
+  salvarConfig({ licencaEstado: { estado: r.estado, mensagem: r.mensagem, em: new Date().toISOString() } });
+  enviar('licenca:estado', { estado: r.estado, mensagem: r.mensagem });
+  return r;
+}
+
+// ---------- Atualização ----------
+
+function iniciarAtualizacao() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.on('update-available', (i) => enviar('atualizacao', { estado: 'baixando', versao: i.version }));
+  autoUpdater.on('update-downloaded', (i) => enviar('atualizacao', { estado: 'pronta', versao: i.version }));
+  autoUpdater.on('error', (e) => enviar('atualizacao', { estado: 'erro', mensagem: String(e?.message || e) }));
+  autoUpdater.checkForUpdates().catch(() => {});
+  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 3600e3);
+}
+
+// Programa novo, casa com o pacote antigo: atualiza a casa sozinho (contêineres e configuração).
+async function atualizarCasaSePreciso() {
+  const config = lerConfig();
+  if (!config?.instalado) return;
+  const instalada = await pilha.versaoInstalada(config.destino);
+  if (instalada === app.getVersion()) return;
+  try {
+    enviar('casa:atualizando', { de: instalada, para: app.getVersion() });
+    await pilha.instalar(config.destino, {}, (t) => enviar('instalar:log', t));
+    enviar('casa:atualizada', { versao: app.getVersion() });
+  } catch (e) {
+    enviar('casa:atualizada', { erro: e.message });
+  }
+}
+
+// ---------- IPC ----------
+
+const semSegredos = (c) => {
+  if (!c) return null;
+  const { ultimaLista, ...resto } = c;
+  return resto;
+};
+
+ipcMain.handle('estado', () => ({
+  config: semSegredos(lerConfig()),
+  versao: app.getVersion(),
+  plataforma: process.platform,
+}));
+
+ipcMain.handle('licenca:ler', (_e, chave) => {
+  const d = lerChave(chave);
+  return { casa: d.casa, nome: d.nome, validade: d.validade || null };
+});
+ipcMain.handle('licenca:conferir', () => conferirLicenca());
+
+ipcMain.handle('ambiente:detectar', (_e, destino) => detectar(destino));
+ipcMain.handle('ambiente:preparar', (_e, destino, falta) => preparar(destino, falta));
+
+ipcMain.handle('env:campos', async () => {
+  const c = lerConfig();
+  return camposParaTela(c?.instalado ? await pilha.lerEnvDaCasa(c.destino) : {});
+});
+// Junta o .env colado e os campos digitados ao .env da casa e reaplica os contêineres.
+ipcMain.handle('env:salvar', async (_e, { colado, valores }) => {
+  const c = lerConfig();
+  const env = { ...(await pilha.lerEnvDaCasa(c.destino)), ...lerEnv(colado), ...limpos(valores) };
+  await pilha.salvarEnvDaCasa(c.destino, env);
+  const r = await pilha.acao(c.destino, 'subir');
+  return { ok: r.codigo === 0, mensagem: r.codigo === 0 ? 'Chaves salvas e serviços reaplicados.' : r.erro };
+});
+ipcMain.handle('env:contar', (_e, texto) => Object.keys(lerEnv(texto)));
+
+ipcMain.handle('instalar', async (_e, dados) => {
+  const log = (t) => enviar('instalar:log', t);
+  try {
+    const { lic } = await instalarCasa(dados, log);
+    ultimoEstadoLicenca = lic.estado;
+    return { ok: true };
+  } catch (e) {
+    log(`\nErro: ${e.message}\n`);
+    return { ok: false, mensagem: e.message };
+  }
+});
+
+ipcMain.handle('pilha:status', () => { const c = lerConfig(); return c?.instalado ? pilha.status(c.destino) : { servicos: [] }; });
+ipcMain.handle('pilha:acao', async (_e, qual, servico) => {
+  const c = lerConfig();
+  const r = await pilha.acao(c.destino, qual, servico);
+  return { ok: r.codigo === 0, saida: [r.saida, r.erro].filter(Boolean).join('\n') };
+});
+ipcMain.handle('pilha:atualizar', async () => {
+  const c = lerConfig();
+  try {
+    await pilha.instalar(c.destino, {}, (t) => enviar('instalar:log', t));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+
+ipcMain.handle('moradores:ler', async () => {
+  const c = lerConfig();
+  return moradoresParaTela(c?.instalado ? await lerMoradores(c.destino) : [], c?.haDonoId);
+});
+ipcMain.handle('moradores:salvar', (_e, daTela) => salvarMoradoresCasa(daTela));
+
+ipcMain.handle('vista:mostrar', (_e, qual, limites) => mostrarVista(qual, limites));
+ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
+ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+ipcMain.handle('atualizacao:instalar', () => { saindo = true; autoUpdater.quitAndInstall(); });
+
+// Esquecer a casa neste computador (os contêineres e os dados no destino ficam).
+ipcMain.handle('casa:esquecer', async () => {
+  const { response } = await dialog.showMessageBox(janela, {
+    type: 'warning',
+    buttons: ['Cancelar', 'Esquecer'],
+    defaultId: 0,
+    message: 'Esquecer esta casa neste computador?',
+    detail: 'O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.',
+  });
+  if (response !== 1) return false;
+  apagarConfig();
+  return true;
+});
+
+// ---------- Início ----------
+
+app.whenReady().then(async () => {
+  criarBandeja();
+  criarJanela();
+  iniciarAtualizacao();
+  conferirLicenca().catch(() => {});
+  setInterval(() => conferirLicenca().catch(() => {}), 6 * 3600e3);
+  atualizarCasaSePreciso().catch(() => {});
+});
+
+app.on('before-quit', () => { saindo = true; });
+app.on('window-all-closed', () => {
+  if (!bandeja) app.quit();
+});
+app.on('activate', () => mostrar());

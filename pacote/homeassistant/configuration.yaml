@@ -1,0 +1,10 @@
+# Configuração do Home Assistant da casa. Este arquivo é da casa: o Solar só o escreve na
+# instalação e não mexe mais. O que é do Solar fica em solar/ (reescrito a cada atualização).
+default_config:
+
+homeassistant:
+  packages: !include_dir_named solar
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

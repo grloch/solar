@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solar: a casa num programa só</title>
+  <style>
+    :root { --sol: #c97d00; --texto: #1d1d1d; --apagado: #666; --borda: #e4e4e4; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; color: var(--texto); background: #fff; line-height: 1.6; }
+    header { background: #141414; color: #f2f2f2; padding: 44px 24px 36px; }
+    header .caixa { max-width: 860px; margin: 0 auto; display: flex; gap: 18px; align-items: center; }
+    header h1 { margin: 0; font-size: 30px; }
+    header p { margin: 4px 0 0; color: #bdbdbd; }
+    .sol { width: 56px; height: 56px; flex: none; }
+    main { max-width: 860px; margin: 0 auto; padding: 8px 24px 80px; }
+    nav { margin: 24px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+    nav a, a { color: var(--sol); }
+    h2 { margin-top: 44px; padding-top: 12px; border-top: 1px solid var(--borda); font-size: 22px; }
+    h3 { margin-top: 24px; font-size: 17px; }
+    code { background: #f4f4f4; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+    th, td { text-align: left; border-bottom: 1px solid var(--borda); padding: 8px 6px; vertical-align: top; }
+    th { color: var(--apagado); font-weight: 500; }
+    .nota { border-left: 3px solid var(--sol); padding: 6px 14px; background: #fbf6ec; margin: 14px 0; }
+    ol li, ul li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="caixa">
+    <svg class="sol" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f5a524" stroke-width="4" stroke-linecap="round"><line x1="32" y1="4" x2="32" y2="11"/><line x1="32" y1="53" x2="32" y2="60"/><line x1="4" y1="32" x2="11" y2="32"/><line x1="53" y1="32" x2="60" y2="32"/><line x1="12" y1="12" x2="17" y2="17"/><line x1="47" y1="47" x2="52" y2="52"/><line x1="12" y1="52" x2="17" y2="47"/><line x1="47" y1="17" x2="52" y2="12"/></g><circle cx="32" cy="32" r="13" fill="#f5a524"/></svg>
+    <div>
+      <h1>Solar</h1>
+      <p>A casa num programa só: instala e cuida do Home Assistant e da assistente da casa.</p>
+    </div>
+  </div>
+</header>
+<main>
+  <nav>
+    <a href="#o-que-e">O que é</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
+    <a href="#moradores">Moradores</a><a href="#chaves">Chaves</a><a href="#rotinas">Rotinas</a>
+    <a href="#raspberry">Raspberry</a><a href="#licenca">Licença</a><a href="#atualizacao">Atualização</a>
+    <a href="#problemas">Problemas</a>
+  </nav>
+
+  <h2 id="o-que-e">O que é</h2>
+  <p>O Solar é o único programa que a casa precisa. Ele instala o <b>Home Assistant</b> (o centro que
+    conversa com lâmpadas, fechadura, aspirador, câmeras...) e a <b>assistente da casa</b> (o mordomo:
+    avisos, bot do Telegram, painel), tudo em contêineres. Depois, mostra a casa numa janela própria,
+    cuida das atualizações e das chaves dos serviços.</p>
+  <p>Quem instala escolhe o nome da casa e o da assistente. Cada morador tem o seu mordomo, com agendas,
+    tarefas e avisos próprios.</p>
+  <div class="nota"><b>Estado (versão 0.1):</b> o Solar instala e cuida do Home Assistant, dos moradores, das
+    chaves e das rotinas (blueprints). A assistente (bot do Telegram, painel, avisos, presença pelo celular) entra
+    no pacote nas próximas versões, que chegam pela atualização automática.</div>
+  <div class="nota">Os contêineres continuam rodando com o Solar fechado: fechar a janela só deixa o Solar
+    no canto da tela (bandeja). A casa para só se o computador (ou o Raspberry) desligar.</div>
+
+  <h2 id="requisitos">Requisitos</h2>
+  <table>
+    <tr><th>Onde</th><th>Precisa de</th><th>Observação</th></tr>
+    <tr><td>Windows 10/11</td><td>WSL com Ubuntu e Docker dentro dele</td><td>O Solar abre a instalação do WSL (pede administrador e reinício) e a do Docker.</td></tr>
+    <tr><td>Linux</td><td>Docker e o plugin Compose</td><td>O Solar abre um terminal com o instalador oficial do Docker.</td></tr>
+    <tr><td>Mac</td><td>Docker Desktop ou Colima</td><td>Funciona, mas a descoberta automática de aparelhos fica limitada (o Docker roda numa máquina virtual). Bom para testar; para a casa de verdade, prefira Linux ou Raspberry.</td></tr>
+    <tr><td>Raspberry Pi 4 ou 5</td><td>Linux 64 bits, Docker e SSH</td><td>A casa roda no Raspberry; o Solar fica no seu computador e cuida dela pela rede.</td></tr>
+  </table>
+  <p>Uma chave da casa (começa com <code>SOLAR-</code>), recebida de quem distribui o Solar.</p>
+
+  <h2 id="instalar">Instalar</h2>
+  <ol>
+    <li>Baixe o instalador da sua plataforma nos <a href="https://github.com/grloch/solar/releases/latest">Releases</a>:
+      <code>.exe</code> (Windows), <code>.dmg</code> (Mac), <code>.AppImage</code> ou <code>.deb</code> (Linux).</li>
+    <li><b>Chave:</b> cole a chave da casa.</li>
+    <li><b>Onde:</b> este computador ou outro aparelho na rede (SSH). O Solar confere o Docker e ajuda a instalar o que faltar.
+      Se a porta 8123 já estiver em uso (outro Home Assistant), escolha outra em <i>Avançado</i>.</li>
+    <li><b>Casa:</b> nome da casa, nome da assistente e o seu usuário do Home Assistant (o Solar cria; você é o primeiro morador).</li>
+    <li><b>Serviços:</b> opcional. Cole o <code>.env</code> de outra instalação ou preencha só o que quiser; o resto fica para depois.</li>
+    <li><b>Instalar:</b> o Solar baixa as imagens, sobe os contêineres, faz a configuração inicial do Home Assistant
+      (sem passar pelas telas dele) e cria as Pessoas dos moradores.</li>
+  </ol>
+  <div class="nota">No Mac, o Solar ainda não é assinado pela Apple: na primeira vez, abra com o botão direito &gt; Abrir.
+    No Windows, o SmartScreen pode pedir "Mais informações &gt; Executar assim mesmo".</div>
+
+  <h2 id="moradores">Moradores</h2>
+  <p>Cada morador tem o seu mordomo. Na aba <b>Moradores</b>:</p>
+  <table>
+    <tr><th>Campo</th><th>Para quê</th></tr>
+    <tr><td>Nome</td><td>Vira uma Pessoa no Home Assistant (<code>person.&lt;nome&gt;</code>).</td></tr>
+    <tr><td>Perfil</td><td><b>Administrador</b>: tudo, inclusive o Solar. <b>Morador</b>: usa a casa toda, sem mexer nas
+      chaves nem na configuração. <b>Criança</b>: luzes e cenas, sem porta, câmeras ou rotinas; os administradores são
+      avisados quando ela chega ou sai. A casa precisa de pelo menos um administrador.</td></tr>
+    <tr><td>Login no Home Assistant</td><td>Opcional: o Solar cria o login no grupo certo para o perfil (a criança só entra
+      pela rede de casa). A senha não fica guardada no Solar.</td></tr>
+    <tr><td>Nome do mordomo dele</td><td>Em branco, usa o nome da assistente da casa.</td></tr>
+    <tr><td>Chat do Telegram / bot próprio</td><td>Para onde vão os avisos dele; pode ter um bot só dele.</td></tr>
+    <tr><td>Agendas (.ics), Todoist, Gmail, Duolingo</td><td>Cada um com os seus: o painel e os avisos mostram a agenda de cada morador.</td></tr>
+    <tr><td>MAC do celular</td><td>Presença: diz se ele está em casa. O Android usa um MAC aleatório por rede: veja em Wi-Fi &gt; a rede da casa &gt; Detalhes.</td></tr>
+  </table>
+  <h3>Segredos de cada morador</h3>
+  <p>Senhas e tokens de cada morador (senha do e-mail, Todoist, agendas, bot próprio) são <b>só dele</b>: ficam num
+    arquivo só dele, fora do cadastro da casa, e nem o administrador vê ou muda. No Solar aparece apenas se estão
+    preenchidos. Quem preenche é o próprio morador, pelo link pessoal que a assistente manda.</p>
+  <div class="nota">Limite honesto: a assistente precisa usar esses segredos (por exemplo, para ler o e-mail), então eles
+    ficam no computador ou no Raspberry da casa. O Solar não mostra nem deixa mexer, mas quem tem acesso de
+    administrador ao próprio aparelho (a senha do sistema) tecnicamente consegue chegar aos arquivos. Por isso,
+    prefira sempre <b>senhas de app</b> (que podem ser revogadas a qualquer momento) no lugar da senha principal.</div>
+  <p>A casa fica <b>vazia</b> quando nenhum morador está em casa (sensor <code>binary_sensor.casa_vazia</code>);
+    as rotinas de "saí de casa" usam isso.</p>
+
+  <h2 id="chaves">Chaves da casa</h2>
+  <p>O que é da casa toda (bot do Telegram da casa, Tuya, impressora 3D, roteador, Wi-Fi de visitas) fica na aba
+    <b>Chaves</b>, no arquivo <code>.env</code> da casa (só o dono lê). O que é de cada pessoa fica em Moradores.</p>
+  <p>Tudo é opcional: a regra do Solar é <b>só usar o que está configurado</b>. Sem o token do Telegram, nenhuma
+    mensagem é enviada; sem a Tuya, nada da Tuya aparece.</p>
+  <p>Já tem um <code>.env</code> de outra casa? Cole inteiro: o Solar reconhece as chaves, manda as pessoais para o
+    primeiro morador e guarda o resto.</p>
+
+  <h2 id="rotinas">Rotinas (blueprints)</h2>
+  <p>As rotinas vêm como <b>blueprints</b> do Home Assistant: modelos sem aparelho fixo. Em Configurações &gt;
+    Automações &gt; Blueprints, escolha um e clique em <i>Criar automação</i>: um formulário pede os aparelhos e os
+    moradores da sua casa, quantos quiser.</p>
+  <table>
+    <tr><th>Rotina</th><th>O que faz</th></tr>
+    <tr><td>Saí de casa: apagar as luzes</td><td>O último morador saiu: apaga as luzes; à noite, deixa as de "casa habitada" no mínimo.</td></tr>
+    <tr><td>Cheguei em casa à noite: acender</td><td>O primeiro morador chegou: acende as luzes escolhidas.</td></tr>
+    <tr><td>Casa vazia: luzes acesas à noite</td><td>Ninguém em casa: acende no pôr do sol e apaga no nascer.</td></tr>
+    <tr><td>Anoitecer: acender</td><td>No pôr do sol, com alguém em casa.</td></tr>
+    <tr><td>Apagar as luzes num horário</td><td>Ex.: 1h da manhã, menos as exceções.</td></tr>
+    <tr><td>Dormir (script)</td><td>Apaga tudo, desliga a TV e deixa a cabeceira acesa alguns minutos.</td></tr>
+  </table>
+
+  <h2 id="raspberry">Raspberry Pi</h2>
+  <ol>
+    <li>Instale o Raspberry Pi OS (64 bits) com SSH ligado.</li>
+    <li>No seu computador, libere a chave SSH: <code>ssh-copy-id pi@&lt;ip-do-raspberry&gt;</code> (o Solar não pede senha).</li>
+    <li>No Raspberry, instale o Docker: <code>curl -fsSL https://get.docker.com | sudo sh &amp;&amp; sudo usermod -aG docker $USER</code>.</li>
+    <li>No Solar, escolha <i>Outro aparelho na rede</i> com o IP e o usuário.</li>
+  </ol>
+  <div class="nota">Reserve no roteador um IP fixo para o Raspberry. Câmeras com vídeo H.265 pesam no Raspberry 4; o 5 dá conta.</div>
+
+  <h2 id="licenca">Licença</h2>
+  <p>Cada casa tem a sua chave. Uma vez por dia, o Solar confere numa lista pública e assinada se a casa continua
+    liberada. Sem internet, segue funcionando até a última lista vencer (alguns dias).</p>
+  <p>Se a licença for cortada, <b>só a assistente para</b>. O Home Assistant, as luzes e a fechadura seguem
+    funcionando: ninguém fica trancado nem no escuro.</p>
+
+  <h2 id="atualizacao">Atualização</h2>
+  <p>O Solar se atualiza sozinho pelos Releases: baixa a versão nova, avisa e instala ao reiniciar. Na volta,
+    atualiza a casa (contêineres e o pacote do Solar no Home Assistant). As automações, os scripts e o
+    <code>configuration.yaml</code> da casa não são tocados.</p>
+
+  <h2 id="problemas">Problemas comuns</h2>
+  <table>
+    <tr><th>Sintoma</th><th>O que fazer</th></tr>
+    <tr><td>"Docker parado"</td><td>Linux: saia e entre de novo no sistema (grupo docker). Mac: abra o Docker Desktop.</td></tr>
+    <tr><td>Porta 8123 ocupada</td><td>Já existe um Home Assistant no aparelho: escolha outra porta em <i>Avançado</i>.</td></tr>
+    <tr><td>Home Assistant não responde</td><td>Aba Status &gt; homeassistant &gt; Registro. A primeira subida leva alguns minutos.</td></tr>
+    <tr><td>Raspberry não conecta</td><td>Confira o IP e rode <code>ssh-copy-id</code> de novo.</td></tr>
+  </table>
+</main>
+</body>
+</html>

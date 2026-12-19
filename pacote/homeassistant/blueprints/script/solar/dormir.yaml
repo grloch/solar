@@ -1,0 +1,76 @@
+blueprint:
+  name: "Solar: dormir"
+  author: Solar
+  description: >-
+    Apaga todas as luzes (menos as exceções) e desliga os aparelhos escolhidos (TV, som). A luz
+    de cabeceira fica acesa alguns minutos para chegar na cama. Rodar de novo recomeça a contagem.
+    Manda os comandos sem olhar o estado, porque a nuvem às vezes guarda um estado velho.
+  domain: script
+  input:
+    cabeceira:
+      name: Luz de cabeceira (opcional)
+      description: Fica acesa por alguns minutos. Em branco, apaga tudo de uma vez.
+      default: ""
+      selector:
+        entity:
+          filter: { domain: light }
+    minutos:
+      name: Minutos com a cabeceira acesa
+      default: 10
+      selector:
+        number: { min: 1, max: 60, unit_of_measurement: min }
+    aparelhos:
+      name: Aparelhos para desligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: media_player }
+          multiple: true
+    excecoes:
+      name: Nunca apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+
+mode: restart
+icon: mdi:bed
+
+variables:
+  cabeceira: !input cabeceira
+  minutos: !input minutos
+  aparelhos: !input aparelhos
+  excecoes: !input excecoes
+
+sequence:
+  - if: "{{ cabeceira != '' }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ cabeceira }}"
+        continue_on_error: true
+  - if: "{{ aparelhos | count > 0 }}"
+    then:
+      - action: media_player.turn_off
+        target:
+          entity_id: "{{ aparelhos }}"
+        continue_on_error: true
+  # Grupos ficam de fora: as lâmpadas deles já recebem o comando.
+  - repeat:
+      for_each: >-
+        {{ states.light | rejectattr('attributes.entity_id', 'defined')
+           | map(attribute='entity_id')
+           | reject('in', excecoes + [cabeceira]) | list }}
+      sequence:
+        - action: light.turn_off
+          target:
+            entity_id: "{{ repeat.item }}"
+          continue_on_error: true
+  - if: "{{ cabeceira != '' }}"
+    then:
+      - delay: { minutes: "{{ minutos }}" }
+      - action: light.turn_off
+        target:
+          entity_id: "{{ cabeceira }}"
+        continue_on_error: true

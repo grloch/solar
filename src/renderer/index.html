@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src file: https:; img-src 'self' data:; style-src 'self'; script-src 'self'">
+  <title>Solar</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <!-- Instalação: um passo por vez -->
+  <main id="instalador" class="instalador" hidden>
+    <header class="topo">
+      <img src="icone.png" alt="" class="logo">
+      <div>
+        <h1>Solar</h1>
+        <p class="sub">A casa num programa só.</p>
+      </div>
+      <ol class="passos" id="passos"></ol>
+    </header>
+
+    <section class="passo" data-passo="licenca">
+      <h2>Chave da casa</h2>
+      <p>Cada casa tem a sua chave. Cole aqui a chave que você recebeu.</p>
+      <textarea id="chave" rows="3" placeholder="SOLAR-..." spellcheck="false"></textarea>
+      <p class="msg" id="chave-msg"></p>
+      <div class="acoes"><button id="chave-seguir" class="primario">Conferir e seguir</button></div>
+    </section>
+
+    <section class="passo" data-passo="destino" hidden>
+      <h2>Onde a casa vai rodar</h2>
+      <p>O Solar instala o Home Assistant e a assistente em contêineres. Eles ficam rodando mesmo com o Solar fechado.</p>
+      <div class="opcoes">
+        <label class="opcao"><input type="radio" name="destino" value="local" checked>
+          <span><b>Este computador</b><small id="local-dica"></small></span></label>
+        <label class="opcao"><input type="radio" name="destino" value="ssh">
+          <span><b>Outro aparelho na rede</b><small>Ex.: um Raspberry Pi 4 ou 5 (64 bits) com Linux, por SSH.</small></span></label>
+      </div>
+      <div id="ssh-campos" class="grade" hidden>
+        <label>Endereço<input id="ssh-host" placeholder="192.168.0.50"></label>
+        <label>Usuário<input id="ssh-usuario" placeholder="pi"></label>
+        <label>Porta<input id="ssh-porta" placeholder="22"></label>
+      </div>
+      <details class="grupo">
+        <summary>Avançado</summary>
+        <div class="grade">
+          <label>Porta do Home Assistant<input id="porta-ha" placeholder="8123" inputmode="numeric">
+            <small>Troque só se a 8123 já estiver em uso (por exemplo, outro Home Assistant no mesmo aparelho).</small></label>
+        </div>
+      </details>
+      <div class="caixa" id="ambiente-res" hidden></div>
+      <div class="acoes">
+        <button id="destino-voltar">Voltar</button>
+        <button id="ambiente-preparar" hidden>Instalar o que falta</button>
+        <button id="ambiente-conferir" class="primario">Conferir</button>
+      </div>
+    </section>
+
+    <section class="passo" data-passo="casa" hidden>
+      <h2>A casa</h2>
+      <div class="grade">
+        <label>Nome da casa<input id="casa-nome" placeholder="Ex.: Casa da Ana"></label>
+        <label>Nome da assistente<input id="casa-assistente" placeholder="Ex.: Aurora"><small>É como ela se apresenta no bot, no painel e na voz.</small></label>
+      </div>
+      <h3>Seu acesso ao Home Assistant</h3>
+      <p class="sub">O Solar cria esse usuário para você. Guarde a senha: é com ela que você entra pelo navegador ou pelo app do HA. Você é o primeiro morador; os outros (cada um com o seu mordomo, agendas e avisos) entram depois, em <b>Moradores</b>.</p>
+      <div class="grade">
+        <label>Seu nome<input id="admin-nome"></label>
+        <label>Usuário<input id="admin-usuario" autocomplete="off"></label>
+        <label>Senha<input id="admin-senha" type="password" autocomplete="new-password"></label>
+        <label>Repita a senha<input id="admin-senha2" type="password" autocomplete="new-password"></label>
+      </div>
+      <p class="msg" id="casa-msg"></p>
+      <div class="acoes"><button data-voltar>Voltar</button><button id="casa-seguir" class="primario">Seguir</button></div>
+    </section>
+
+    <section class="passo" data-passo="chaves" hidden>
+      <h2>Chaves dos serviços (opcional)</h2>
+      <p>Telegram, Tuya, agenda... Tudo opcional: o que ficar em branco só não é usado, e dá para preencher depois em <b>Chaves</b>.</p>
+      <details class="caixa">
+        <summary>Já tem um .env de outra instalação? Cole aqui</summary>
+        <textarea id="env-colado" rows="6" spellcheck="false" placeholder="TELEGRAM_TOKEN=...&#10;TUYA_ACCESS_ID=..."></textarea>
+        <p class="msg" id="env-colado-msg"></p>
+      </details>
+      <div id="env-campos-instalar"></div>
+      <div class="acoes"><button data-voltar>Voltar</button><button id="chaves-seguir" class="primario">Instalar a casa</button></div>
+    </section>
+
+    <section class="passo" data-passo="instalar" hidden>
+      <h2>Instalando</h2>
+      <pre class="registro" id="registro"></pre>
+      <p class="msg" id="instalar-msg"></p>
+      <div class="acoes">
+        <button id="instalar-voltar" hidden>Voltar e corrigir</button>
+        <button id="instalar-abrir" class="primario" hidden>Abrir a casa</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Console da casa -->
+  <div id="console" class="console" hidden>
+    <nav class="lateral">
+      <div class="marca"><img src="icone.png" alt="" class="logo pequeno"><span id="nome-casa">Solar</span></div>
+      <button class="aba" data-aba="casa">Casa</button>
+      <button class="aba" data-aba="status">Status</button>
+      <button class="aba" data-aba="moradores">Moradores</button>
+      <button class="aba" data-aba="chaves">Chaves</button>
+      <button class="aba" data-aba="docs">Documentação</button>
+      <button class="aba" data-aba="sobre">Licença e versão</button>
+      <div class="rodape" id="rodape"></div>
+    </nav>
+    <section class="conteudo">
+      <div class="faixa" id="faixa" hidden></div>
+      <div class="tela" data-tela="casa"><div id="area-vista" class="area-vista"></div></div>
+
+      <div class="tela" data-tela="status" hidden>
+        <h2>Status</h2>
+        <div class="acoes esquerda">
+          <button id="status-atualizar">Atualizar a lista</button>
+          <button id="casa-atualizar">Reinstalar o pacote da casa</button>
+        </div>
+        <table class="tabela"><thead><tr><th>Serviço</th><th>Estado</th><th></th></tr></thead><tbody id="servicos"></tbody></table>
+        <pre class="registro" id="logs" hidden></pre>
+      </div>
+
+      <div class="tela" data-tela="moradores" hidden>
+        <h2>Moradores</h2>
+        <p>Cada morador tem o seu mordomo: o nome dele, para onde vão os avisos, as agendas, as tarefas e o celular que diz se ele está em casa. No Home Assistant, cada um é uma Pessoa, e a casa só fica "vazia" quando nenhum está.</p>
+        <div id="moradores"></div>
+        <p class="msg" id="moradores-msg"></p>
+        <div class="acoes esquerda">
+          <button id="morador-novo">Adicionar morador</button>
+          <button id="moradores-salvar" class="primario">Salvar</button>
+        </div>
+      </div>
+
+      <div class="tela" data-tela="chaves" hidden>
+        <h2>Chaves da casa</h2>
+        <p>Segredos já preenchidos aparecem como <i>preenchido</i>: deixe em branco para manter.</p>
+        <details class="caixa">
+          <summary>Colar um .env inteiro</summary>
+          <textarea id="env-colado2" rows="6" spellcheck="false"></textarea>
+        </details>
+        <div id="env-campos"></div>
+        <p class="msg" id="chaves-msg"></p>
+        <div class="acoes esquerda"><button id="chaves-salvar" class="primario">Salvar e reaplicar</button></div>
+      </div>
+
+      <div class="tela cheia" data-tela="docs" hidden><iframe id="docs" title="Documentação"></iframe></div>
+
+      <div class="tela" data-tela="sobre" hidden>
+        <h2>Licença e versão</h2>
+        <div class="caixa" id="sobre-info"></div>
+        <div class="acoes esquerda">
+          <button id="licenca-conferir">Conferir a licença agora</button>
+          <button id="casa-esquecer">Esquecer esta casa</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>

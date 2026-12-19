@@ -1,0 +1,185 @@
+blueprint:
+  name: "Solar: saí de casa, apagar as luzes"
+  author: Solar
+  description: >-
+    Quando o último morador sai e não há visita, apaga as luzes. À noite, acende as luzes de
+    "casa habitada" no brilho mínimo, para a casa não parecer vazia.
+
+
+    **Moradores** são as Pessoas do HA (Configurações > Pessoas). Na casa nova, cada Pessoa
+    aponta para o rastreador do celular dela: trocar o celular é só trocar o rastreador da
+    Pessoa, sem mexer aqui.
+
+
+    Tudo que é extra (visita, sinal da rede, cenas, aviso) é opcional: em branco, é ignorado.
+  domain: automation
+  input:
+    presenca:
+      name: Presença
+      icon: mdi:home-account
+      input:
+        moradores:
+          name: Moradores
+          description: Pessoas que moram na casa. A casa fica vazia quando nenhuma está em casa.
+          selector:
+            entity:
+              filter: { domain: person }
+              multiple: true
+        visita:
+          name: Sensor de visita (opcional)
+          description: >-
+            Ligado = tem visita em casa, e a casa não está vazia.
+          default: ""
+          selector:
+            entity:
+              filter: { domain: [binary_sensor, input_boolean] }
+        sinal_rede:
+          name: Sinal de vida da varredura (opcional)
+          description: >-
+            Rastreador que só sai de casa quando a própria varredura da rede cai (na presença do Solar, device_tracker.presenca_rede). Evita apagar tudo porque a rede caiu.
+          default: ""
+          selector:
+            entity:
+              filter: { domain: device_tracker }
+        espera:
+          name: Tempo fora antes de agir
+          description: Um "fora" curto (celular cochilando no Wi-Fi) não dispara.
+          default: { minutes: 1, seconds: 30 }
+          selector: { duration: {} }
+    horario:
+      name: Horário
+      icon: mdi:clock-outline
+      collapsed: true
+      input:
+        inicio:
+          name: A partir de
+          description: De madrugada o celular cochila no Wi-Fi e parece que saiu.
+          default: "09:00:00"
+          selector: { time: {} }
+        fim:
+          name: Até
+          default: "23:00:00"
+          selector: { time: {} }
+    luzes:
+      name: Luzes
+      icon: mdi:lightbulb-group
+      input:
+        apagar_todas:
+          name: Apagar todas as luzes acesas
+          description: Ligado, apaga todas (menos as de "casa habitada"). Desligado, só as da lista abaixo.
+          default: true
+          selector: { boolean: {} }
+        apagar:
+          name: Luzes para apagar
+          description: Usada com "apagar todas" desligado. Pode ter quantas quiser, ou nenhuma.
+          default: []
+          selector:
+            entity:
+              filter: { domain: light }
+              multiple: true
+        cenas:
+          name: Cenas para ativar (opcional)
+          description: "Ex.: a cena da nuvem que desliga lâmpadas que somem do HA."
+          default: []
+          selector:
+            entity:
+              filter: { domain: scene }
+              multiple: true
+        luzes_noite:
+          name: Luzes de "casa habitada" (opcional)
+          description: Acendem no brilho mínimo se já for noite. Nenhuma = nada acende.
+          default: []
+          selector:
+            entity:
+              filter: { domain: light }
+              multiple: true
+        brilho_noite:
+          name: Brilho das luzes de casa habitada
+          default: 1
+          selector:
+            number: { min: 1, max: 100, unit_of_measurement: "%" }
+    extras:
+      name: Aviso (opcional)
+      icon: mdi:message-outline
+      collapsed: true
+      input:
+        ao_terminar:
+          name: Ações ao terminar
+          description: >-
+            Ex.: mandar uma mensagem. Em branco, nada é enviado (só configure com o
+            serviço de mensagens já funcionando).
+          default: []
+          selector: { action: {} }
+
+mode: single
+
+trigger_variables:
+  moradores: !input moradores
+  visita: !input visita
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ moradores | count > 0
+         and moradores | select('is_state', 'home') | list | count == 0
+         and (visita == '' or not is_state(visita, 'on')) }}
+    for: !input espera
+
+variables:
+  sinal_rede: !input sinal_rede
+  apagar_todas: !input apagar_todas
+  apagar: !input apagar
+  cenas: !input cenas
+  luzes_noite: !input luzes_noite
+  brilho_noite: !input brilho_noite
+
+conditions:
+  - "{{ sinal_rede == '' or is_state(sinal_rede, 'home') }}"
+  - condition: time
+    after: !input inicio
+    before: !input fim
+  # Alguém voltou (ou a visita chegou) durante a espera.
+  - >-
+    {{ moradores | select('is_state', 'home') | list | count == 0
+       and (visita == '' or not is_state(visita, 'on')) }}
+
+actions:
+  # Repete até 3 vezes: a nuvem às vezes perde o comando.
+  - repeat:
+      sequence:
+        - repeat:
+            for_each: >-
+              {% set acesas = states.light | selectattr('state', 'eq', 'on')
+                   | rejectattr('attributes.entity_id', 'defined')
+                   | map(attribute='entity_id') | list %}
+              {{ (acesas if apagar_todas else acesas | select('in', apagar) | list)
+                 | reject('in', luzes_noite) | list }}
+            sequence:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ repeat.item }}"
+                continue_on_error: true
+        - delay: { seconds: 15 }
+      until:
+        - >-
+          {% set acesas = states.light | selectattr('state', 'eq', 'on')
+               | rejectattr('attributes.entity_id', 'defined')
+               | map(attribute='entity_id') | list %}
+          {{ repeat.index >= 3 or (acesas if apagar_todas else acesas | select('in', apagar) | list)
+             | reject('in', luzes_noite) | list | count == 0 }}
+  - if: "{{ cenas | count > 0 }}"
+    then:
+      - action: scene.turn_on
+        target:
+          entity_id: "{{ cenas }}"
+        continue_on_error: true
+  - if: "{{ luzes_noite | count > 0 and is_state('sun.sun', 'below_horizon') }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ luzes_noite }}"
+        data:
+          brightness_pct: "{{ brilho_noite }}"
+        continue_on_error: true
+  - choose: []
+    default: !input ao_terminar

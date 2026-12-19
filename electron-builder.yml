@@ -1,0 +1,33 @@
+appId: casa.solar.app
+productName: Solar
+copyright: Solar
+directories:
+  output: dist
+files:
+  - src/**/*
+  - package.json
+# O pacote da casa (compose + configuração do HA) e a documentação vão ao lado do programa.
+extraResources:
+  - from: pacote
+    to: pacote
+  - from: docs
+    to: docs
+publish:
+  provider: github
+  owner: grloch
+  repo: solar
+win:
+  target: [nsis]
+  icon: build/icone.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: [dmg, zip]
+  category: public.app-category.utilities
+  icon: build/icone.png
+linux:
+  target: [AppImage, deb]
+  category: Utility
+  icon: build/icone.png
+  maintainer: grloch

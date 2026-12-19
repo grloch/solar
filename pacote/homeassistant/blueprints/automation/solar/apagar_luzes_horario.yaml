@@ -1,0 +1,79 @@
+blueprint:
+  name: "Solar: apagar as luzes num horário"
+  author: Solar
+  description: >-
+    No horário escolhido, apaga as luzes que ficaram acesas (menos as exceções). Com a casa
+    vazia, as luzes de "casa habitada" continuam acesas. Repete até 3 vezes, porque a nuvem às
+    vezes perde o comando.
+  domain: automation
+  input:
+    horario:
+      name: Horário
+      default: "01:00:00"
+      selector: { time: {} }
+    excecoes:
+      name: Nunca apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    luzes_casa_vazia:
+      name: Manter acesas com a casa vazia (opcional)
+      description: "Ex.: o corredor aceso no mínimo enquanto não tem ninguém."
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    moradores:
+      name: Moradores (opcional)
+      description: Só servem para saber se a casa está vazia.
+      default: []
+      selector:
+        entity:
+          filter: { domain: person }
+          multiple: true
+    visita:
+      name: Sensor de visita (opcional)
+      default: ""
+      selector:
+        entity:
+          filter: { domain: [binary_sensor, input_boolean] }
+
+mode: single
+
+triggers:
+  - trigger: time
+    at: !input horario
+
+variables:
+  excecoes: !input excecoes
+  luzes_casa_vazia: !input luzes_casa_vazia
+  moradores: !input moradores
+  visita: !input visita
+  casa_vazia: >-
+    {{ moradores | count > 0
+       and moradores | select('is_state', 'home') | list | count == 0
+       and (visita == '' or not is_state(visita, 'on')) }}
+  manter: "{{ excecoes + (luzes_casa_vazia if casa_vazia else []) }}"
+
+actions:
+  - repeat:
+      sequence:
+        - repeat:
+            for_each: >-
+              {{ states.light | selectattr('state', 'eq', 'on')
+                 | rejectattr('attributes.entity_id', 'defined')
+                 | map(attribute='entity_id') | reject('in', manter) | list }}
+            sequence:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ repeat.item }}"
+                continue_on_error: true
+        - delay: { seconds: 15 }
+      until:
+        - >-
+          {{ repeat.index >= 3 or states.light | selectattr('state', 'eq', 'on')
+             | rejectattr('attributes.entity_id', 'defined')
+             | map(attribute='entity_id') | reject('in', manter) | list | count == 0 }}

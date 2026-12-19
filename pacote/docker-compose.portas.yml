@@ -1,0 +1,9 @@
+# Rede com portas publicadas uma a uma, no lugar da rede do computador. Usada no Mac (o Docker
+# roda numa máquina virtual e a rede "host" não chega ao computador) e quando a porta 8123 já está
+# ocupada (ex.: outro Home Assistant no mesmo computador). A descoberta automática de aparelhos
+# fica limitada; para a casa de verdade, prefira a rede do computador num Linux ou num Raspberry.
+services:
+  homeassistant:
+    network_mode: bridge
+    ports:
+      - "${SOLAR_PORTA_HA:-8123}:8123"

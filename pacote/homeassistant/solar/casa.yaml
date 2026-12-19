@@ -1,0 +1,13 @@
+# Pacote do Solar (reescrito a cada atualização: mudanças da casa vão no configuration.yaml).
+#
+# Casa vazia: nenhum morador em casa. Os moradores são as Pessoas do HA (a aba Moradores do Solar
+# cria uma para cada um); zone.home conta quantas estão em casa.
+template:
+  - binary_sensor:
+      - name: Casa vazia
+        unique_id: solar_casa_vazia
+        icon: mdi:home-export-outline
+        state: "{{ states('zone.home') | int(0) == 0 }}"
+        availability: "{{ states('zone.home') not in ['unknown', 'unavailable'] }}"
+        attributes:
+          moradores_em_casa: "{{ states('zone.home') | int(0) }}"

@@ -1,0 +1,88 @@
+blueprint:
+  name: "Solar: cheguei em casa à noite, acender"
+  author: Solar
+  description: >-
+    Quando o primeiro morador chega na casa vazia, entre o pôr do sol e o horário limite,
+    acende as luzes escolhidas.
+
+
+    **Moradores** são as Pessoas do HA (Configurações > Pessoas); cada Pessoa aponta para o
+    rastreador do celular dela. Lâmpadas que somem do HA podem ter uma cena de reserva.
+  domain: automation
+  input:
+    moradores:
+      name: Moradores
+      selector:
+        entity:
+          filter: { domain: person }
+          multiple: true
+    visita:
+      name: Sensor de visita (opcional)
+      description: Com visita em casa, a casa não estava vazia e nada acende.
+      default: ""
+      selector:
+        entity:
+          filter: { domain: [binary_sensor, input_boolean] }
+    luzes:
+      name: Luzes para acender
+      description: Quantas quiser, ou nenhuma (aí só as cenas).
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    cenas_reserva:
+      name: Cenas de reserva (opcional)
+      description: "Ativadas quando alguma das luzes está fora do HA (ex.: a cena da nuvem que acende a cozinha)."
+      default: []
+      selector:
+        entity:
+          filter: { domain: scene }
+          multiple: true
+    so_a_noite:
+      name: Só depois do pôr do sol
+      default: true
+      selector: { boolean: {} }
+    limite:
+      name: Até
+      description: Mais tarde que isso, nada acende (o celular cochila no Wi-Fi de madrugada).
+      default: "23:00:00"
+      selector: { time: {} }
+
+mode: single
+
+trigger_variables:
+  moradores: !input moradores
+
+triggers:
+  - trigger: template
+    value_template: "{{ moradores | select('is_state', 'home') | list | count > 0 }}"
+
+variables:
+  visita: !input visita
+  luzes: !input luzes
+  cenas_reserva: !input cenas_reserva
+  so_a_noite: !input so_a_noite
+
+conditions:
+  - "{{ visita == '' or not is_state(visita, 'on') }}"
+  - "{{ not so_a_noite or is_state('sun.sun', 'below_horizon') }}"
+  - condition: time
+    before: !input limite
+
+actions:
+  - variables:
+      fora_do_ha: "{{ luzes | select('is_state', 'unavailable') | list }}"
+      no_ha: "{{ luzes | reject('is_state', 'unavailable') | list }}"
+  - if: "{{ no_ha | count > 0 }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ no_ha }}"
+        continue_on_error: true
+  - if: "{{ (fora_do_ha | count > 0 or luzes | count == 0) and cenas_reserva | count > 0 }}"
+    then:
+      - action: scene.turn_on
+        target:
+          entity_id: "{{ cenas_reserva }}"
+        continue_on_error: true

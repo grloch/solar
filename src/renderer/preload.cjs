@@ -1,0 +1,22 @@
+// Ponte entre as telas e o programa: só os canais abaixo, nada de Node nas telas.
+const { contextBridge, ipcRenderer } = require('electron');
+
+const CANAIS = [
+  'estado', 'licenca:ler', 'licenca:conferir', 'ambiente:detectar', 'ambiente:preparar',
+  'env:campos', 'env:salvar', 'env:contar', 'instalar', 'pilha:status', 'pilha:acao',
+  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer',
+];
+const EVENTOS = ['instalar:log', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'janela:redimensionou'];
+
+contextBridge.exposeInMainWorld('solar', {
+  chamar: (canal, ...args) => {
+    if (!CANAIS.includes(canal)) throw new Error('Canal não liberado: ' + canal);
+    return ipcRenderer.invoke(canal, ...args);
+  },
+  ouvir: (evento, fn) => {
+    if (!EVENTOS.includes(evento)) throw new Error('Evento não liberado: ' + evento);
+    const h = (_e, dados) => fn(dados);
+    ipcRenderer.on(evento, h);
+    return () => ipcRenderer.removeListener(evento, h);
+  },
+});

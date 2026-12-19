@@ -1,0 +1,23 @@
+{
+  "name": "solar",
+  "productName": "Solar",
+  "version": "0.1.0",
+  "description": "A casa num programa só: instala e roda o Home Assistant e a assistente da casa, com atualização e licença por casa.",
+  "author": "grloch",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/main/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node scripts/checar.mjs",
+    "dist": "electron-builder",
+    "dist:dir": "electron-builder --dir"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^37.10.3",
+    "electron-builder": "^26.18.0"
+  }
+}

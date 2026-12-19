@@ -1,0 +1,50 @@
+blueprint:
+  name: "Solar: anoitecer, acender"
+  author: Solar
+  description: >-
+    No pôr do sol, se alguma das pessoas escolhidas está em casa, acende as luzes escolhidas
+  domain: automation
+  input:
+    pessoas:
+      name: Pessoas
+      description: Basta uma delas estar em casa. Nenhuma escolhida = acende sempre.
+      default: []
+      selector:
+        entity:
+          filter: { domain: person }
+          multiple: true
+    luzes:
+      name: Luzes
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    brilho:
+      name: Brilho
+      default: 100
+      selector:
+        number: { min: 1, max: 100, unit_of_measurement: "%" }
+
+mode: single
+
+triggers:
+  - trigger: sun
+    event: sunset
+
+variables:
+  pessoas: !input pessoas
+  luzes: !input luzes
+  brilho: !input brilho
+
+conditions:
+  - >-
+    {{ luzes | count > 0
+       and (pessoas | count == 0 or pessoas | select('is_state', 'home') | list | count > 0) }}
+
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: "{{ luzes }}"
+    data:
+      brightness_pct: "{{ brilho }}"
+    continue_on_error: true

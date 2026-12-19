@@ -1,0 +1,71 @@
+blueprint:
+  name: "Solar: casa vazia, luzes acesas à noite"
+  author: Solar
+  description: >-
+    Com a casa vazia (nenhum morador nem visita), acende as luzes escolhidas no pôr do sol, no
+    brilho escolhido, e apaga no nascer do sol: a casa parece habitada.
+
+
+    **Moradores** são as Pessoas do HA (Configurações > Pessoas).
+  domain: automation
+  input:
+    moradores:
+      name: Moradores
+      selector:
+        entity:
+          filter: { domain: person }
+          multiple: true
+    visita:
+      name: Sensor de visita (opcional)
+      default: ""
+      selector:
+        entity:
+          filter: { domain: [binary_sensor, input_boolean] }
+    luzes:
+      name: Luzes
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    brilho:
+      name: Brilho
+      default: 1
+      selector:
+        number: { min: 1, max: 100, unit_of_measurement: "%" }
+
+mode: single
+
+triggers:
+  - trigger: sun
+    event: sunset
+    id: noite
+  - trigger: sun
+    event: sunrise
+    id: dia
+
+variables:
+  moradores: !input moradores
+  visita: !input visita
+  luzes: !input luzes
+  brilho: !input brilho
+
+conditions:
+  - >-
+    {{ luzes | count > 0 and moradores | count > 0
+       and moradores | select('is_state', 'home') | list | count == 0
+       and (visita == '' or not is_state(visita, 'on')) }}
+
+actions:
+  - if: "{{ trigger.id == 'noite' }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ luzes }}"
+        data:
+          brightness_pct: "{{ brilho }}"
+        continue_on_error: true
+    else:
+      - action: light.turn_off
+        target:
+          entity_id: "{{ luzes }}"
+        continue_on_error: true

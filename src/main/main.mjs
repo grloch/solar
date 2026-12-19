@@ -50,12 +50,12 @@ function criarJanela() {
     backgroundColor: '#121212',
     icon: renderer('icone.png'),
     autoHideMenuBar: true,
-    // Barra do topo própria (como o Spotify): os botões de minimizar, maximizar e fechar continuam os do
-    // sistema, pintados com as cores do Solar; no Mac ficam as bolinhas, encaixadas na barra.
+    // Sem barra do sistema (como o Spotify): a tela vai até o topo e os botões de minimizar, maximizar e
+    // fechar ficam por cima, na cor do fundo (--fundo); no Mac, as bolinhas sobre a lateral.
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
       ? { trafficLightPosition: { x: 14, y: 11 } }
-      : { titleBarOverlay: { color: '#0d0d0d', symbolColor: '#bdbdbd', height: ALTURA_BARRA } }),
+      : { titleBarOverlay: { color: '#121212', symbolColor: '#bdbdbd', height: ALTURA_BARRA } }),
     webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   janela.loadFile(renderer('index.html'));

@@ -1,4 +1,3 @@
-if (window.solar.plataforma === 'darwin') document.documentElement.classList.add('mac');
 // Telas do Solar: a instalação (passo a passo) e o console da casa.
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -384,7 +383,6 @@ async function iniciar() {
   $('#nome-casa').textContent = estado.config.casa || 'Solar';
   $('#rodape').textContent = `${estado.config.assistente || ''} · v${estado.versao}`;
   document.title = `Solar · ${estado.config.casa}`;
-  $('#titulo-janela').textContent = document.title;
   await abrirAba('casa');
 }
 iniciar();

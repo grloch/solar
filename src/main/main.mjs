@@ -8,10 +8,10 @@ import updater from 'electron-updater';
 import { lerConfig, salvarConfig, apagarConfig, lerSegredos, salvarSegredos } from './config.mjs';
 import { lerChave, verificar } from './licenca.mjs';
 import { detectar, preparar } from './ambiente.mjs';
-import { lerEnv, camposParaTela } from './env.mjs';
+import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import { renovar, scriptEntrar } from './ha.mjs';
-import { lerMoradores, moradoresParaTela } from './moradores.mjs';
+import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
 const { autoUpdater } = updater;
@@ -200,12 +200,25 @@ ipcMain.handle('env:campos', async () => {
 // Junta o .env colado e os campos digitados ao .env da casa e reaplica os contêineres.
 ipcMain.handle('env:salvar', async (_e, { colado, valores }) => {
   const c = lerConfig();
-  const env = { ...(await pilha.lerEnvDaCasa(c.destino)), ...lerEnv(colado), ...limpos(valores) };
+  // O pessoal (e-mail, agenda, chat...) é de cada morador: fica fora do .env da casa.
+  const daCasa = Object.fromEntries(Object.entries(lerEnv(colado)).filter(([k]) => !CHAVES_PESSOAIS.includes(k)));
+  const env = { ...(await pilha.lerEnvDaCasa(c.destino)), ...daCasa, ...limpos(valores) };
   await pilha.salvarEnvDaCasa(c.destino, env);
   const r = await pilha.acao(c.destino, 'subir');
   return { ok: r.codigo === 0, mensagem: r.codigo === 0 ? 'Chaves salvas e serviços reaplicados.' : r.erro };
 });
-ipcMain.handle('env:contar', (_e, texto) => Object.keys(lerEnv(texto)));
+// Lê um .env colado para a tela preencher os campos: o que é da casa, o que é pessoal (vai para o morador)
+// e o que o Solar não conhece (fica guardado como está).
+ipcMain.handle('env:ler', (_e, texto) => {
+  const valores = lerEnv(texto);
+  const daTela = new Set(GRUPOS.flatMap((g) => g.campos.map((c) => c.chave)));
+  const chaves = Object.keys(valores);
+  return {
+    valores,
+    pessoais: chaves.filter((k) => CHAVES_PESSOAIS.includes(k)),
+    extras: chaves.filter((k) => !daTela.has(k) && !CHAVES_PESSOAIS.includes(k) && !GERENCIADAS.includes(k)),
+  };
+});
 
 ipcMain.handle('instalar', async (_e, dados) => {
   const log = (t) => enviar('instalar:log', t);

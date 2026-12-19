@@ -136,7 +136,10 @@ $('#casa-seguir').addEventListener('click', () => {
 });
 
 // ---------- Passo 4: chaves ----------
-function desenharCampos(alvo, { grupos }) {
+const camposDesenhados = new Map(); // alvo -> o que está na tela (para o .env colado preencher)
+function desenharCampos(alvo, campos) {
+  camposDesenhados.set(alvo, campos);
+  const { grupos } = campos;
   alvo.innerHTML = grupos
     .map(
       (g) => `
@@ -160,10 +163,31 @@ function desenharCampos(alvo, { grupos }) {
 }
 const lerCampos = (alvo) => Object.fromEntries([...alvo.querySelectorAll('[data-chave]')].map((i) => [i.dataset.chave, i.value.trim()]));
 
-$('#env-colado').addEventListener('input', async () => {
-  const chaves = await chamar('env:contar', $('#env-colado').value);
-  msg($('#env-colado-msg'), chaves.length ? `${chaves.length} chave(s) reconhecida(s): ${chaves.join(', ')}` : '', 'ok');
-});
+// Colou um .env: preenche os campos na hora (o colado vence o que estava digitado) e abre os grupos.
+async function preencherDoColado(alvo, texto, aviso, destinoPessoal) {
+  const base = camposDesenhados.get(alvo);
+  if (!base) return;
+  const { valores, pessoais, extras } = await chamar('env:ler', texto);
+  const digitado = lerCampos(alvo);
+  let preenchidos = 0;
+  const grupos = base.grupos.map((g) => ({
+    ...g,
+    campos: g.campos.map((c) => {
+      const colado = c.auto ? '' : valores[c.chave] || '';
+      if (colado) preenchidos++;
+      const valor = colado || digitado[c.chave] || c.valor || '';
+      return { ...c, valor, preenchido: c.preenchido || Boolean(valor) };
+    }),
+  }));
+  desenharCampos(alvo, { ...base, grupos });
+  const partes = [];
+  if (preenchidos) partes.push(`${preenchidos} campo(s) preenchido(s) acima`);
+  if (pessoais.length) partes.push(`pessoais, ${destinoPessoal}: ${pessoais.join(', ')}`);
+  if (extras.length) partes.push(`guardadas como estão: ${extras.join(', ')}`);
+  msg(aviso, partes.join('. ') + (partes.length ? '.' : ''), 'ok');
+}
+$('#env-colado').addEventListener('input', () => preencherDoColado($('#env-campos-instalar'), $('#env-colado').value, $('#env-colado-msg'), 'vão para o seu morador'));
+$('#env-colado2').addEventListener('input', () => preencherDoColado($('#env-campos'), $('#env-colado2').value, $('#env-colado2-msg'), 'preencha em Moradores'));
 
 $('#chaves-seguir').addEventListener('click', () => {
   dados.colado = $('#env-colado').value;
@@ -266,6 +290,7 @@ $('#chaves-salvar').addEventListener('click', async () => {
   msg($('#chaves-msg'), r.mensagem, r.ok ? 'ok' : 'erro');
   if (r.ok) {
     $('#env-colado2').value = '';
+    msg($('#env-colado2-msg'), '');
     desenharCampos($('#env-campos'), await chamar('env:campos'));
   }
 });

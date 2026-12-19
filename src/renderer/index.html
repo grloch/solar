@@ -78,12 +78,12 @@
     <section class="passo" data-passo="chaves" hidden>
       <h2>Chaves dos serviços (opcional)</h2>
       <p>Telegram, Tuya, agenda... Tudo opcional: o que ficar em branco só não é usado, e dá para preencher depois em <b>Chaves</b>.</p>
+      <div id="env-campos-instalar"></div>
       <details class="caixa">
-        <summary>Já tem um .env de outra instalação? Cole aqui</summary>
+        <summary>Já tem um .env de outra instalação? Cole aqui e os campos acima se preenchem</summary>
         <textarea id="env-colado" rows="6" spellcheck="false" placeholder="TELEGRAM_TOKEN=...&#10;TUYA_ACCESS_ID=..."></textarea>
         <p class="msg" id="env-colado-msg"></p>
       </details>
-      <div id="env-campos-instalar"></div>
       <div class="acoes"><button data-voltar>Voltar</button><button id="chaves-seguir" class="primario">Instalar a casa</button></div>
     </section>
 
@@ -138,11 +138,12 @@
       <div class="tela" data-tela="chaves" hidden>
         <h2>Chaves da casa</h2>
         <p>Segredos já preenchidos aparecem como <i>preenchido</i>: deixe em branco para manter.</p>
-        <details class="caixa">
-          <summary>Colar um .env inteiro</summary>
-          <textarea id="env-colado2" rows="6" spellcheck="false"></textarea>
-        </details>
         <div id="env-campos"></div>
+        <details class="caixa">
+          <summary>Colar um .env inteiro (preenche os campos acima)</summary>
+          <textarea id="env-colado2" rows="6" spellcheck="false"></textarea>
+          <p class="msg" id="env-colado2-msg"></p>
+        </details>
         <p class="msg" id="chaves-msg"></p>
         <div class="acoes esquerda"><button id="chaves-salvar" class="primario">Salvar e reaplicar</button></div>
       </div>

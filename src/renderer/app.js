@@ -139,7 +139,10 @@ $('#casa-seguir').addEventListener('click', () => {
 const camposDesenhados = new Map(); // alvo -> o que está na tela (para o .env colado preencher)
 function desenharCampos(alvo, campos) {
   camposDesenhados.set(alvo, campos);
-  const { grupos } = campos;
+  // Só o que a pessoa preenche: campos automáticos (nome da casa, assistente, fuso) vêm do passo Casa.
+  const grupos = campos.grupos
+    .map((g) => ({ ...g, campos: g.campos.filter((c) => !c.auto) }))
+    .filter((g) => g.campos.length);
   alvo.innerHTML = grupos
     .map(
       (g) => `
@@ -148,7 +151,6 @@ function desenharCampos(alvo, campos) {
       ${g.ajuda ? `<p class="sub">${esc(g.ajuda)}</p>` : ''}
       <div class="grade">
         ${g.campos
-          .filter((c) => !c.auto)
           .map(
             (c) => `<label>${esc(c.rotulo)}
               <input data-chave="${c.chave}" type="${c.segredo ? 'password' : 'text'}" value="${esc(c.valor)}"

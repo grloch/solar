@@ -4,7 +4,7 @@ import { lerConfig, salvarConfig, lerSegredos, salvarSegredos } from './config.m
 import { lerChave, verificar } from './licenca.mjs';
 import { lerEnv } from './env.mjs';
 import * as pilha from './pilha.mjs';
-import { acharUrl, configurarInicio, renovar, tokenLongo, comWebSocket } from './ha.mjs';
+import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } from './ha.mjs';
 import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, CHAVES_PESSOAIS } from './moradores.mjs';
 
 export const limpos = (v = {}) => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && String(x).trim() !== ''));
@@ -56,6 +56,7 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
   const tokens = await configurarInicio(url, { ...dados.admin, casa: dados.casa, log });
   if (tokens) {
     salvarSegredos({ refresh_token: tokens.refresh_token });
+    salvarConfig({ haUsuario: dados.admin.usuario, haClientId: `${url}/` });
     const longo = await tokenLongo(url, tokens.access_token);
     await pilha.salvarEnvDaCasa(dados.destino, { ...env, HA_TOKEN: longo });
     log('Criando as Pessoas dos moradores no Home Assistant...\n');
@@ -84,7 +85,8 @@ export async function salvarMoradoresCasa(daTela) {
   const { refresh_token } = lerSegredos();
   if (refresh_token && c.haUrl) {
     try {
-      const t = await renovar(c.haUrl, refresh_token);
+      const { tokens: t, clientId } = await renovarCasa(c, refresh_token);
+      if (clientId !== c.haClientId) salvarConfig({ haClientId: clientId });
       moradores = await comWebSocket(c.haUrl, t.access_token, (ws) => sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId }));
     } catch (e) {
       aviso = ` (não deu para criar as Pessoas no HA: ${e.message})`;

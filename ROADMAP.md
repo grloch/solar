@@ -18,6 +18,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Casa sob o Solar: abrir liga os contêineres, fechar (ou Sair) para todos; sem "restart" no Docker (2026-12-19)
 - [x] Instalador do Windows: pede para fechar o Solar aberto; já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
 - [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
+- [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

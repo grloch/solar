@@ -294,8 +294,29 @@ async function abrirAba(aba) {
 $$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 
 // A janela do HA é uma vista do próprio programa, posicionada sobre a área da aba Casa.
+let precisaEntrar = false;
+window.solar.ouvir('casa:entrar', ({ usuario }) => {
+  precisaEntrar = true;
+  $('#area-vista').hidden = true;
+  $('#entrar').hidden = false;
+  if (usuario && !$('#entrar-usuario').value) $('#entrar-usuario').value = usuario;
+  ($('#entrar-usuario').value ? $('#entrar-senha') : $('#entrar-usuario')).focus();
+});
+$('#entrar').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msg($('#entrar-msg'), 'Entrando...');
+  const r = await chamar('casa:entrar', { usuario: $('#entrar-usuario').value, senha: $('#entrar-senha').value });
+  if (!r.ok) return msg($('#entrar-msg'), r.mensagem, 'erro');
+  $('#entrar-senha').value = '';
+  msg($('#entrar-msg'), '');
+  precisaEntrar = false;
+  $('#entrar').hidden = true;
+  $('#area-vista').hidden = false;
+  posicionarVista();
+});
+
 async function posicionarVista() {
-  if (abaAtual !== 'casa') return chamar('vista:mostrar', null);
+  if (abaAtual !== 'casa' || precisaEntrar) return chamar('vista:mostrar', null);
   const r = $('#area-vista').getBoundingClientRect();
   return chamar('vista:mostrar', 'ha', { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
 }

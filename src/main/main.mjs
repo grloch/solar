@@ -11,7 +11,7 @@ import { lerChave, verificar } from './licenca.mjs';
 import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
-import { renovar, scriptEntrar, acharUrl } from './ha.mjs';
+import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha } from './ha.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
@@ -102,20 +102,40 @@ async function mostrarVista(qual, limites) {
   }
 }
 
-// Primeira vez na janela do HA: entra com o acesso guardado na instalação, sem pedir senha.
+// A janela da casa entra sozinha: o acesso guardado na instalação vai para o "hassTokens" do HA. A tela
+// de login do HA nunca aparece: sem acesso que sirva, o Solar pede o usuário e a senha (os da
+// instalação) e entra por baixo dos panos (casa:entrar).
 async function entrarSozinho() {
   const config = lerConfig();
+  if (!vista || !config?.haUrl) return;
+  const endereco = vista.webContents.getURL();
+  if (!endereco.startsWith(config.haUrl)) return;
+  const naTelaDeLogin = endereco.includes('/auth/authorize');
   const { refresh_token } = lerSegredos();
-  if (!vista || !refresh_token || !config?.haUrl || !vista.webContents.getURL().startsWith(config.haUrl)) return;
   try {
-    const ja = await vista.webContents.executeJavaScript("Boolean(localStorage.getItem('hassTokens'))");
-    if (ja) return;
-    const tokens = await renovar(config.haUrl, refresh_token);
-    const gravou = await vista.webContents.executeJavaScript(scriptEntrar(config.haUrl, { ...tokens, refresh_token }));
-    if (gravou) vista.webContents.loadURL(config.haUrl);
+    const guardado = await vista.webContents.executeJavaScript(
+      "(JSON.parse(localStorage.getItem('hassTokens') || 'null') || {}).refresh_token || ''",
+    );
+    if (!naTelaDeLogin && refresh_token && guardado === refresh_token) return; // já é o nosso acesso
+    if (refresh_token) {
+      const r = await renovarCasa(config, refresh_token).catch(() => null);
+      if (r) {
+        if (r.clientId !== config.haClientId) salvarConfig({ haClientId: r.clientId });
+        await vista.webContents.executeJavaScript(scriptEntrar(config.haUrl, { ...r.tokens, refresh_token }, r.clientId));
+        vista.webContents.loadURL(config.haUrl);
+        return;
+      }
+    }
+    if (naTelaDeLogin || !guardado) pedirEntrada();
   } catch {
-    // Sem o acesso guardado, a pessoa entra pela tela de login do HA mesmo.
+    pedirEntrada();
   }
+}
+
+function pedirEntrada() {
+  if (vista && janela) janela.contentView.removeChildView(vista);
+  vistaAtual = null;
+  enviar('casa:entrar', { usuario: lerConfig()?.haUsuario || '' });
 }
 
 // ---------- Licença ----------
@@ -248,6 +268,17 @@ ipcMain.handle('moradores:ler', async () => {
 });
 ipcMain.handle('moradores:salvar', (_e, daTela) => salvarMoradoresCasa(daTela));
 
+ipcMain.handle('casa:entrar', async (_e, { usuario, senha }) => {
+  const c = lerConfig();
+  try {
+    const tokens = await entrarComSenha(c.haUrl, String(usuario || '').trim().toLowerCase(), senha || '');
+    salvarSegredos({ refresh_token: tokens.refresh_token });
+    salvarConfig({ haUsuario: String(usuario).trim().toLowerCase(), haClientId: tokens.clientId });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 ipcMain.handle('vista:mostrar', (_e, qual, limites) => mostrarVista(qual, limites));
 ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
 ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });

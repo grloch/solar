@@ -130,3 +130,8 @@ summary { cursor: pointer; }
 .detalhes { margin-top: 18px; }
 .detalhes .registro { margin-top: 10px; height: 260px; }
 @keyframes girar { to { transform: rotate(360deg); } }
+
+/* Entrar na casa (no lugar da tela de login do HA) */
+.entrar { margin: auto; width: 360px; display: flex; flex-direction: column; gap: 12px; }
+.entrar h2 { margin: 6px 0 0; }
+.entrar .sub { margin: 0 0 6px; }

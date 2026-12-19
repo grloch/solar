@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
   const { detectar } = await import('../src/main/ambiente.mjs');
   const { instalarCasa, salvarMoradoresCasa } = await import('../src/main/fluxo.mjs');
   const { lerConfig, lerSegredos } = await import('../src/main/config.mjs');
-  const { renovar, comWebSocket } = await import('../src/main/ha.mjs');
+  const { renovarCasa, comWebSocket } = await import('../src/main/ha.mjs');
   const { lerMoradores } = await import('../src/main/moradores.mjs');
   const pilha = await import('../src/main/pilha.mjs');
   const { verificar } = await import('../src/main/licenca.mjs');
@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
     const r2 = await salvarMoradoresCasa([{ id: moradores[0].id, nome: moradores[0].nome }, { nome: 'Bia Teste', perfil: 'crianca', telegram_token: 'token-de-teste', assistente: 'Lume', celular_mac: 'AA:BB:CC:DD:EE:FF', usuario_ha: 'bia', senha_ha: crypto.randomBytes(9).toString('base64url') }]);
     passo('moradores: segundo morador salvo', r2.ok, r2.mensagem);
 
-    const t = await renovar(c.haUrl, refresh_token);
+    const { tokens: t } = await renovarCasa(c, refresh_token);
     const res = await comWebSocket(c.haUrl, t.access_token, async (ws) => ({
       pessoas: await ws({ type: 'person/list' }),
       bps: await ws({ type: 'blueprint/list', domain: 'automation' }),

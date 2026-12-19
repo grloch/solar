@@ -49,7 +49,7 @@ async function trocarCodigo(url, corpo) {
   const r = await fetch(`${url}/auth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: `${url}/`, ...corpo }),
+    body: new URLSearchParams({ client_id: `${url}/`, ...corpo }), // corpo.client_id, se vier, vence
   });
   if (!r.ok) throw new Error(`O HA recusou o login (${r.status}).`);
   return r.json();
@@ -99,8 +99,36 @@ export async function configurarInicio(url, { nome, usuario, senha, casa, log })
 }
 
 // Acesso novo a partir do refresh token guardado.
-export async function renovar(url, refresh_token) {
-  return trocarCodigo(url, { grant_type: 'refresh_token', refresh_token });
+// Login por baixo dos panos, com o usuário e a senha da instalação (os mesmos do HA): o fluxo de
+// login do HA pela API, sem a tela dele.
+export async function entrarComSenha(url, usuario, senha) {
+  const client_id = `${url}/`;
+  const post = (caminho, corpo) =>
+    fetch(`${url}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(json);
+  const fluxo = await post('/auth/login_flow', { client_id, handler: ['homeassistant', null], redirect_uri: `${url}/?auth_callback=1` });
+  if (!fluxo.flow_id) throw new Error('A central da casa não respondeu ao login.');
+  const r = await post(`/auth/login_flow/${fluxo.flow_id}`, { client_id, username: usuario, password: senha });
+  if (r.type !== 'create_entry') throw new Error(r.errors?.base === 'invalid_auth' ? 'Usuário ou senha errados.' : 'A central da casa recusou o login.');
+  const tokens = await trocarCodigo(url, { grant_type: 'authorization_code', code: r.result });
+  return { ...tokens, clientId: client_id };
+}
+
+// O acesso fica preso ao client_id de quando foi criado (o endereço do HA naquela hora, ex.
+// http://localhost:8123/). O endereço muda (localhost deixa de responder, a casa ganha IP), o
+// client_id não: por isso ele é guardado (haClientId) e usado sempre.
+export async function renovar(url, refresh_token, clientId = `${url}/`) {
+  return trocarCodigo(url, { grant_type: 'refresh_token', refresh_token, client_id: clientId });
+}
+
+// Renova o acesso guardado. Casa antiga sem haClientId: tenta os endereços possíveis e devolve o que
+// serviu (quem chama guarda).
+export async function renovarCasa(config, refresh_token) {
+  const ids = [config.haClientId, `${config.haUrl}/`, ...candidatos(config.destino).map((u) => `${u}/`)].filter(Boolean);
+  for (const clientId of [...new Set(ids)]) {
+    const tokens = await renovar(config.haUrl, refresh_token, clientId).catch(() => null);
+    if (tokens) return { tokens, clientId };
+  }
+  throw new Error('O acesso guardado não vale mais.');
 }
 
 // Token de longa duração (10 anos) para os serviços da casa (HA_TOKEN no .env).
@@ -148,7 +176,7 @@ export function comWebSocket(url, token, fn) {
 }
 
 // Script que a janela do HA roda para já entrar logada (o HA guarda o acesso em "hassTokens").
-export function scriptEntrar(url, tokens) {
+export function scriptEntrar(url, tokens, clientId = `${url}/`) {
   const dados = {
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token,
@@ -156,9 +184,8 @@ export function scriptEntrar(url, tokens) {
     expires_in: tokens.expires_in || 1800,
     expires: Date.now() + (tokens.expires_in || 1800) * 1000,
     hassUrl: url,
-    clientId: `${url}/`,
+    clientId,
   };
-  return `(() => { if (localStorage.getItem('hassTokens')) return false; localStorage.setItem('hassTokens', ${JSON.stringify(
-    JSON.stringify(dados),
-  )}); return true; })()`;
+  // Grava sempre: um acesso antigo (de outra casa no mesmo endereço) faria o HA pedir senha.
+  return `(() => { localStorage.setItem('hassTokens', ${JSON.stringify(JSON.stringify(dados))}); return true; })()`;
 }

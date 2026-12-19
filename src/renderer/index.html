@@ -119,7 +119,19 @@
     </nav>
     <section class="conteudo">
       <div class="faixa" id="faixa" hidden></div>
-      <div class="tela" data-tela="casa"><div id="area-vista" class="area-vista"></div></div>
+      <div class="tela" data-tela="casa">
+        <div id="area-vista" class="area-vista"></div>
+        <!-- Entrar na casa: só quando o acesso guardado não serve mais (usuário e senha da instalação). -->
+        <form id="entrar" class="entrar" hidden>
+          <img src="icone.png" alt="" class="logo">
+          <h2>Entrar na casa</h2>
+          <p class="sub">Use o usuário e a senha que você criou na instalação.</p>
+          <label>Usuário<input id="entrar-usuario" autocomplete="username" spellcheck="false"></label>
+          <label>Senha<input id="entrar-senha" type="password" autocomplete="current-password"></label>
+          <p class="msg" id="entrar-msg"></p>
+          <div class="acoes"><button class="primario" id="entrar-botao">Entrar</button></div>
+        </form>
+      </div>
 
       <div class="tela" data-tela="status" hidden>
         <h2>Status</h2>

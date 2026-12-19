@@ -15,6 +15,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Blueprints de luzes e presença no pacote; sensor "Casa vazia"
 - [x] Segredos por morador (`segredos/<id>.json`, 600): só o próprio morador grava; o administrador vê só se estão preenchidos
 - [x] Sem a barra do sistema (como o Spotify): a tela vai até o topo e os botões de janela ficam por cima, na cor do fundo; no Mac, as bolinhas sobre a lateral (2026-12-19)
+- [x] Casa sob o Solar: abrir liga os contêineres, fechar (ou Sair) para todos; sem "restart" no Docker (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -35,6 +36,8 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 5. [ ] **Acabamento**
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
    - [ ] Capturas das telas na documentação (`scripts/captura.mjs`)
+   - [ ] Solar no próprio Raspberry (Linux arm64, abrindo sozinho com a tela ou sem tela): hoje, por SSH, fechar
+     o Solar no computador desliga a casa do Raspberry
    - [ ] Mac com processador Intel (hoje só Apple Silicon)
    - [ ] Assinatura dos instaladores (Apple e Microsoft) para atualizar sem aviso
    - [ ] Electron atual (precisa do Node 22 na máquina de desenvolvimento)

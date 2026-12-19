@@ -6,7 +6,8 @@ services:
   homeassistant:
     image: ghcr.io/home-assistant/home-assistant:stable
     container_name: solar-homeassistant
-    restart: unless-stopped
+    # Sem "restart": a casa existe só com o Solar aberto (ele liga ao abrir e para ao sair).
+    restart: "no"
     # Rede do computador: o HA acha os aparelhos da casa (descoberta, mDNS).
     network_mode: host
     environment:

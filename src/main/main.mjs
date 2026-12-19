@@ -10,7 +10,7 @@ import { lerChave, verificar } from './licenca.mjs';
 import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
-import { renovar, scriptEntrar } from './ha.mjs';
+import { renovar, scriptEntrar, acharUrl } from './ha.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
@@ -23,7 +23,6 @@ let janela = null;
 let vista = null;
 let vistaAtual = null;
 let bandeja = null;
-let saindo = false;
 let ultimoEstadoLicenca = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -59,13 +58,7 @@ function criarJanela() {
     webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   janela.loadFile(renderer('index.html'));
-  // Fechar a janela deixa o Solar na bandeja (a casa continua rodando de qualquer jeito).
-  janela.on('close', (e) => {
-    if (!saindo && bandeja) {
-      e.preventDefault();
-      janela.hide();
-    }
-  });
+  // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
 }
@@ -79,7 +72,7 @@ function criarBandeja() {
       { label: 'Abrir o Solar', click: mostrar },
       { label: 'Abrir a casa no navegador', click: () => { const c = lerConfig(); if (c?.haUrl) shell.openExternal(c.haUrl); } },
       { type: 'separator' },
-      { label: 'Sair (a casa continua rodando)', click: () => { saindo = true; app.quit(); } },
+      { label: 'Sair (a casa para junto)', click: () => app.quit() },
     ]),
   );
   bandeja.on('click', mostrar);
@@ -257,7 +250,10 @@ ipcMain.handle('moradores:salvar', (_e, daTela) => salvarMoradoresCasa(daTela));
 ipcMain.handle('vista:mostrar', (_e, qual, limites) => mostrarVista(qual, limites));
 ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
 ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
-ipcMain.handle('atualizacao:instalar', () => { saindo = true; autoUpdater.quitAndInstall(); });
+ipcMain.handle('atualizacao:instalar', async () => {
+  await desligarCasa();
+  autoUpdater.quitAndInstall();
+});
 
 // Esquecer a casa neste computador (os contêineres e os dados no destino ficam).
 ipcMain.handle('casa:esquecer', async () => {
@@ -275,17 +271,60 @@ ipcMain.handle('casa:esquecer', async () => {
 
 // ---------- Início ----------
 
+// ---------- Casa sob o Solar ----------
+// A casa (Home Assistant e assistente, em contêineres) existe só enquanto o Solar está aberto: ele liga
+// tudo ao abrir e para tudo ao sair. Os contêineres não têm "restart": nada sobe sozinho com o Docker.
+
+async function ligarCasa() {
+  const config = lerConfig();
+  if (!config?.instalado) return;
+  enviar('casa:ligando', {});
+  const r = await pilha.acao(config.destino, 'subir');
+  if (r.codigo !== 0) return enviar('casa:ligada', { erro: r.erro || r.saida || 'O Docker não respondeu.' });
+  const url = await acharUrl(config.destino, { minutos: 3 });
+  if (url && url !== config.haUrl) salvarConfig({ haUrl: url });
+  if (vista && vistaAtual === 'ha' && url) vista.webContents.loadURL(url);
+  enviar('casa:ligada', url ? {} : { erro: 'O Home Assistant não respondeu em 3 minutos (aba Status > Registro).' });
+}
+
+let desligada = false;
+async function desligarCasa() {
+  if (desligada) return;
+  desligada = true;
+  const config = lerConfig();
+  if (!config?.instalado) return;
+  if (janela) {
+    janela.show();
+    enviar('casa:desligando', {});
+  }
+  try {
+    await pilha.acao(config.destino, 'parar');
+  } catch {
+    // Sem Docker para responder, não há o que parar.
+  }
+}
+
 app.whenReady().then(async () => {
   criarBandeja();
   criarJanela();
   iniciarAtualizacao();
+  // Atualiza a casa se preciso (já sobe os contêineres), liga e então confere a licença (que corta a
+  // assistente se for o caso).
+  try {
+    await atualizarCasaSePreciso();
+    await ligarCasa();
+  } catch (e) {
+    enviar('casa:ligada', { erro: e.message });
+  }
   conferirLicenca().catch(() => {});
   setInterval(() => conferirLicenca().catch(() => {}), 6 * 3600e3);
-  atualizarCasaSePreciso().catch(() => {});
 });
 
-app.on('before-quit', () => { saindo = true; });
-app.on('window-all-closed', () => {
-  if (!bandeja) app.quit();
+// Sair (pela janela, pela bandeja ou pelo sistema): para a casa antes de fechar.
+app.on('before-quit', (e) => {
+  if (desligada) return;
+  e.preventDefault();
+  desligarCasa().finally(() => app.exit(0));
 });
+app.on('window-all-closed', () => app.quit());
 app.on('activate', () => mostrar());

@@ -17,6 +17,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Sem a barra do sistema (como o Spotify): a tela vai até o topo e os botões de janela ficam por cima, na cor do fundo; no Mac, as bolinhas sobre a lateral (2026-12-19)
 - [x] Casa sob o Solar: abrir liga os contêineres, fechar (ou Sair) para todos; sem "restart" no Docker (2026-12-19)
 - [x] Instalador do Windows: pede para fechar o Solar aberto; já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
+- [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

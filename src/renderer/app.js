@@ -198,13 +198,68 @@ $('#chaves-seguir').addEventListener('click', () => {
 });
 
 // ---------- Passo 5: instalar ----------
+// Etapas em linguagem de gente; o peso diz quanto cada uma vale na barra geral.
+const ETAPAS = [
+  { id: 'licenca', nome: 'Conferindo a chave da casa', peso: 2 },
+  { id: 'preparar', nome: 'Preparando a casa', peso: 3 },
+  { id: 'baixar', nome: 'Baixando a central da casa', det: 'O maior passo: cerca de 1 GB na primeira vez.', peso: 60 },
+  { id: 'ligar', nome: 'Ligando a casa', peso: 5 },
+  { id: 'esperar', nome: 'Esperando a central acordar', det: 'Na primeira vez ela se prepara por 1 a 3 minutos.', peso: 20 },
+  { id: 'configurar', nome: 'Configurando a casa e os moradores', peso: 10 },
+];
+let progresso = {};
+const mb = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(2).replace('.', ',')} GB` : `${Math.round(b / 1e6)} MB`);
+function desenharEtapas() {
+  $('#etapas').innerHTML = ETAPAS.map((e) => {
+    const p = progresso[e.id] || {};
+    let det = e.det || '';
+    if (e.id === 'baixar' && p.estado === 'andando' && p.total) det = `${mb(p.baixado)} de ${mb(p.total)} até agora`;
+    if (p.estado === 'feito') det = '';
+    return `<li class="${p.estado || ''}"><span class="bola"></span><span><span class="nome">${esc(e.nome)}</span>${det && p.estado !== 'erro' ? `<span class="det">${esc(det)}</span>` : ''}</span></li>`;
+  }).join('');
+  // Barra geral: etapas feitas inteiras, a do download pela fração, esperar pelo tempo, as outras pela metade.
+  const total = ETAPAS.reduce((s, e) => s + e.peso, 0);
+  let feito = 0;
+  for (const e of ETAPAS) {
+    const p = progresso[e.id] || {};
+    let f = p.estado === 'feito' ? 1 : 0;
+    if (p.estado === 'andando') {
+      if (e.id === 'baixar') f = p.fracao || 0;
+      else if (e.id === 'esperar') f = Math.min(0.95, 1 - Math.exp(-(Date.now() - p.desde) / 60000));
+      else f = 0.5;
+    }
+    feito += e.peso * f;
+  }
+  const pct = Math.round((feito / total) * 100);
+  $('#progresso-barra').style.width = `${pct}%`;
+  const atual = ETAPAS.find((e) => progresso[e.id]?.estado === 'andando');
+  $('#progresso-texto').textContent = pct >= 100 ? 'Pronto.' : `${pct}%${atual ? ` · ${atual.nome}` : ''}`;
+}
+window.solar.ouvir('instalar:etapa', ({ id, estado, ...extra }) => {
+  const antes = progresso[id] || {};
+  progresso[id] = { ...antes, ...extra, estado, desde: antes.estado === estado ? antes.desde : Date.now() };
+  desenharEtapas();
+});
+let relogioEtapas = null;
+
 async function instalar() {
   irPara('instalar');
+  progresso = {};
+  desenharEtapas();
+  clearInterval(relogioEtapas);
+  relogioEtapas = setInterval(desenharEtapas, 2000);
   $('#registro').textContent = '';
   msg($('#instalar-msg'), '');
   $('#instalar-voltar').hidden = true;
   $('#instalar-abrir').hidden = true;
   const r = await chamar('instalar', dados);
+  clearInterval(relogioEtapas);
+  if (!r.ok) {
+    const atual = ETAPAS.find((e) => progresso[e.id]?.estado === 'andando');
+    if (atual) progresso[atual.id].estado = 'erro';
+    $('#registro').closest('details').open = true;
+  }
+  desenharEtapas();
   if (r.ok) {
     msg($('#instalar-msg'), 'A casa está no ar.', 'ok');
     $('#instalar-abrir').hidden = false;

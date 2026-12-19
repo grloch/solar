@@ -217,7 +217,7 @@ ipcMain.handle('env:ler', (_e, texto) => {
 ipcMain.handle('instalar', async (_e, dados) => {
   const log = (t) => enviar('instalar:log', t);
   try {
-    const { lic } = await instalarCasa(dados, log);
+    const { lic } = await instalarCasa(dados, log, (id, estado, extra) => enviar('instalar:etapa', { id, estado, ...extra }));
     ultimoEstadoLicenca = lic.estado;
     return { ok: true };
   } catch (e) {

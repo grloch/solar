@@ -106,3 +106,27 @@ summary { cursor: pointer; }
 .ponto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--erro); }
 .ponto.ok { background: var(--ok); }
 .tela .registro { margin-top: 16px; }
+
+/* Progresso da instalação: barra geral e etapas com bolinha (pendente, andando, feito, erro). */
+.progresso { height: 10px; border-radius: 999px; background: var(--painel2); overflow: hidden; margin-top: 22px; }
+.progresso > div { height: 100%; width: 0; background: var(--sol); border-radius: 999px; transition: width 0.6s ease; }
+.progresso-texto { margin: 8px 0 18px; color: var(--apagado); font-size: 13px; }
+.etapas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.etapas li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; color: var(--apagado); }
+.etapas li.andando { background: var(--painel); color: var(--texto); }
+.etapas li.feito { color: var(--texto); }
+.etapas li.erro { background: #2a1416; color: var(--texto); }
+.etapas .bola { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; border: 2px solid var(--borda); position: relative; }
+.etapas li.andando .bola { border-color: var(--painel2); border-top-color: var(--sol); animation: girar 0.9s linear infinite; }
+.etapas li.feito .bola { background: var(--ok); border-color: var(--ok); }
+.etapas li.feito .bola::after {
+  content: ''; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px;
+  border: solid #0d1f16; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.etapas li.erro .bola { background: var(--erro); border-color: var(--erro); }
+.etapas li.erro .bola::after { content: '!'; position: absolute; inset: 0; text-align: center; line-height: 16px; font-weight: 700; color: #2a0a0b; font-size: 13px; }
+.etapas .nome { font-weight: 500; }
+.etapas .det { display: block; font-size: 12px; color: var(--apagado); margin-top: 2px; }
+.detalhes { margin-top: 18px; }
+.detalhes .registro { margin-top: 10px; height: 260px; }
+@keyframes girar { to { transform: rotate(360deg); } }

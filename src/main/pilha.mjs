@@ -57,8 +57,60 @@ export async function copiarPacote(destino, log) {
   await escrever(destino, 'solar.json', JSON.stringify({ ...manifesto(), versaoPrograma: app.getVersion() }, null, 2));
 }
 
-// Instala ou atualiza a casa: pacote, .env e contêineres.
-export async function instalar(destino, valores, log) {
+// Progresso do "docker compose --progress plain pull": cada camada da imagem passa por baixando
+// (com bytes), baixada, extraindo e pronta. aviso({ fracao, baixado, total }) a cada mudança.
+export function medidorDoDownload(aviso) {
+  const unidades = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9 };
+  const bytes = (s) => {
+    const m = /([\d.]+)\s*([kKMG]?B)/.exec(s);
+    return m ? parseFloat(m[1]) * (unidades[m[2]] || 1) : 0;
+  };
+  const camadas = new Map();
+  let resto = '';
+  let ultimo = -1;
+  return (texto) => {
+    const linhas = (resto + texto).split(/\r?\n|\r/);
+    resto = linhas.pop();
+    for (const l of linhas) {
+      const m = /^\s*([0-9a-f]{12})\s+(.*)$/.exec(l);
+      if (!m) continue;
+      const c = camadas.get(m[1]) || { feito: 0, total: 0, fase: 0 };
+      const st = m[2];
+      const p = /([\d.]+\s*[kKMG]?B)\/([\d.]+\s*[kKMG]?B)/.exec(st);
+      if (/Downloading/.test(st) && p) Object.assign(c, { feito: bytes(p[1]), total: bytes(p[2]) });
+      else if (/Verifying|Download complete/.test(st)) Object.assign(c, { fase: Math.max(c.fase, 1), feito: c.total });
+      else if (/Extracting/.test(st)) c.fase = Math.max(c.fase, 2);
+      else if (/Pull complete|Already exists/.test(st)) Object.assign(c, { fase: 3, feito: c.total });
+      camadas.set(m[1], c);
+    }
+    const lista = [...camadas.values()];
+    if (!lista.length) return;
+    const conhecidas = lista.filter((c) => c.total);
+    if (!conhecidas.length) return; // sem nenhum tamanho ainda, a conta engana (camadas pequenas contam como grandes)
+    const media = conhecidas.length ? conhecidas.reduce((s, c) => s + c.total, 0) / conhecidas.length : 1;
+    let soma = 0;
+    let pesos = 0;
+    for (const c of lista) {
+      const peso = c.total || media;
+      const f = c.fase === 3 ? 1 : c.fase === 2 ? 0.9 : c.fase === 1 ? 0.8 : c.total ? (0.8 * c.feito) / c.total : 0;
+      soma += peso * f;
+      pesos += peso;
+    }
+    const fracao = Math.min(1, soma / pesos);
+    if (Math.abs(fracao - ultimo) < 0.005 && fracao < 1) return;
+    ultimo = fracao;
+    aviso({
+      fracao,
+      baixado: conhecidas.reduce((s, c) => s + c.feito, 0),
+      total: conhecidas.reduce((s, c) => s + c.total, 0),
+    });
+  };
+}
+
+// Instala ou atualiza a casa: pacote, .env e contêineres. etapa(id, estado, extra) alimenta a tela
+// de progresso (preparar, baixar, ligar); log(texto) vai para os detalhes técnicos.
+export async function instalar(destino, valores, log, etapa = () => {}) {
+  etapa('preparar', 'andando');
   log('Copiando o pacote da casa...\n');
   await copiarPacote(destino, log);
 
@@ -71,13 +123,21 @@ export async function instalar(destino, valores, log) {
   if (!env.TZ) env.TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
   await salvarEnvDaCasa(destino, env);
 
+  etapa('preparar', 'feito');
+
+  etapa('baixar', 'andando');
   log('Baixando as imagens (a primeira vez demora alguns minutos)...\n');
-  const pull = await compose(destino, 'pull', { aoSair: log });
+  const medir = medidorDoDownload((p) => etapa('baixar', 'andando', p));
+  const pull = await compose(destino, '--progress plain pull', { aoSair: (t) => { log(t); medir(t); } });
   if (pull.codigo !== 0) throw new Error('Não consegui baixar as imagens: ' + (pull.erro || pull.saida).slice(-400));
 
+  etapa('baixar', 'feito');
+
+  etapa('ligar', 'andando');
   log('Subindo os contêineres...\n');
   const up = await compose(destino, 'up -d --remove-orphans', { aoSair: log });
   if (up.codigo !== 0) throw new Error('Não consegui subir os contêineres: ' + (up.erro || up.saida).slice(-400));
+  etapa('ligar', 'feito');
   return env;
 }
 

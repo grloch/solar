@@ -10,7 +10,9 @@ import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaT
 export const limpos = (v = {}) => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && String(x).trim() !== ''));
 
 // dados: { licenca, destino, casa, assistente, admin: {nome, usuario, senha}, colado, valores }
-export async function instalarCasa(dados, log) {
+// etapa(id, estado, extra): progresso para a tela (licenca, preparar, baixar, ligar, esperar, configurar).
+export async function instalarCasa(dados, log, etapa = () => {}) {
+  etapa('licenca', 'andando');
   const casa = lerChave(dados.licenca);
   salvarConfig({
     licenca: casa.chave,
@@ -25,6 +27,7 @@ export async function instalarCasa(dados, log) {
   if (lic.guardar) salvarConfig({ ultimaLista: lic.guardar });
   if (lic.estado === 'cortada' || lic.estado === 'vencida') throw new Error(lic.mensagem);
   log(`Licença: ${lic.mensagem}\n`);
+  etapa('licenca', 'feito');
 
   // .env colado de outra casa: o que é pessoal vai para o primeiro morador; o resto, para a casa.
   const colado = lerEnv(dados.colado);
@@ -33,6 +36,7 @@ export async function instalarCasa(dados, log) {
     dados.destino,
     { ...daCasa, ...limpos(dados.valores), SOLAR_CASA: dados.casa, ASSISTENTE_NOME: dados.assistente },
     log,
+    etapa,
   );
   let moradores = await lerMoradores(dados.destino);
   if (!moradores.length) {
@@ -40,12 +44,15 @@ export async function instalarCasa(dados, log) {
     log(`Primeiro morador: ${dados.admin.nome}.\n`);
   }
 
+  etapa('esperar', 'andando');
   log('Esperando o Home Assistant ficar pronto');
   const url = await acharUrl(dados.destino, { minutos: 10, log });
   if (!url) throw new Error('O Home Assistant não respondeu em 10 minutos. Veja em Status > Registro.');
   log(`\nHome Assistant no ar em ${url}.\n`);
   salvarConfig({ haUrl: url });
+  etapa('esperar', 'feito');
 
+  etapa('configurar', 'andando');
   const tokens = await configurarInicio(url, { ...dados.admin, casa: dados.casa, log });
   if (tokens) {
     salvarSegredos({ refresh_token: tokens.refresh_token });
@@ -61,6 +68,7 @@ export async function instalarCasa(dados, log) {
     await pilha.acao(dados.destino, 'subir');
   }
   salvarConfig({ instalado: true });
+  etapa('configurar', 'feito');
   log('\nPronto! A casa está instalada.\n');
   return { lic };
 }

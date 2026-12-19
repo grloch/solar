@@ -88,9 +88,16 @@
     </section>
 
     <section class="passo" data-passo="instalar" hidden>
-      <h2>Instalando</h2>
-      <pre class="registro" id="registro"></pre>
+      <h2>Instalando a casa</h2>
+      <p class="sub">Na primeira vez leva alguns minutos, conforme a internet. Pode deixar a janela aberta e ir fazer outra coisa.</p>
+      <div class="progresso"><div id="progresso-barra"></div></div>
+      <p class="progresso-texto" id="progresso-texto">0%</p>
+      <ol class="etapas" id="etapas"></ol>
       <p class="msg" id="instalar-msg"></p>
+      <details class="caixa detalhes">
+        <summary>Detalhes técnicos</summary>
+        <pre class="registro" id="registro"></pre>
+      </details>
       <div class="acoes">
         <button id="instalar-voltar" hidden>Voltar e corrigir</button>
         <button id="instalar-abrir" class="primario" hidden>Abrir a casa</button>

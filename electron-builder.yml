@@ -21,6 +21,8 @@ win:
   icon: build/icone.png
 nsis:
   oneClick: false
+  # Solar aberto, reparar ou instalar do zero (ver o arquivo).
+  include: build/instalador.nsh
   allowToChangeInstallationDirectory: true
 mac:
   target: [dmg, zip]

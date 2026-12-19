@@ -81,6 +81,16 @@ export async function instalar(destino, valores, log) {
   return env;
 }
 
+// Instalar do zero: derruba os contêineres com os volumes e apaga ~/solar. Os arquivos do HA são do
+// root (gravados pelo contêiner), então quem apaga é um contêiner também.
+export async function apagarCasa(destino, log) {
+  log?.('Derrubando os contêineres...\n');
+  await compose(destino, 'down -v --remove-orphans', { aoSair: log, tempo: 180000 });
+  log?.('Apagando a pasta da casa...\n');
+  const r = await rodar(destino, 'docker run --rm -v "$HOME":/h alpine rm -rf /h/solar || rm -rf "$HOME/solar"', { aoSair: log, tempo: 180000 });
+  return r.codigo === 0;
+}
+
 export async function status(destino) {
   const r = await compose(destino, 'ps --all --format json', { tempo: 30000 });
   if (r.codigo !== 0) return { erro: r.erro || r.saida || 'Sem resposta do Docker.', servicos: [] };

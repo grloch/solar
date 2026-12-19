@@ -391,7 +391,7 @@ window.solar.ouvir('licenca:estado', (l) => {
 window.solar.ouvir('atualizacao', (a) => {
   if (a.estado === 'pronta') faixa(`Versão ${a.versao} do Solar pronta.`, 'aviso', { rotulo: 'Reiniciar e atualizar', acao: () => chamar('atualizacao:instalar') });
 });
-window.solar.ouvir('casa:atualizando', (a) => faixa(`Atualizando a casa para a versão ${a.para}...`, 'aviso'));
+window.solar.ouvir('casa:atualizando', (a) => faixa(a.texto || `Atualizando a casa para a versão ${a.para}...`, 'aviso'));
 window.solar.ouvir('casa:ligando', () => faixa('Ligando a casa...', 'aviso'));
 window.solar.ouvir('casa:ligada', (a) => faixa(a.erro ? `A casa não ligou: ${a.erro}` : '', a.erro ? 'erro' : ''));
 window.solar.ouvir('casa:desligando', () => faixa('Desligando a casa...', 'aviso'));

@@ -1,7 +1,8 @@
 // Solar: a casa num programa só. Instala e cuida do Home Assistant e da assistente da casa
 // (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria, confere a
 // licença da casa e se atualiza sozinho pelos Releases do GitHub.
-import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification } from 'electron';
+import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, session } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import updater from 'electron-updater';
@@ -304,10 +305,43 @@ async function desligarCasa() {
   }
 }
 
+// Pedido do instalador do Windows (build/instalador.nsh): "reparar" reaplica a casa; "zero" apaga a
+// casa e os dados deste computador e volta ao começo da instalação.
+async function atenderInstalador() {
+  const arq = path.join(app.getPath('userData'), 'pedido-do-instalador.txt');
+  let pedido = '';
+  try {
+    pedido = fs.readFileSync(arq, 'utf8').trim();
+    fs.rmSync(arq, { force: true });
+  } catch {
+    return;
+  }
+  const config = lerConfig();
+  if (!config?.instalado) return;
+  const log = (t) => enviar('instalar:log', t);
+  if (pedido === 'reparar') {
+    enviar('casa:atualizando', { para: app.getVersion(), texto: 'Reparando a casa...' });
+    await pilha.instalar(config.destino, {}, log);
+    enviar('casa:atualizada', {});
+  } else if (pedido === 'zero') {
+    enviar('casa:atualizando', { para: app.getVersion(), texto: 'Apagando a casa para instalar do zero...' });
+    await pilha.apagarCasa(config.destino, log);
+    apagarConfig();
+    await session.fromPartition('persist:casa').clearStorageData();
+    janela?.webContents.reload();
+  }
+}
+
 app.whenReady().then(async () => {
   criarBandeja();
   criarJanela();
   iniciarAtualizacao();
+  await new Promise((r) => janela.webContents.once('did-finish-load', r));
+  try {
+    await atenderInstalador();
+  } catch (e) {
+    enviar('casa:atualizada', { erro: e.message });
+  }
   // Atualiza a casa se preciso (já sobe os contêineres), liga e então confere a licença (que corta a
   // assistente se for o caso).
   try {

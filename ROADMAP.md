@@ -16,6 +16,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Segredos por morador (`segredos/<id>.json`, 600): só o próprio morador grava; o administrador vê só se estão preenchidos
 - [x] Sem a barra do sistema (como o Spotify): a tela vai até o topo e os botões de janela ficam por cima, na cor do fundo; no Mac, as bolinhas sobre a lateral (2026-12-19)
 - [x] Casa sob o Solar: abrir liga os contêineres, fechar (ou Sair) para todos; sem "restart" no Docker (2026-12-19)
+- [x] Instalador do Windows: pede para fechar o Solar aberto; já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -41,4 +42,4 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    - [ ] Mac com processador Intel (hoje só Apple Silicon)
    - [ ] Assinatura dos instaladores (Apple e Microsoft) para atualizar sem aviso
    - [ ] Electron atual (precisa do Node 22 na máquina de desenvolvimento)
-   - [ ] Desinstalar (parar e apagar a casa, com confirmação dupla)
+   - [ ] Desinstalar (parar e apagar a casa, com confirmação dupla); reparar/do zero no Mac e no Linux

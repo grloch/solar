@@ -115,12 +115,18 @@
       <button class="aba" data-aba="chaves">Chaves</button>
       <button class="aba" data-aba="docs">Documentação</button>
       <button class="aba" data-aba="sobre">Licença e versão</button>
+      <button class="aba" data-aba="avancado">Avançado</button>
       <div class="rodape" id="rodape"></div>
     </nav>
     <section class="conteudo">
       <div class="faixa" id="faixa" hidden></div>
       <div class="tela" data-tela="casa">
-        <div id="area-vista" class="area-vista"></div>
+        <!-- A casa pelo Solar: a central (HA) pela API, sem a interface dela. -->
+        <div id="casa-painel" class="casa-painel">
+          <div class="casa-topo"><h2 id="casa-titulo">Casa</h2><div class="quem" id="casa-quem"></div></div>
+          <p class="msg" id="casa-msg"></p>
+          <div id="comodos"></div>
+        </div>
         <!-- Entrar na casa: só quando o acesso guardado não serve mais (usuário e senha da instalação). -->
         <form id="entrar" class="entrar" hidden>
           <img src="icone.png" alt="" class="logo">
@@ -132,6 +138,9 @@
           <div class="acoes"><button class="primario" id="entrar-botao">Entrar</button></div>
         </form>
       </div>
+
+      <!-- A interface da central (Home Assistant), para quem precisa de mais. -->
+      <div class="tela cheia" data-tela="avancado" hidden><div id="area-vista" class="area-vista"></div></div>
 
       <div class="tela" data-tela="status" hidden>
         <h2>Status</h2>

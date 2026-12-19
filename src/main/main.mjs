@@ -11,6 +11,7 @@ import { lerChave, verificar } from './licenca.mjs';
 import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
+import * as central from './central.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha } from './ha.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
@@ -268,12 +269,29 @@ ipcMain.handle('moradores:ler', async () => {
 });
 ipcMain.handle('moradores:salvar', (_e, daTela) => salvarMoradoresCasa(daTela));
 
+// Tela Casa do Solar: a central (HA) pela API, sem a interface dela.
+ipcMain.handle('casa:painel', async () => {
+  try {
+    return { ok: true, ...(await central.painel()) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('casa:comando', async (_e, entityId) => {
+  try {
+    await central.comando(entityId);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 ipcMain.handle('casa:entrar', async (_e, { usuario, senha }) => {
   const c = lerConfig();
   try {
     const tokens = await entrarComSenha(c.haUrl, String(usuario || '').trim().toLowerCase(), senha || '');
     salvarSegredos({ refresh_token: tokens.refresh_token });
     salvarConfig({ haUsuario: String(usuario).trim().toLowerCase(), haClientId: tokens.clientId });
+    central.desconectar();
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -323,6 +341,7 @@ let desligada = false;
 async function desligarCasa() {
   if (desligada) return;
   desligada = true;
+  central.desconectar();
   const config = lerConfig();
   if (!config?.instalado) return;
   if (janela) {
@@ -364,6 +383,7 @@ async function atenderInstalador() {
 }
 
 app.whenReady().then(async () => {
+  central.iniciarCentral({ mudou: (item) => enviar('casa:item', item), precisaEntrar: () => pedirEntrada() });
   criarBandeja();
   criarJanela();
   iniciarAtualizacao();

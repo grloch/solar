@@ -290,14 +290,89 @@ async function abrirAba(aba) {
   if (aba === 'chaves') desenharCampos($('#env-campos'), await chamar('env:campos'));
   if (aba === 'docs' && !$('#docs').src) $('#docs').src = await chamar('docs:url');
   if (aba === 'sobre') desenharSobre();
+  if (aba === 'casa' && !precisaEntrar) carregarCasa();
 }
 $$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
 
-// A janela do HA é uma vista do próprio programa, posicionada sobre a área da aba Casa.
+// ---------- Casa (pelo Solar) ----------
+// Textos de estado em linguagem de gente, por tipo de aparelho.
+function textoEstado(i) {
+  if (!i.disponivel) return 'Sem resposta';
+  const e = i.estado;
+  if (['light', 'switch', 'fan', 'input_boolean'].includes(i.dominio)) return e === 'on' ? (i.dominio === 'light' ? 'Acesa' : 'Ligado') : i.dominio === 'light' ? 'Apagada' : 'Desligado';
+  if (i.dominio === 'lock') return { locked: 'Trancada', unlocked: 'Destrancada', locking: 'Trancando...', unlocking: 'Destrancando...', jammed: 'Travada' }[e] || e;
+  if (i.dominio === 'cover') return { open: 'Aberta', closed: 'Fechada', opening: 'Abrindo...', closing: 'Fechando...' }[e] || e;
+  if (i.dominio === 'scene' || i.dominio === 'script') return i.dominio === 'scene' ? 'Cena' : 'Rotina';
+  if (i.dominio === 'binary_sensor') {
+    const ligado = e === 'on';
+    if (['door', 'window', 'opening', 'garage_door'].includes(i.classe)) return ligado ? 'Aberta' : 'Fechada';
+    if (['motion', 'occupancy', 'presence'].includes(i.classe)) return ligado ? 'Movimento' : 'Parado';
+    if (i.classe === 'moisture') return ligado ? 'Molhado' : 'Seco';
+    return ligado ? 'Ligado' : 'Desligado';
+  }
+  if (i.dominio === 'media_player') return { playing: 'Tocando', paused: 'Pausado', idle: 'Parado', off: 'Desligado', on: 'Ligado' }[e] || e;
+  if (i.dominio === 'vacuum') return { cleaning: 'Limpando', docked: 'Na base', returning: 'Voltando', idle: 'Parado', paused: 'Pausado' }[e] || e;
+  if (i.dominio === 'climate') return e === 'off' ? 'Desligado' : 'Ligado';
+  return e;
+}
+const ACIONAVEIS = ['light', 'switch', 'fan', 'input_boolean', 'scene', 'script', 'cover', 'lock', 'media_player', 'vacuum', 'climate'];
+const ligado = (i) => i.disponivel && ['on', 'open', 'unlocked', 'playing', 'cleaning'].includes(i.estado) && !['binary_sensor', 'sensor'].includes(i.dominio);
+function cartao(i) {
+  const classes = ['cartao', ligado(i) ? 'ligado' : '', i.disponivel ? '' : 'indisponivel'].join(' ');
+  if (i.dominio === 'sensor') {
+    const n = Number(i.estado);
+    const valor = i.disponivel ? (Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : i.estado) : '—';
+    return `<div class="${classes}" data-id="${esc(i.id)}"><span class="nome">${esc(i.nome)}</span><span class="valor">${esc(valor)}<small>${esc(i.unidade)}</small></span></div>`;
+  }
+  const tag = ACIONAVEIS.includes(i.dominio) && i.disponivel ? 'button' : 'div';
+  return `<${tag} class="${classes}" data-id="${esc(i.id)}" data-dominio="${i.dominio}" data-estado="${esc(i.estado)}"><span class="nome">${esc(i.nome)}</span><span class="estado">${esc(textoEstado(i))}</span></${tag}>`;
+}
+const itensCasa = new Map();
+async function carregarCasa() {
+  $('#casa-titulo').textContent = estado?.config?.casa || 'Casa';
+  const r = await chamar('casa:painel');
+  if (!r.ok) {
+    $('#comodos').innerHTML = '';
+    return msg($('#casa-msg'), precisaEntrar ? '' : `${r.mensagem} Se a casa acabou de ligar, espere um pouco.`, 'aviso');
+  }
+  msg($('#casa-msg'), '');
+  itensCasa.clear();
+  $('#casa-quem').innerHTML = r.moradores.map((m) => `<span class="${m.emCasa ? 'em-casa' : ''}" data-pessoa="${esc(m.id)}">${esc(m.nome)} · ${m.emCasa ? 'em casa' : 'fora'}</span>`).join('');
+  $('#comodos').innerHTML = r.comodos.length
+    ? r.comodos.map((c) => {
+        c.itens.forEach((i) => itensCasa.set(i.id, i));
+        return `<section class="comodo"><h3>${esc(c.nome)}</h3><div class="cartoes">${c.itens.map(cartao).join('')}</div></section>`;
+      }).join('')
+    : '<p class="vazio">Ainda não há aparelhos na casa. Eles aparecem aqui assim que forem adicionados.</p>';
+}
+window.solar.ouvir('casa:item', (i) => {
+  if (i.dominio === 'person') {
+    const el = document.querySelector(`[data-pessoa="${CSS.escape(i.id)}"]`);
+    if (el) { const em = i.estado === 'home'; el.className = em ? 'em-casa' : ''; el.textContent = `${i.nome} · ${em ? 'em casa' : 'fora'}`; }
+    return;
+  }
+  const el = document.querySelector(`.cartao[data-id="${CSS.escape(i.id)}"]`);
+  if (!el) return;
+  i.nome = itensCasa.get(i.id)?.nome || i.nome;
+  itensCasa.set(i.id, i);
+  el.outerHTML = cartao(i);
+});
+$('#comodos').addEventListener('click', async (e) => {
+  const b = e.target.closest('button.cartao');
+  if (!b) return;
+  if (b.dataset.dominio === 'lock' && b.dataset.estado === 'locked' && !confirm('Destrancar a porta?')) return;
+  b.classList.add('esperando');
+  const r = await chamar('casa:comando', b.dataset.id);
+  b.classList.remove('esperando');
+  if (!r.ok) msg($('#casa-msg'), r.mensagem, 'erro');
+});
+
+// A interface da central (HA) é uma vista do próprio programa, sobre a área da aba Avançado.
 let precisaEntrar = false;
 window.solar.ouvir('casa:entrar', ({ usuario }) => {
   precisaEntrar = true;
-  $('#area-vista').hidden = true;
+  if (abaAtual !== 'casa') abrirAba('casa');
+  $('#casa-painel').hidden = true;
   $('#entrar').hidden = false;
   if (usuario && !$('#entrar-usuario').value) $('#entrar-usuario').value = usuario;
   ($('#entrar-usuario').value ? $('#entrar-senha') : $('#entrar-usuario')).focus();
@@ -311,12 +386,12 @@ $('#entrar').addEventListener('submit', async (e) => {
   msg($('#entrar-msg'), '');
   precisaEntrar = false;
   $('#entrar').hidden = true;
-  $('#area-vista').hidden = false;
-  posicionarVista();
+  $('#casa-painel').hidden = false;
+  carregarCasa();
 });
 
 async function posicionarVista() {
-  if (abaAtual !== 'casa' || precisaEntrar) return chamar('vista:mostrar', null);
+  if (abaAtual !== 'avancado' || precisaEntrar) return chamar('vista:mostrar', null);
   const r = $('#area-vista').getBoundingClientRect();
   return chamar('vista:mostrar', 'ha', { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
 }
@@ -469,7 +544,10 @@ window.solar.ouvir('atualizacao', (a) => {
 });
 window.solar.ouvir('casa:atualizando', (a) => faixa(a.texto || `Atualizando a casa para a versão ${a.para}...`, 'aviso'));
 window.solar.ouvir('casa:ligando', () => faixa('Ligando a casa...', 'aviso'));
-window.solar.ouvir('casa:ligada', (a) => faixa(a.erro ? `A casa não ligou: ${a.erro}` : '', a.erro ? 'erro' : ''));
+window.solar.ouvir('casa:ligada', (a) => {
+  faixa(a.erro ? `A casa não ligou: ${a.erro}` : '', a.erro ? 'erro' : '');
+  if (!a.erro && abaAtual === 'casa' && !precisaEntrar) carregarCasa();
+});
 window.solar.ouvir('casa:desligando', () => faixa('Desligando a casa...', 'aviso'));
 window.solar.ouvir('casa:atualizada', (a) => faixa(a.erro ? `A atualização da casa falhou: ${a.erro}` : '', a.erro ? 'erro' : ''));
 

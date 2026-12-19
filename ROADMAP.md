@@ -19,6 +19,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Instalador do Windows: pede para fechar o Solar aberto; já instalado, reparar (mantém tudo) ou instalar do zero (apaga a casa) (2026-12-19)
 - [x] Instalação em etapas com barra de progresso (o download com MB de verdade), detalhes técnicos escondidos (2026-12-19)
 - [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
+- [x] Tela Casa própria (a central pela API WebSocket, `central.mjs`): moradores em casa/fora, cômodos com cartões que ligam e desligam ao vivo; a interface do HA foi para "Avançado" (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -29,7 +30,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    está vazia: é o que faz o Solar valer numa casa nova
 2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam `PERFIS[...].pode` antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
-3. [ ] **HA sem as telas dele**: telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
+3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)

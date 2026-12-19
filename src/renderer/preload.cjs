@@ -9,6 +9,7 @@ const CANAIS = [
 const EVENTOS = ['instalar:log', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'janela:redimensionou'];
 
 contextBridge.exposeInMainWorld('solar', {
+  plataforma: process.platform,
   chamar: (canal, ...args) => {
     if (!CANAIS.includes(canal)) throw new Error('Canal não liberado: ' + canal);
     return ipcRenderer.invoke(canal, ...args);

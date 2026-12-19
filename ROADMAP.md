@@ -14,6 +14,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Lista de licenças renovada sozinha todo dia (Action do `solar-chaves`, 2026-12-19)
 - [x] Blueprints de luzes e presença no pacote; sensor "Casa vazia"
 - [x] Segredos por morador (`segredos/<id>.json`, 600): só o próprio morador grava; o administrador vê só se estão preenchidos
+- [x] Barra do topo própria, escura como o resto (botões de janela do sistema com as cores do Solar; no Mac, as bolinhas encaixadas), 2026-12-19
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

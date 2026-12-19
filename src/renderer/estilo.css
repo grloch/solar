@@ -10,11 +10,24 @@
   --ok: #3ecf8e;
   --erro: #f2555a;
   --aviso: #f5c451;
+  --barra: 36px; /* igual a ALTURA_BARRA no main.mjs */
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto); font-size: 14px; }
+body { padding-top: var(--barra); box-sizing: border-box; }
+
+/* Barra do topo (no lugar da do sistema) */
+.barra-titulo {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--barra); z-index: 10;
+  display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  background: #0d0d0d; color: var(--apagado); font-size: 12px; user-select: none;
+  -webkit-app-region: drag;
+}
+.barra-titulo button, .barra-titulo a { -webkit-app-region: no-drag; }
+.mac .barra-titulo { padding-left: 82px; }
+.logo.mini { width: 16px; height: 16px; }
 h1 { margin: 0; font-size: 22px; }
 h2 { margin: 0 0 12px; font-size: 20px; }
 h3 { margin: 20px 0 4px; font-size: 15px; }
@@ -74,7 +87,7 @@ summary { cursor: pointer; }
 }
 
 /* Console */
-.console { display: flex; height: 100vh; }
+.console { display: flex; height: calc(100vh - var(--barra)); }
 .lateral { width: 210px; flex: none; background: #0d0d0d; padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
 .marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; font-weight: 600; font-size: 15px; }
 .aba { text-align: left; border: none; border-radius: 8px; background: transparent; color: var(--apagado); padding: 10px 12px; }

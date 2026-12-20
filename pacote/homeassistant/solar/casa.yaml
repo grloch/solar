@@ -11,3 +11,36 @@ template:
         availability: "{{ states('zone.home') not in ['unknown', 'unavailable'] }}"
         attributes:
           moradores_em_casa: "{{ states('zone.home') | int(0) }}"
+
+# Avisos pela assistente (Telegram dos moradores): script.solar_avisar com "texto" e "para" (admins,
+# todos ou o id da Pessoa do morador). A assistente só escuta no próprio computador.
+rest_command:
+  solar_avisar:
+    url: "http://127.0.0.1:8126/avisar"
+    method: post
+    content_type: "application/json"
+    payload: '{"para": {{ para | default("admins") | tojson }}, "texto": {{ texto | tojson }}}'
+
+script:
+  solar_avisar:
+    alias: Avisar pela assistente
+    icon: mdi:message-text-outline
+    mode: queued
+    fields:
+      texto:
+        name: Texto
+        required: true
+        selector:
+          text:
+            multiline: true
+      para:
+        name: Para quem
+        description: admins, todos ou o id da Pessoa do morador
+        default: admins
+        selector:
+          text:
+    sequence:
+      - action: rest_command.solar_avisar
+        data:
+          texto: "{{ texto }}"
+          para: "{{ para | default('admins') }}"

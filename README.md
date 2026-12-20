@@ -27,7 +27,7 @@ O Electron 37 é o mais novo que ainda instala com o Node 20; ele traz o Node 22
 |---|---|
 | `src/main/` | Processo principal: `main.mjs` (janela, bandeja, IPC), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial do HA), `licenca.mjs`, `moradores.mjs` (perfis), `env.mjs`, `config.mjs` (segredos com `safeStorage`) |
 | `src/renderer/` | Telas: instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Status e Avançado: central, Chaves, Licença e versão, Documentação) |
-| `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA e os blueprints. `solar.json` diz o que é da casa (preservado) e o que é da assistente (parado quando a licença é cortada) |
+| `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA, os blueprints e a assistente (`assistente/`: presença, bot do Telegram e avisos). `solar.json` diz o que é da casa (preservado) e o que é da assistente (parado quando a licença é cortada) |
 | `docs/` | Documentação (GitHub Pages e a aba do programa) |
 
 ## Regras

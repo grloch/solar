@@ -14,3 +14,21 @@ services:
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
       - ./homeassistant:/config
+
+  # Assistente: presença dos moradores, bot do Telegram e avisos (pasta assistente/). É a parte que a
+  # licença liga e desliga (solar.json > mordomo); a central segue funcionando sem ela.
+  assistente:
+    build: ./assistente
+    image: solar-assistente
+    container_name: solar-assistente
+    restart: "no"
+    # Rede do computador: a presença acha os celulares na rede de casa e a central está em 127.0.0.1.
+    network_mode: host
+    env_file: .env
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      # O cadastro dos moradores e os segredos de cada um (só leitura; quem grava é o Solar).
+      - ./:/casa:ro
+    depends_on:
+      - homeassistant

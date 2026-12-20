@@ -38,7 +38,7 @@
 <main>
   <nav>
     <a href="#o-que-e">O que é</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
-    <a href="#moradores">Moradores</a><a href="#permissoes">Permissões</a><a href="#chaves">Chaves</a><a href="#rotinas">Rotinas</a>
+    <a href="#moradores">Moradores</a><a href="#permissoes">Permissões</a><a href="#chaves">Chaves</a><a href="#assistente">Assistente</a><a href="#rotinas">Rotinas</a>
     <a href="#raspberry">Raspberry</a><a href="#licenca">Licença</a><a href="#atualizacao">Atualização</a>
     <a href="#problemas">Problemas</a><a href="#roadmap">Roadmap</a>
   </nav>
@@ -145,6 +145,24 @@
   <p>Já tem um <code>.env</code> de outra casa? Cole inteiro: o Solar reconhece as chaves, manda as pessoais para o
     primeiro morador e guarda o resto.</p>
 
+  <h2 id="assistente">Assistente</h2>
+  <p>A assistente é a parte da casa que fala com as pessoas. Ela liga junto com a casa e usa o que estiver
+    configurado:</p>
+  <table>
+    <tr><th>O quê</th><th>Como</th></tr>
+    <tr><td>Presença</td><td>Acha o celular de cada morador na rede de casa (o <i>MAC do celular</i>, em Moradores) e
+      diz à central quem está em casa. Sem notícia do celular por 10 minutos, o morador fica "fora".</td></tr>
+    <tr><td>Bot do Telegram</td><td>Com o token do bot em Chaves, cada morador conversa com a assistente pelo chat
+      dele (o <i>Chat do Telegram</i>, em Moradores). <code>/casa</code> diz quem está em casa; <code>/ajuda</code>
+      lista o resto. Quem ainda não é da casa recebe o código do chat para o administrador cadastrar.</td></tr>
+    <tr><td>Avisos</td><td>As rotinas da central avisam pelo script <i>Avisar pela assistente</i>
+      (<code>script.solar_avisar</code>: texto e para quem, que pode ser <code>admins</code>, <code>todos</code> ou um
+      morador). A criança chegando ou saindo avisa os administradores.</td></tr>
+  </table>
+  <div class="nota">Um bot do Telegram só pode ser usado por um programa de cada vez. Se o token já é usado por
+    outro sistema, crie um bot novo para o Solar no @BotFather. No Mac, a presença ainda não funciona (o Docker do
+    Mac não enxerga a rede de casa).</div>
+
   <h2 id="rotinas">Rotinas (blueprints)</h2>
   <p>As rotinas vêm como <b>blueprints</b> do Home Assistant: modelos sem aparelho fixo. Em Configurações &gt;
     Automações &gt; Blueprints, escolha um e clique em <i>Criar automação</i>: um formulário pede os aparelhos e os
@@ -225,10 +243,10 @@
   </ul>
   <h3>Próximo (em ordem)</h3>
   <ol>
-    <li><b>Assistente no pacote</b>: bot do Telegram, avisos, presença pelo celular e painel, lendo os moradores
-      e as chaves da casa.</li>
-    <li><b>Perfis na assistente</b>: o bot e o painel respeitam o perfil (a criança não abre a porta); avisos de
-      chegada e saída da criança para os administradores.</li>
+    <li><b>Assistente no pacote</b>: presença, bot da casa e avisos já vêm no pacote; faltam mais comandos do
+      bot (luzes, cenas, porta, visitas), o bot próprio de cada morador e o painel na parede.</li>
+    <li><b>Perfis na assistente</b>: o bot e o painel respeitam o perfil (a criança não abre a porta); os avisos de
+      chegada e saída da criança já vão para os administradores.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um

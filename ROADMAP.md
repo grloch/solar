@@ -28,9 +28,10 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 
 ## Próximo (em ordem)
 
-1. [ ] **Assistente no pacote**: o relay, o bot, a presença e o painel do mordomo, genéricos (sem nada de
-   uma casa), lendo `moradores.json` e o `.env`; serviços listados em `solar.json > mordomo`. Hoje a lista
-   está vazia: é o que faz o Solar valer numa casa nova
+1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
+   bot da casa (`/casa`, `/ajuda`, código para quem não é da casa) e avisos (`script.solar_avisar`, criança
+   chegou/saiu). Falta: mais comandos do bot (luzes, cenas, porta, visitas), bot próprio de cada morador, o painel
+   (celular na parede) e o `/status`; presença no Mac
 2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
 3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos

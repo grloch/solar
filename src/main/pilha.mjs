@@ -128,14 +128,14 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   etapa('baixar', 'andando');
   log('Baixando as imagens (a primeira vez demora alguns minutos)...\n');
   const medir = medidorDoDownload((p) => etapa('baixar', 'andando', p));
-  const pull = await compose(destino, '--progress plain pull', { aoSair: (t) => { log(t); medir(t); } });
+  const pull = await compose(destino, '--progress plain pull --ignore-buildable', { aoSair: (t) => { log(t); medir(t); } });
   if (pull.codigo !== 0) throw new Error('Não consegui baixar as imagens: ' + (pull.erro || pull.saida).slice(-400));
 
   etapa('baixar', 'feito');
 
   etapa('ligar', 'andando');
   log('Subindo os contêineres...\n');
-  const up = await compose(destino, 'up -d --remove-orphans', { aoSair: log });
+  const up = await compose(destino, 'up -d --build --remove-orphans', { aoSair: log });
   if (up.codigo !== 0) throw new Error('Não consegui subir os contêineres: ' + (up.erro || up.saida).slice(-400));
   etapa('ligar', 'feito');
   return env;

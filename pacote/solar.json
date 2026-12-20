@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "mordomo": [],
+  "mordomo": ["assistente"],
   "preservar": [
     "homeassistant/configuration.yaml",
     "homeassistant/automations.yaml",

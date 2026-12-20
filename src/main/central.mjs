@@ -3,6 +3,7 @@
 // interface do HA fica em "Avançado".
 import { lerConfig, lerSegredos, salvarConfig } from './config.mjs';
 import { renovarCasa } from './ha.mjs';
+import { ehDoPet, sensorDo } from './banheiro.mjs';
 import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
@@ -16,6 +17,7 @@ let ws = null;
 let conectando = null;
 let id = 0;
 const pendentes = new Map();
+const assinaturas = new Map(); // id do pedido -> quem recebe os eventos dele (câmera)
 const estados = new Map();
 const comodoDe = new Map(); // entity_id -> área (para as permissões por cômodo)
 let avisos = { mudou: () => {}, precisaEntrar: () => {}, reconectou: () => {}, dados: () => {} };
@@ -73,10 +75,14 @@ export function desconectar() {
   setTimeout(conferir, 3000);
 }
 
-function chamar(msg, prazo = 30000) {
+function caiu() {
+  for (const f of assinaturas.values()) f({ type: 'error', message: 'A conexão com a central caiu.' });
+  assinaturas.clear();
+}
+
+function chamar(msg, prazo = 30000, i = ++id) {
   return new Promise((ok, erro) => {
     if (!ws) return erro(new Error('Sem conexão com a central da casa.'));
-    const i = ++id;
     const t = setTimeout(() => {
       pendentes.delete(i);
       erro(new Error('A central da casa não respondeu.'));
@@ -126,6 +132,7 @@ function abrir(url, token) {
       ws = null;
       for (const p of pendentes.values()) p.erro(new Error('A conexão com a central caiu.'));
       pendentes.clear();
+      caiu();
       setTimeout(conferir, 3000); // reconecta logo, sem esperar a rodada do vigia
     };
     s.onmessage = (ev) => {
@@ -149,6 +156,7 @@ function abrir(url, token) {
         jaConectou = true;
         return resolve();
       }
+      if (m.type === 'event' && assinaturas.has(m.id)) return assinaturas.get(m.id)(m.event);
       if (m.type === 'event' && m.event?.event_type === 'state_changed') {
         const novo = m.event.data.new_state;
         if (!novo) return;
@@ -256,7 +264,7 @@ export async function painel() {
     if (!MOSTRAR.includes(dom)) continue;
     const r = porEntidade.get(e.entity_id);
     if (r && (r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
-    if (r && (INTERNAS.includes(r.platform) || ['solar_casa_vazia', 'solar_casa_dados'].includes(r.unique_id))) continue; // coisas da própria central
+    if (r && (INTERNAS.includes(r.platform) || ['solar_casa_vazia', 'solar_casa_dados'].includes(r.unique_id) || ehDoPet(r.unique_id))) continue; // coisas da própria central
     if (r?.hidden_by) {
       if (r.hidden_by === 'user') escondidos.push({ id: e.entity_id, nome: resumo(e, r).nome, dominio: dom });
       continue;
@@ -275,7 +283,8 @@ export async function painel() {
   const daTuya = aparelhos.flatMap((d) => {
     const ref = (d.identifiers || []).find(([marca]) => marca === 'xtend_tuya')?.[1];
     const c = comodos.get(d.area_id);
-    return ref && !d.disabled_by && d.entry_type !== 'service' ? [{ ref: String(ref), nome: nomeDoAparelho.get(d.id).trim(), comodo: c?.id || '', comodoNome: c?.nome || '' }] : [];
+    const camera = registro.find((r) => r.device_id === d.id && dominio(r.entity_id) === 'camera' && !r.disabled_by)?.entity_id || ''; // a do pote
+    return ref && !d.disabled_by && d.entry_type !== 'service' ? [{ ref: String(ref), nome: nomeDoAparelho.get(d.id).trim(), comodo: c?.id || '', comodoNome: c?.nome || '', camera }] : [];
   });
   return { moradores: moradores.sort(ordenar), comodos: lista2, escondidos: escondidos.sort(ordenar), daTuya };
 }
@@ -309,6 +318,52 @@ export async function ajustarLuz(entityId, ajuste = {}) {
   if (!dados) throw new Error('Ajuste desconhecido.');
   await conectar();
   await chamar({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: dados, target: { entity_id: entityId } });
+}
+
+// A central relê os sensores gerados pelo Solar (pets.yaml) sem reiniciar.
+export async function relerSensores() {
+  await conectar();
+  await chamar({ type: 'call_service', domain: 'template', service: 'reload' });
+}
+
+// O uso do banheiro dos pets: o que aconteceu nos últimos dias (a central guarda 10) e as somas por dia
+// (ficam para sempre; a tela junta em semanas e meses). registrando: falso enquanto a central não tem os sensores dele.
+const USO_DIAS = 5 * 366; // os 2 anos do gráfico, os 2 anteriores para comparar e uma folga
+export async function usoDoBanheiro(ref) {
+  await conectar();
+  const [estado, alarme, visitas, limpezas] = ['estado', 'alarme', 'visitas', 'limpezas'].map((q) => sensorDo(ref, q));
+  const agora = (await chamar({ type: 'get_states' })).find((e) => e.entity_id === estado);
+  if (!agora || agora.state === 'unknown') return { registrando: false, estados: [], alarmes: [], visitas: [], limpezas: [], ultimaVisita: 0 };
+  const atras = (dias) => new Date(Date.now() - dias * 864e5).toISOString();
+  const [h, s] = await Promise.all([
+    chamar({ type: 'history/history_during_period', start_time: atras(10), entity_ids: [estado, alarme], minimal_response: true, no_attributes: true, significant_changes_only: false }),
+    chamar({ type: 'recorder/statistics_during_period', start_time: atras(USO_DIAS), statistic_ids: [visitas, limpezas], period: 'day', types: ['change', 'sum'] }),
+  ]);
+  const mudancas = (id) => (h[id] || []).map((x) => ({ em: Math.round((x.lc ?? x.lu) * 1000), estado: x.s }));
+  // O primeiro dia de todos não tem com o que comparar e vem zerado: vale a soma dele.
+  const somas = (id) => (s[id] || []).map((x, i) => ({ em: x.start, n: Math.max(0, x.change || 0, i ? 0 : x.sum || 0) }));
+  return { registrando: true, estados: mudancas(estado), alarmes: mudancas(alarme), visitas: somas(visitas), limpezas: somas(limpezas), ultimaVisita: Date.parse(agora.attributes?.ultima_visita) || 0 };
+}
+
+// Câmera ao vivo (WebRTC): a tela manda a oferta, a central responde por eventos (session, answer, candidate,
+// error) até fecharCamera. O vídeo vai direto da central para a tela; aqui passa só a conversa.
+export async function abrirCamera(entidade, oferta, aoEvento) {
+  await conectar();
+  const i = ++id;
+  assinaturas.set(i, aoEvento);
+  try {
+    await chamar({ type: 'camera/webrtc/offer', entity_id: entidade, offer: oferta }, 30000, i);
+  } catch (e) {
+    assinaturas.delete(i);
+    throw e;
+  }
+  return i;
+}
+export const candidatoDaCamera = (entidade, sessao, candidato) =>
+  chamar({ type: 'camera/webrtc/candidate', entity_id: entidade, session_id: sessao, candidate: candidato });
+export function fecharCamera(i) {
+  if (!assinaturas.delete(i)) return;
+  chamar({ type: 'unsubscribe_events', subscription: i }).catch(() => {});
 }
 
 // O tempo lá fora, se a central tiver uma previsão (weather.*): agora e as próximas horas.

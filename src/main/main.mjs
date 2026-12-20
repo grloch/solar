@@ -13,8 +13,9 @@ import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
+import { garantirBanheiros } from './banheiro.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
-import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, TIPOS, perfisDaCasa } from './permissoes.mjs';
+import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
@@ -416,9 +417,26 @@ const pets = criarPets({
   mudou: itemMudou,
   novos: () => enviar('casa:recarregar'),
 });
+// A casa registra o uso de cada banheiro reconhecido (gráfico e rotina de aviso). Casa antiga: tenta de novo depois.
+let banheirosContados = '';
+let tentarBanheirosEm = 0;
+async function contarBanheiros(daTuya) {
+  const c = lerConfig();
+  if (rede.ehRede(c)) return;
+  const tipos = c.tuyaTipos || {};
+  const banheiros = daTuya.filter((a) => tipos[a.ref] === 'caixa').map((a) => ({ ref: a.ref, nome: a.nome }));
+  const chave = JSON.stringify(banheiros);
+  if (chave === banheirosContados || Date.now() < tentarBanheirosEm) return;
+  tentarBanheirosEm = Date.now() + 60e3;
+  const r = await garantirBanheiros(c.destino, banheiros);
+  if (r === 'antiga') return;
+  if (r === 'mudou') await central.relerSensores();
+  banheirosContados = chave;
+}
 // Sem a nuvem da Tuya, a casa aparece do mesmo jeito, só sem o pote e a caixa.
 async function painelDaCasa() {
   const painel = await central.painel();
+  contarBanheiros(painel.daTuya).catch(() => {});
   return { ...painel, comodos: await pets.juntar(painel.comodos, painel.daTuya).catch(() => painel.comodos) };
 }
 
@@ -454,6 +472,60 @@ comandoDeAparelho('casa:pet', (id, acao, valor) => {
   if (acao === 'limpar') return pets.limpar(id, valor);
   if (acao === 'pesar') return pets.pesar(id);
   throw new Error('Pedido desconhecido.');
+});
+// Câmera do pote, para quem vê o aparelho. A tela dá uma chave a cada conexão; os eventos da central voltam com ela.
+const cameras = new Map(); // chave -> { entidade, sub, sessao, guardados, dono }
+function fecharCameraDe(chave) {
+  const c = cameras.get(chave);
+  if (!c) return;
+  cameras.delete(chave);
+  if (c.sub) central.fecharCamera(c.sub);
+}
+ipcMain.handle('casa:camera-abrir', async (e, id, chave, oferta) => {
+  try {
+    const { p, eu } = await contexto();
+    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: 'Você não tem permissão para ver este aparelho.' };
+    const entidade = pets.cameraDe(id);
+    if (!entidade) return { ok: false, mensagem: 'Este aparelho não tem câmera.' };
+    const tela = e.sender;
+    const c = { entidade, sub: 0, sessao: '', guardados: [], tela };
+    cameras.set(String(chave), c);
+    if (!tela.solarCameras) {
+      tela.solarCameras = true; // ao recarregar ou fechar a tela, as conexões dela fecham
+      const limpar = () => { for (const [k, x] of cameras) if (x.tela === tela) fecharCameraDe(k); };
+      tela.on('destroyed', limpar);
+      tela.on('did-start-navigation', limpar);
+    }
+    c.sub = await central.abrirCamera(entidade, String(oferta), (ev) => {
+      if (ev.type === 'session') {
+        c.sessao = ev.session_id;
+        for (const x of c.guardados.splice(0)) central.candidatoDaCamera(entidade, c.sessao, x).catch(() => {});
+      }
+      if (!tela.isDestroyed()) tela.send('casa:camera', { chave, tipo: ev.type, resposta: ev.answer, candidato: ev.candidate, mensagem: ev.message });
+    });
+    if (!cameras.has(String(chave))) central.fecharCamera(c.sub); // a tela desistiu enquanto a central respondia
+    return { ok: true };
+  } catch (e) {
+    cameras.delete(String(chave));
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('casa:camera-candidato', async (_e, chave, candidato) => {
+  const c = cameras.get(String(chave));
+  if (!c) return;
+  if (!c.sessao) return void c.guardados.push(candidato);
+  await central.candidatoDaCamera(c.entidade, c.sessao, candidato).catch(() => {});
+});
+ipcMain.handle('casa:camera-fechar', (_e, chave) => fecharCameraDe(String(chave)));
+// Uso do banheiro dos pets: para quem vê o aparelho.
+ipcMain.handle('casa:pet-uso', async (_e, id) => {
+  try {
+    const { p, eu } = await contexto();
+    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: 'Você não tem permissão para ver este aparelho.' };
+    return { ok: true, ...(await central.usoDoBanheiro(pets.refDaCaixa(id))) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
 });
 // A tela pede de tempos em tempos: a nuvem da Tuya não avisa quando algo muda.
 ipcMain.handle('casa:pets', () => pets.reler().catch(() => {}));
@@ -494,13 +566,28 @@ ipcMain.handle('dispositivos:ler', async () => {
   }
 });
 // A página de um aparelho: quais perfis, conjuntos e moradores têm acesso a ele.
+async function acessoDe(id) {
+  const { comodos } = await painelDaCasa();
+  const comodo = comodos.find((c) => c.itens.some((i) => i.id === id));
+  if (!comodo) return { ok: false, mensagem: 'Este aparelho não está mais na casa.' };
+  const { p } = await contexto();
+  return { ok: true, ...acessoDoAparelho(p, moradoresCache, comodo.itens.find((i) => i.id === id), comodo.nome) };
+}
 soAdmin('dispositivos:acesso', async (_e, id) => {
   try {
-    const { comodos } = await painelDaCasa();
-    const comodo = comodos.find((c) => c.itens.some((i) => i.id === id));
-    if (!comodo) return { ok: false, mensagem: 'Este aparelho não está mais na casa.' };
-    const { p } = await contexto();
-    return { ok: true, ...acessoDoAparelho(p, moradoresCache, comodo.itens.find((i) => i.id === id), comodo.nome) };
+    return await acessoDe(id);
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+soAdmin('dispositivos:mudar-acesso', async (_e, id, dono, nivelNovo) => {
+  try {
+    const antes = await acessoDe(id); // só aparelho que está na casa
+    if (!antes.ok) return antes;
+    const { destino } = lerConfig();
+    permissoesCache = await salvarPermissoes(destino, mudarAcesso(await lerPermissoes(destino), dono || {}, id, nivelNovo), await lerMoradores(destino));
+    publicarDados().catch(() => {});
+    return await acessoDe(id);
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

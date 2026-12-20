@@ -8,6 +8,7 @@ export interface Opcao {
   unidade?: string;
   fora?: boolean; // não entra nas listas: só aparece se a rotina já usa
   perfil?: boolean;
+  banheiro?: boolean; // banheiro dos pets: só entra no campo dele
   acoes: { id: string; nome: string }[];
   estados: { id: string; nome: string }[];
 }
@@ -131,12 +132,15 @@ export function moverPonta(ponta: 'de' | 'ate', v: number, outra: number) {
 export const pegaMadrugada = (de: number, ate: number) => (de <= ate ? de <= 180 && ate > 180 : de <= 180 || ate > 180); // 3 da manhã
 
 // ---------- Campos dos blueprints do pacote ----------
+// Só o campo dos banheiros pede sensores que o próprio Solar cria.
+const ehDosBanheiros = (d: Campo) => [].concat(d.selector?.entity?.filter || []).some((f: any) => f.integration === 'template');
 export const tipoCampo = (d: Campo) => Object.keys(d.selector || {})[0] || '';
 export const dominiosDo = (d: Campo): string[] => [].concat(d.selector?.entity?.filter || []).flatMap((f: any) => lista(f.domain));
 export const aceitaPessoas = (d: Campo) => dominiosDo(d).includes('person');
 export const serveNoCampo = (casa: Casa, d: Campo) => {
   const doms = dominiosDo(d);
-  return (o: Opcao) => o.id !== casa.grupoTodos && (!doms.length || doms.includes(o.id.split('.')[0]) || Boolean(o.perfil && doms.includes('person')));
+  if (ehDosBanheiros(d)) return (o: Opcao) => Boolean(o.banheiro);
+  return (o: Opcao) => !o.banheiro && o.id !== casa.grupoTodos && (!doms.length || doms.includes(o.id.split('.')[0]) || Boolean(o.perfil && doms.includes('person')));
 };
 
 // Os campos de aparelhos viram o quadro de três colunas. Grava sempre a lista, nunca "apagar todas": aparelho
@@ -190,6 +194,7 @@ export function aoAbrir(casa: Casa, campos: Campos, gravados?: Valores | null): 
     if (tipo === 'entity') {
       if (!d.selector!.entity?.multiple) v[k] = x && existe(x) ? x : '';
       else if (aceitaPessoas(d) && casa.grupoTodos && lista(x).includes(casa.grupoTodos)) v[k] = [casa.grupoTodos];
+      else if (ehDosBanheiros(d) && !gravados) v[k] = casa.opcoes.filter((o) => o.banheiro).map((o) => o.id); // começa com todos
       else v[k] = lista(x).filter((id) => existe(id) && serveNoCampo(casa, d)(opcaoDe(casa, id)!));
     } else if (tipo === 'number') v[k] = x ?? (d.selector!.number?.unit_of_measurement === '%' ? (d.selector!.number?.max ?? 100) : undefined);
     else if (tipo === 'time') v[k] = k === fim ? horaGravada(emMinutos(x, DIA)) : horaGravada(Math.min(emMinutos(x, 0), DIA - 5));

@@ -29,6 +29,9 @@ export const BarraBrilho = ({ valor, min = 1, max = 100, nome = 'Brilho', mudar,
 export const BarraMinutos = ({ valor, min, nome, mudar, campo }: { valor: number; min: number; nome: string; mudar: (v: number) => void; campo?: string }) => (
   <Barra valor={valor} min={min} max={Math.max(30, valor)} texto={`${valor} min`} nome={nome} mudar={mudar} campo={campo} />
 );
+export const BarraNumero = ({ valor, min, max, passo, unidade, nome, mudar }: { valor: number; min: number; max: number; passo?: number; unidade: string; nome: string; mudar: (v: number) => void }) => (
+  <Barra larga valor={valor} min={min} max={max} passo={passo} texto={`${valor} ${unidade}`} nome={nome} mudar={mudar} />
+);
 export const porQueMinimo = (min: number) => `O mínimo é ${min} minutos: menos que isso, o celular que cochila no Wi-Fi parece alguém saindo.`;
 // De 5 em 5 minutos; um horário quebrado já gravado (07:03) continua como está.
 export function BarraHora({ hora, nome, mudar, campo }: { hora?: string; nome: string; mudar: (h: string) => void; campo?: string }) {

@@ -17,6 +17,9 @@ export function tipoPeloQueInforma(p) {
 const ALARMES = ['Lixeira cheia', 'Reservatório de areia', 'Tampa aberta', 'Motor travado', 'Proteção do gato'];
 const ESTADOS = { satnd_by: 'pronta', stand_by: 'pronta', clumping: 'secando', cleaning: 'limpando', sleeping: 'soneca', weighing: 'pesando', cat_inside: 'gato' }; // "satnd_by": a Tuya escreve assim
 
+// Nível da areia (campo "volume", que a Tuya não documenta).
+const AREIA = { full: 'Cheia', half: 'Pela metade', middle: 'Pela metade', low: 'Baixa', lack: 'Faltando', empty: 'Vazia' };
+
 export function lerPote(p) {
   let r = p.feed_record;
   try {
@@ -31,12 +34,12 @@ export function lerCaixa(p) {
   const bits = Number(p.alarm) || 0;
   return {
     estado: ESTADOS[p.state] || String(p.state || 'pronta'),
-    pet: { limpezas: Number(p.cleaning_count) || 0, alarmes: ALARMES.filter((_, i) => bits & (1 << i)) },
+    pet: { limpezas: Number(p.cleaning_count) || 0, areia: AREIA[p.volume] || '', alarmes: ALARMES.filter((_, i) => bits & (1 << i)) },
   };
 }
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-const paraTela = ({ ref, lidoEm, ...i }) => i;
+const paraTela = ({ ref, lidoEm, camera, ...i }) => ({ ...i, temCamera: Boolean(camera) });
 
 // chaves(): o .env da casa; tipos()/guardarTipos(): o que cada aparelho é (reconhecido uma vez só);
 // mudou(item): estado novo; novos(): apareceu um pote ou uma caixa.
@@ -126,7 +129,7 @@ export function criarPets({ chaves, tipos, guardarTipos, mudou, novos, nuvemDe =
         const dominio = conhecidos[a.ref];
         const id = `${dominio}.${a.ref}`;
         const i = itens.get(id) || { id, ref: a.ref, dominio, estado: '', disponivel: false, unidade: '', classe: '', luz: null, naPorta: false, info: [], pet: {}, lidoEm: 0 };
-        Object.assign(i, { nome: a.nome, comodo: a.comodo });
+        Object.assign(i, { nome: a.nome, comodo: a.comodo, camera: a.camera || '' });
         itens.set(id, i);
         let c = saida.find((x) => x.id === a.comodo);
         if (!c) {
@@ -141,6 +144,8 @@ export function criarPets({ chaves, tipos, guardarTipos, mudou, novos, nuvemDe =
     },
 
     comodo: (id) => itens.get(id)?.comodo,
+    refDaCaixa: (id) => caixa(id).ref,
+    cameraDe: (id) => itens.get(id)?.camera || '',
 
     async reler() {
       if (itens.size && (await abrir())) await Promise.all([...itens.values()].map((i) => atualizar(i)));

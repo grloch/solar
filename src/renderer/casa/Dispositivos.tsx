@@ -7,7 +7,6 @@ import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
 import { useCasa } from './loja';
 import PainelLuz from './PainelLuz';
-import PainelPet from './PainelPet';
 
 const GRUPOS: [string, (i: Item) => boolean][] = [
   ['Luzes', (i) => i.dominio === 'light'],
@@ -24,7 +23,6 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   const [organizando, setOrganizar] = useState(false);
   const [aberto, abrir] = useState(''); // o aparelho da página aberta
   const [luz, abrirLuz] = useState('');
-  const [pet, abrirPet] = useState('');
   const botaoOrganizar = useRef<HTMLButtonElement>(null);
   const organizar = organizando && casa.admin;
   const temComodos = casa.comodos.some((c) => c.id);
@@ -57,7 +55,6 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   // O aparelho do painel aberto saiu da casa: o painel fecha.
   useEffect(() => {
     if (luz && !casa.itens.has(luz)) abrirLuz('');
-    if (pet && !casa.itens.has(pet)) abrirPet('');
   });
 
   const escolherGrupo = (g: string) => {
@@ -72,7 +69,7 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
     focar.current = aberto;
     abrir('');
   };
-  const comando = (i: Item) => <Comando item={i} ajustarLuz={() => abrirLuz(i.id)} abrirPet={() => abrirPet(i.id)} />;
+  const comando = (i: Item) => <Comando item={i} ajustarLuz={() => abrirLuz(i.id)} />;
 
   const bloco = (original: Item) => {
     const i = casa.visto(original);
@@ -89,7 +86,6 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   const paineis = (
     <>
       {casa.itens.has(luz) && <PainelLuz key={luz} id={luz} fechar={() => abrirLuz('')} />}
-      {casa.itens.has(pet) && <PainelPet key={pet} id={pet} fechar={() => abrirPet('')} />}
     </>
   );
 
@@ -97,7 +93,7 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   if (naPagina) {
     return (
       <div className="tela subpagina" data-tela="dispositivos" key="aparelho">
-        <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} abrirPet={() => abrirPet(naPagina.id)} />
+        <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} />
         {paineis}
       </div>
     );

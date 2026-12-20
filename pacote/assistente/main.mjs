@@ -7,6 +7,7 @@
 import dns from 'node:dns';
 import http from 'node:http';
 import { registrar, quemEstaEmCasa, AVISAR_ADMINS, moradores } from './casa.mjs';
+import { iniciarPets } from './pets.mjs';
 import { iniciarPresenca } from './presenca.mjs';
 import { iniciarTelegram, avisar } from './telegram.mjs';
 
@@ -57,4 +58,5 @@ vigiarChegadas();
 
 registrar(`assistente ligada: ${moradores().length} morador(es)`);
 iniciarPresenca();
+iniciarPets();
 iniciarTelegram();

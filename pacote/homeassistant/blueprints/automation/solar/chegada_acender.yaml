@@ -125,7 +125,8 @@ conditions:
        or now() - trigger.from_state.last_changed >= timedelta(**espera) }}
   - >-
     {{ sinal_rede == '' or (is_state(sinal_rede, 'home')
-       and now() - states[sinal_rede].last_changed >= timedelta(**espera)) }}
+       and now() - (state_attr(sinal_rede, 'desde') | as_datetime(default=states[sinal_rede].last_changed))
+           >= timedelta(**espera)) }}
 
 actions:
   - if: "{{ apagar | count > 0 }}"

@@ -1,0 +1,58 @@
+blueprint:
+  name: "Solar: banheiro dos pets sem uso, avisar"
+  author: Solar
+  description: >-
+    Avisa os administradores quando o gato fica tempo demais sem usar o banheiro, o que pode ser sinal de
+    problema de saúde. Avisa uma vez e só volta a avisar depois que ele usar de novo.
+
+
+    O tempo em que a casa ficou desligada também conta. Se a caixa limpou nesse período, o Solar entende que
+    o gato usou.
+  domain: automation
+  input:
+    banheiros:
+      name: Banheiros
+      description: Com mais de um, basta o gato usar qualquer um deles.
+      selector:
+        entity:
+          filter: { domain: sensor, integration: template }
+          multiple: true
+    horas:
+      name: Tempo sem uso
+      description: Um gato costuma usar de 2 a 4 vezes por dia. Escolha um tempo maior que a noite mais longa dele.
+      default: 16
+      selector:
+        number: { min: 4, max: 48, step: 1, unit_of_measurement: h, mode: slider }
+
+mode: single
+
+triggers:
+  - trigger: time_pattern
+    minutes: "/5"
+
+variables:
+  banheiros: !input banheiros
+  horas: !input horas
+  # A visita mais recente entre todos; a leitura mais velha (um sem leitura já deixa a dúvida).
+  ultima: >-
+    {% set l = banheiros | map('state_attr', 'ultima_visita') | select('string') | map('as_timestamp') | list %}
+    {{ l | max if l else 0 }}
+  lido: >-
+    {% set l = banheiros | map('state_attr', 'lido_em') | select('string') | map('as_timestamp') | list %}
+    {{ l | min if l and l | count == banheiros | count else 0 }}
+
+conditions:
+  - "{{ ultima > 0 and as_timestamp(now()) - ultima >= horas * 3600 }}"
+  # Sem leitura recente (a nuvem fora, a casa acabou de ligar), não dá para saber.
+  - "{{ as_timestamp(now()) - lido < 900 }}"
+  # Um aviso por sumiço: só de novo depois da próxima visita.
+  - "{{ this.attributes.last_triggered is none or as_timestamp(this.attributes.last_triggered) < ultima }}"
+
+actions:
+  - action: script.solar_avisar
+    data:
+      para: admins
+      texto: >-
+        O gato não usa o banheiro há {{ ((as_timestamp(now()) - ultima) / 3600) | int }} h.
+        {{ 'O banheiro está sem conexão, então pode ser só isso. Confira os dois.' if banheiros | select('is_state', 'offline') | list
+           else 'Veja se ele está bem. Se tentar e não conseguir fazer xixi, é caso de veterinário com urgência.' }}

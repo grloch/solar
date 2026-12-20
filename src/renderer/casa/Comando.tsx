@@ -12,12 +12,11 @@ function acaoDe(i: Item) {
   return 'Acionar';
 }
 
-export default function Comando({ item, ajustarLuz, abrirPet }: { item: Item; ajustarLuz: () => void; abrirPet: () => void }) {
+export default function Comando({ item, ajustarLuz }: { item: Item; ajustarLuz: () => void }) {
   const casa = useCasa();
   const i = casa.visto(item);
-  // Pote e caixa abrem o painel até para quem só vê: as informações estão lá.
-  if (PETS.includes(i.dominio)) return <button data-comando aria-haspopup="dialog" aria-label={`Abrir ${i.nome}`} onClick={abrirPet}>Abrir</button>;
-  if (!podeComandar(i)) return null;
+  // Os comandos do pote e da caixa estão na página deles, que abre ao clicar no bloco.
+  if (PETS.includes(i.dominio) || !podeComandar(i)) return null;
   if (LIGA_DESLIGA.includes(i.dominio)) {
     return (
       <>

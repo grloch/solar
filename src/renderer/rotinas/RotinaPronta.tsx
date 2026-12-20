@@ -5,7 +5,7 @@ import {
   NO_QUADRO, aceitaPessoas, colunaNoPacote, duracao, ehAviso, fimDaJanela, lista, lugaresDo, minutosDe, moverNoPacote, opcoesPara, serveNoCampo, serveNoQuadro, tipoCampo, usadosNoQuadro,
   type Campo, type Campos, type Casa, type Lugares, type Rotina, type Valores,
 } from './logica';
-import { BarraBrilho, BarraHora, BarraMinutos, Escolha, Janela, OpcoesAparelho, Quadro, Sumiu, TextoRico, porQueMinimo } from './pecas';
+import { BarraBrilho, BarraHora, BarraMinutos, BarraNumero, Escolha, Janela, OpcoesAparelho, Quadro, Sumiu, TextoRico, porQueMinimo } from './pecas';
 
 interface Contexto {
   casa: Casa;
@@ -50,6 +50,7 @@ function CampoDoPacote({ k, d, c }: { k: string; d: Campo; c: Contexto }) {
   if (tipo === 'number') {
     const n = d.selector!.number || {};
     if (n.unit_of_measurement === '%') return campo(<BarraBrilho valor={v} min={n.min ?? 1} max={n.max ?? 100} nome={nome} mudar={mudar} />);
+    if (n.mode === 'slider') return campo(<BarraNumero valor={Number(v ?? d.default)} min={n.min} max={n.max} passo={n.step} unidade={n.unit_of_measurement || ''} nome={nome} mudar={mudar} />);
     return campo(<><input type="number" min={n.min} max={n.max} step={n.step ?? 1} aria-label={nome} value={v ?? ''} onChange={(e) => mudar(e.target.value === '' ? undefined : Number(e.target.value))} /> {n.unit_of_measurement}</>);
   }
   if (tipo === 'time') return campo(<BarraHora hora={v} nome={nome} mudar={mudar} />);

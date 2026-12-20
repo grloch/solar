@@ -60,7 +60,7 @@ const man = JSON.parse(fs.readFileSync(path.join(raiz, 'pacote', 'solar.json'), 
 ok(man.preservar.every((p) => fs.existsSync(path.join(raiz, 'pacote', p))), 'pacote: arquivos preservados existem');
 
 // 6. Permissões: o Administrador nunca perde o acesso total; perfis criados valem como os de fábrica.
-const { limparPermissoes, perfisDaCasa, nivel, acessoDoAparelho } = await import(new URL('../src/main/permissoes.mjs', import.meta.url));
+const { limparPermissoes, perfisDaCasa, nivel, acessoDoAparelho, mudarAcesso } = await import(new URL('../src/main/permissoes.mjs', import.meta.url));
 const { mesclar } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
 const luz = { id: 'light.sala', comodo: 'sala' };
 const perm = limparPermissoes({
@@ -81,6 +81,11 @@ ok(nivel(perm, { id: 'c3', perfil: 'sumiu' }, luz) === 'oculto', 'permissões: p
   ok(por('perfis', 'admin').nivel === 'controlar' && por('perfis', 'diarista-1').de === 'Conjunto Sala (cômodo Sala)', 'acesso: perfil diz de qual conjunto vem');
   ok(por('moradores', 'd4').nivel === 'ver' && por('moradores', 'd4').de === 'Regra só deste morador (este aparelho)', 'acesso: regra própria do morador vence o conjunto');
   ok(por('conjuntos', 'sala').usam.join() === 'perfil Diarista,Davi' && por('conjuntos', 'nada').nivel === 'oculto', 'acesso: conjuntos e quem usa');
+  const fechado = mudarAcesso(com, { de: 'perfil', id: 'diarista-1' }, luz.id, 'oculto');
+  ok(nivel(fechado, gente[1], luz) === 'oculto' && nivel(com, gente[1], luz) === 'controlar' && acessoDoAparelho(fechado, gente, luz, 'Sala').perfis.find((x) => x.id === 'diarista-1').semRegra === 'controlar', 'acesso: muda o perfil só neste aparelho');
+  ok(nivel(mudarAcesso(fechado, { de: 'perfil', id: 'diarista-1' }, luz.id, ''), gente[1], luz) === 'controlar', 'acesso: sem exceção, volta a valer o conjunto');
+  const nega = (dono, n = 'ver') => { try { mudarAcesso(com, dono, luz.id, n); return false; } catch { return true; } };
+  ok(nega({ de: 'perfil', id: 'admin' }) && nega({ de: 'morador', id: 'b2' }) && nega({}) && nega({ de: 'perfil', id: 'diarista-1' }, 'dono'), 'acesso: administrador, quem segue o perfil e nível estranho não mudam');
 }
 ok(perfisDaCasa(perm)['diarista-1'].soRedeDeCasa === true && perfisDaCasa(perm)['diarista-1'].grupoHa === 'system-users', 'permissões: perfil criado nunca é administrador na central');
 const recusa = (p, casa) => { try { limparPermissoes(p, casa); return false; } catch { return true; } };
@@ -157,6 +162,7 @@ ok(/solar_todos:\n.*\n.*\n    entities: \["person.bia","person.leo"\]/.test(grup
 const { pacoteDaPresenca, semRastreadoresAntigos } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
 const presenca = JSON.parse(pacoteDaPresenca([{ nome: 'Bia {{ x }}', pessoa: 'bia', celular_mac: '02:00:00:00:00:01' }, { nome: 'Leo', pessoa: 'leo' }]).split('template: ')[1]);
 ok(presenca.map((x) => x.device_tracker[0].default_entity_id).join() === 'device_tracker.presenca_rede,device_tracker.bia' && !/[{}]/.test(presenca[1].device_tracker[0].name), 'presença: um rastreador por celular cadastrado, mais o sinal da varredura');
+ok(presenca.every((x) => x.device_tracker[0].attributes.desde) && !JSON.stringify(presenca).includes('presenca_rede.last_changed') && fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', 'chegada_acender.yaml'), 'utf8').includes("state_attr(sinal_rede, 'desde')"), 'presença: "desde quando" vem do atributo, porque a central renova o last_changed a cada notícia');
 ok(semRastreadoresAntigos('bia:\n  name: bia\n  track: true\n\ntv_sala:\n  name: TV\n\npresenca_rede:\n  name: x\n', [{ pessoa: 'bia' }]) === 'tv_sala:\n  name: TV\n', 'presença: sai do arquivo antigo só o que é do Solar');
 const { semCelular } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
 ok(semCelular([{ nome: 'Bia', celular_mac: '02-00-00-00-00-0A' }, { nome: 'Leo' }, { nome: 'Rui', celular_mac: '02:00' }]).join() === 'Leo,Rui', 'presença: avisa quem está sem celular ou com o MAC errado');
@@ -220,6 +226,61 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const dados = rede.lerDados({ attributes: { dados: /dados: "(.*)"/.exec(yaml)[1] } });
   ok(dados.casa === cfg.casa && dados.moradores[0].nome === 'Ana' && !/SEGREDO|usuario_ha/.test(JSON.stringify(dados)) && !yaml.includes('{{'), 'rede: os dados publicados não levam segredos');
   ok((await rodar({ tipo: 'rede' }, 'echo oi')).codigo === -1, 'rede: nenhum comando roda na casa de outro aparelho');
+}
+
+// 12. Banheiro dos pets: o que a assistente conta, os sensores da central, a rotina de aviso e o gráfico.
+{
+  const ler2 = (...a) => fs.readFileSync(path.join(raiz, ...a), 'utf8').replace(/\r/g, '');
+  ok(ler2('src', 'main', 'tuya.mjs') === ler2('pacote', 'assistente', 'tuya.mjs'), 'banheiro: a nuvem da assistente é a mesma do Solar (copiar src/main/tuya.mjs)');
+  const { passo } = await import(new URL('../pacote/assistente/pets.mjs', import.meta.url));
+  let m = null;
+  const le = (state, min, extra = {}, naRede = true) => {
+    const r = passo(m, { naRede, p: { state, cleaning_count: 3, alarm: 0, volume: 'full', ...extra } }, min * 60e3);
+    m = r.memoria;
+    return r.evento;
+  };
+  const primeira = le('satnd_by', 0);
+  ok(primeira.lacuna && primeira.estado === 'pronta' && !primeira.visitou && le('satnd_by', 1) === null, 'banheiro: a primeira leitura é contada, e sem novidade não repete');
+  ok(!le('cat_inside', 2).visitou && le('clumping', 4).visitou && le('cleaning', 6).limpou, 'banheiro: o gato saiu conta uma visita; a limpeza, uma limpeza');
+  ok(le('cleaning', 7) === null && le('cleaning', 11).limpou === false, 'banheiro: repete a cada 5 minutos, sem contar de novo');
+  le('cat_inside', 12);
+  for (let k = 13; k < 50; k++) le('cat_inside', k);
+  ok(!le('satnd_by', 50).visitou, 'banheiro: balança travada não é visita');
+  le('cat_inside', 51);
+  const volta = le('satnd_by', 70);
+  ok(volta.lacuna && !volta.visitou, 'banheiro: sem ninguém olhando, não inventa visita');
+
+  const { pacoteDosPets, ehBanheiro, ehDoPet, sensorDo } = await import(new URL('../src/main/banheiro.mjs', import.meta.url));
+  const yaml = pacoteDosPets([{ ref: 'Abc-1', nome: 'Caixa {{ x }}' }]);
+  const itens = JSON.parse(yaml.slice(yaml.indexOf('template: ') + 10));
+  ok(itens[0].sensor.length === 4 && itens[0].sensor[0].default_entity_id === sensorDo('Abc-1', 'estado') && sensorDo('Abc-1', 'estado') === 'sensor.banheiro_abc_1_estado' && !itens[0].sensor[0].name.includes('{'), 'banheiro: sensores da central');
+  ok(itens[0].sensor.filter((x) => ehBanheiro(x.unique_id)).length === 1 && itens[0].sensor.every((x) => ehDoPet(x.unique_id)) && !pacoteDosPets([]).includes('template:'), 'banheiro: um estado para cada; sem banheiro, nada');
+
+  const camposBanheiro = { banheiros: { selector: { entity: { multiple: true, filter: { domain: 'sensor', integration: 'template' } } } }, horas: { default: 16, selector: { number: {} } } };
+  const casaPet = { ...casaTela, opcoes: [...casaTela.opcoes, op('sensor.banheiro_a_estado', { banheiro: true }), op('sensor.outro')] };
+  const abre = tela.aoAbrir(casaPet, camposBanheiro, null);
+  ok(abre.banheiros.join() === 'sensor.banheiro_a_estado' && abre.horas === 16, 'banheiro: o aviso novo começa com todos os banheiros');
+
+  const arqUso = path.join(raiz, 'src', 'renderer', 'casa', 'uso.ts');
+  const js = (await transformWithEsbuild(fs.readFileSync(arqUso, 'utf8'), arqUso, { sourcemap: false, tsconfigRaw: {} })).code;
+  const uso = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  const em = (dia, h, min = 0) => new Date(2026, 4, dia, h, min).getTime();
+  const agora = new Date(2026, 4, 20, 12);
+  const dados = {
+    registrando: true,
+    estados: [['pronta', 19, 8], ['gato', 19, 9], ['secando', 19, 9, 3], ['limpando', 19, 9, 10], ['pronta', 19, 9, 12], ['gato', 19, 22], ['pronta', 19, 23], ['gato', 20, 11, 50]].map(([estado, ...q]) => ({ estado, em: em(...q) })),
+    alarmes: [{ em: em(19, 8), estado: '1' }, { em: em(19, 10), estado: '5' }],
+    visitas: [{ em: em(1, 0), n: 4 }, { em: em(17, 0), n: 2 }, { em: em(19, 0), n: 0 }],
+    limpezas: [{ em: em(17, 0), n: 1 }],
+    ultimaVisita: em(19, 9, 3),
+  };
+  const s7 = uso.barras(dados, 'day', 7, agora);
+  const ontem = s7.barras[5];
+  ok(s7.barras.length === 7 && ontem.visitas === 1 && ontem.limpezas === 1 && s7.barras[3].visitas === 2 && s7.barras[3].eventos === null, 'uso: cada dia com o maior entre os eventos e as somas');
+  ok(ontem.eventos.map((e) => e.texto).join('|') === '"Gato dentro" por 1 h 0 min (balança travada?)|Tampa aberta|Limpeza|Visita de 3 min' && s7.barras[6].eventos[0].texto === 'Gato dentro agora', 'uso: o que aconteceu no dia');
+  ok(s7.mediaAntes === 0 && uso.barras(dados, 'day', 30, agora).mediaAntes === null, 'uso: só compara quando há registro do período anterior inteiro');
+  ok(uso.barras({ ...dados, visitas: [] }, 'day', 7, agora).media === 0.5, 'uso: a média só conta os dias com registro');
+  ok(uso.inicios('week', 2, agora)[1].getDay() === 1 && uso.inicios('month', 24, agora)[0].getMonth() === 5, 'uso: semanas desde segunda e meses inteiros');
 }
 
 if (falhas) {

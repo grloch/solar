@@ -59,6 +59,11 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 - **Pote de ração e caixa de areia** (`pets.mjs`, `tuya.mjs`): a central não traz esses aparelhos
   inteiros; o Solar lê e comanda pela nuvem da Tuya (Access ID e Secret) e junta ao painel da casa,
   com as mesmas permissões. A nuvem não avisa mudanças: com a tela aberta, o Solar pergunta a cada 1 min.
+- **Uso do banheiro dos pets** (`banheiro.mjs`, `pacote/assistente/pets.mjs`): a assistente lê a caixa a cada 30 s e manda
+  o evento `solar_pet`; a central guarda estado, alarme e as somas de visitas e limpezas (para sempre, por hora). Daí saem
+  o gráfico da página da caixa e a rotina `banheiro_sem_uso`, que só aparece na casa que tem uma caixa.
+- **Câmera do pote** (`Camera.tsx`, `casa:camera-*`): WebRTC da central (`camera/webrtc/offer`); o programa só repassa a
+  conversa e confere a permissão, o vídeo (H.265) vai direto para a tela. A câmera da Tuya só manda vídeo se a oferta pedir áudio também.
 - **Assistente** (`pacote/assistente`): presença (ARP + ping → evento `solar_presenca`), bot do
   Telegram (`/casa`, `/ajuda`; quem não é da casa recebe um código e os administradores são
   avisados) e avisos (`script.solar_avisar` → porta 8126).

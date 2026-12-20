@@ -14,6 +14,7 @@ export interface Pet {
   refeicao?: { em: number; porcoes: number } | null;
   limpezas?: number;
   alarmes?: string[];
+  areia?: string;
 }
 export interface Item {
   id: string;
@@ -29,6 +30,7 @@ export interface Item {
   info?: string[];
   luz?: Luz | null;
   pet?: Pet;
+  temCamera?: boolean; // pote com câmera
 }
 export interface Comodo {
   id: string;
@@ -53,7 +55,7 @@ const TEXTOS: Record<string, Record<string, string>> = {
 };
 export const ABERTURAS = ['door', 'window', 'opening', 'garage_door'];
 export const ACIONAVEIS = ['light', 'switch', 'fan', 'input_boolean', 'scene', 'script', 'cover', 'lock', 'media_player', 'vacuum', 'climate', 'pote', 'caixa'];
-export const PETS = ['pote', 'caixa']; // o bloco abre um painel com as informações e os comandos
+export const PETS = ['pote', 'caixa']; // os comandos ficam na página do aparelho
 export const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
 
 export function textoEstado(i: Item): string {

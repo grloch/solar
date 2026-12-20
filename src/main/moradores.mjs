@@ -135,13 +135,15 @@ export const semCelular = (moradores) => moradores.filter((m) => !temCelular(m))
 // tempo do evento sem notícia. Valem pelo reload de template, sem reiniciar a central.
 export const PRESENCA = 'homeassistant/solar/presenca.yaml';
 export const SINAL_DA_REDE = 'presenca_rede';
+// Desde quando o rastreador está no estado atual (modelo da central). Rastreador que não é do Solar: o last_changed.
+export const desdeDe = (e) => `(state_attr('${e}', 'desde') | as_datetime(default=states['${e}'].last_changed))`;
 export function pacoteDaPresenca(moradores) {
   const rastreador = (id, nome, icone) => {
     const e = `device_tracker.${id}`;
     const rede = `device_tracker.${SINAL_DA_REDE}`;
     const passou = `is_state('${e}', 'home') and now() >= (state_attr('${e}', 'ate') | as_datetime(default=now()))`;
     // Celular que a central nunca viu: com a varredura andando há 10 min, está fora.
-    const nuncaVisto = `states('${e}') == 'unknown' and is_state('${rede}', 'home') and now() - states.${rede}.last_changed >= timedelta(minutes=10)`;
+    const nuncaVisto = `states('${e}') == 'unknown' and is_state('${rede}', 'home') and now() - ${desdeDe(rede)} >= timedelta(minutes=10)`;
     return {
       triggers: [
         { trigger: 'event', event_type: 'solar_presenca', event_data: { quem: id }, id: 'visto' },
@@ -156,7 +158,11 @@ export function pacoteDaPresenca(moradores) {
           default_entity_id: e,
           icon: icone,
           in_zones: "{{ ['zone.home'] if trigger.id == 'visto' else [] }}",
-          attributes: { ate: `{{ (now() + timedelta(seconds=trigger.event.data.segundos | int(600))).isoformat() if trigger.id == 'visto' else state_attr('${e}', 'ate') }}` },
+          attributes: {
+            ate: `{{ (now() + timedelta(seconds=trigger.event.data.segundos | int(600))).isoformat() if trigger.id == 'visto' else state_attr('${e}', 'ate') }}`,
+            // Desde quando está assim. O last_changed não serve: a central o renova a cada notícia, mesmo sem mudar.
+            desde: `{{ state_attr('${e}', 'desde') if trigger.id == 'visto' and is_state('${e}', 'home') and state_attr('${e}', 'desde') else now().isoformat() }}`,
+          },
         },
       ],
     };

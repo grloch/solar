@@ -141,6 +141,19 @@ export function nivel(p, morador, item) {
   return decidir(p, regrasDe(p, morador), item).nivel;
 }
 
+// Muda o acesso de um perfil, ou de um morador com regras próprias, a um aparelho só. nivel vazio: tira a regra
+// e volta a valer o que vem dos conjuntos. Quem segue o perfil muda pelo perfil.
+export function mudarAcesso(p, { de, id }, aparelho, nivel) {
+  const donos = de === 'perfil' ? p.perfis : de === 'morador' ? p.moradores : {};
+  if (id === 'admin' || !Object.hasOwn(donos, id)) throw new Error('Este acesso se muda em Perfis.');
+  if (nivel && !NIVEIS.includes(nivel)) throw new Error('Nível de acesso desconhecido.');
+  const novo = structuredClone(p);
+  const { regras } = novo[de === 'perfil' ? 'perfis' : 'moradores'][id];
+  if (nivel) regras[aparelho] = nivel;
+  else delete regras[aparelho];
+  return novo;
+}
+
 // Quem tem acesso a um aparelho, e por quê: os perfis, os conjuntos e os moradores. nomeComodo: o do aparelho.
 export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
   const regra = (chave) =>
@@ -153,8 +166,13 @@ export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
     const de = !r.chave ? '' : r.conjuntos.length ? `${r.conjuntos.length > 1 ? 'Conjuntos' : 'Conjunto'} ${r.conjuntos.join(', ')} (${regra(r.chave)})` : `${proprias} (${regra(r.chave)})`;
     return { id, nome, nivel: r.nivel, de };
   };
+  // Dono que pode ganhar ou perder a regra deste aparelho aqui mesmo: a que ele tem e o que valeria sem ela.
+  const mudavel = (x, dono) => {
+    const { [item.id]: propria = '', ...resto } = dono.regras;
+    return { ...x, propria, semRegra: decidir(p, { ...dono, regras: resto }, item).nivel };
+  };
   const rotulos = perfisDaCasa(p);
-  const perfis = Object.entries(rotulos).map(([id, x]) => (id === 'admin' ? { id, nome: x.rotulo, nivel: 'controlar', de: 'Acesso total, sempre' } : linha(id, x.rotulo, p.perfis[id], 'Exceção do perfil')));
+  const perfis = Object.entries(rotulos).map(([id, x]) => (id === 'admin' ? { id, nome: x.rotulo, nivel: 'controlar', de: 'Acesso total, sempre' } : mudavel(linha(id, x.rotulo, p.perfis[id], 'Exceção do perfil'), p.perfis[id])));
   const conjuntos = p.conjuntos.map((c) => ({
     ...linha(c.id, c.nome, { regras: c.regras }, 'Regra do conjunto'),
     usam: [
@@ -164,7 +182,7 @@ export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
   }));
   const pessoas = moradores.map((m) => {
     if (m.perfil === 'admin') return { id: m.id, nome: m.nome, nivel: 'controlar', de: `Perfil ${rotulos.admin.rotulo}` };
-    if (p.moradores[m.id]) return linha(m.id, m.nome, p.moradores[m.id], 'Regra só deste morador');
+    if (p.moradores[m.id]) return mudavel(linha(m.id, m.nome, p.moradores[m.id], 'Regra só deste morador'), p.moradores[m.id]);
     return { id: m.id, nome: m.nome, nivel: nivel(p, m, item), de: `Perfil ${rotulos[m.perfil]?.rotulo || 'desconhecido'}` };
   });
   return { perfis, conjuntos, moradores: pessoas };

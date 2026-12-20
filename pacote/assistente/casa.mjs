@@ -10,7 +10,7 @@ export const CASA = process.env.SOLAR_CASA || 'Casa';
 
 export const registrar = (...a) => console.log(new Date().toLocaleString('pt-BR'), ...a);
 
-function lerJson(rel, padrao) {
+export function lerJson(rel, padrao) {
   try {
     return JSON.parse(fs.readFileSync(path.join(PASTA, rel), 'utf8'));
   } catch {

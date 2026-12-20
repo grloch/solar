@@ -1,17 +1,23 @@
-// Pote de ração e caixa de areia: informações e comandos.
-import { useEffect, useRef, useState } from 'react';
-import { Dialogo, Msg } from '../comum';
+// Pote de ração e caixa de areia: informações e comandos, na página do aparelho.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Msg } from '../comum';
 import { chamar, useMensagem } from '../solar';
-import { ESTADO_CAIXA, textoEstado } from './aparelhos';
+import { ESTADO_CAIXA, quandoFoi, textoEstado } from './aparelhos';
+import AvisoBanheiro from './AvisoBanheiro';
+import Camera from './Camera';
 import { useCasa } from './loja';
+import { barras, type DadosUso } from './uso';
+import UsoBanheiro from './UsoBanheiro';
 
 const porcoes = (n: number) => `${n} ${n === 1 ? 'porção' : 'porções'}`;
 
-export default function PainelPet({ id, fechar }: { id: string; fechar: () => void }) {
+export default function ComandosPet({ id }: { id: string }) {
   const casa = useCasa();
   const i = casa.itens.get(id)!;
-  const { refeicao, limpezas = 0, alarmes = [] } = i.pet || {};
+  const { refeicao, limpezas = 0, alarmes = [], areia } = i.pet || {};
   const pote = i.dominio === 'pote';
+  const [uso, setUso] = useState<DadosUso | null>(null);
+  const lerUso = useCallback((u: DadosUso) => setUso(u), []);
   const [msg, avisar] = useMensagem();
   const [confirmando, confirmar] = useState(false); // a caixa diz que há um gato dentro: pede confirmação
   const aberto = useRef(true);
@@ -71,15 +77,30 @@ export default function PainelPet({ id, fechar }: { id: string; fechar: () => vo
       </>
     );
 
-  return (
-    <Dialogo id="pet-painel" titulo={i.nome} fechar={fechar}>
+  const cartao = (
+    <section id="pet-painel" className="perfil-cartao">
       <div id="pet-corpo" ref={corpo}>
-        {!i.disponivel ? <p>Sem resposta. Veja se o aparelho está ligado e no Wi-Fi.</p>
-          : pote ? <p>{textoEstado(i)}{refeicao && ` (${porcoes(refeicao.porcoes)})`}</p>
-          : <><p>{ESTADO_CAIXA[i.estado] || i.estado} · {limpezas} {limpezas === 1 ? 'limpeza' : 'limpezas'}</p>{alarmes.length > 0 && <p className="aviso">{alarmes.join(', ')}</p>}</>}
+        {!i.disponivel ? <p>Sem resposta. Veja se o aparelho está ligado e no Wi-Fi.</p> : pote && <p>{textoEstado(i)}{refeicao && ` (${porcoes(refeicao.porcoes)})`}</p>}
         {comandos}
       </div>
       <Msg m={msg} role="status" />
-    </Dialogo>
+    </section>
+  );
+  if (pote) return <>{cartao}{i.temCamera && <Camera id={id} nome={i.nome} />}</>;
+  const dado = (nome: string, valor: string | number, alerta = false) => <div className={alerta ? 'alerta' : ''}><dt>{nome}</dt><dd>{valor}</dd></div>;
+  return (
+    <>
+      <dl className="pet-dados">
+        {dado('Estado', i.disponivel ? ESTADO_CAIXA[i.estado] || i.estado : 'Sem resposta', !i.disponivel)}
+        {uso?.registrando && dado('Última visita', uso.ultimaVisita ? quandoFoi(uso.ultimaVisita) : 'Nenhuma ainda')}
+        {uso?.registrando && dado('Visitas hoje', barras(uso, 'day', 1).barras[0].visitas)}
+        {dado('Limpezas (contador da caixa)', limpezas)}
+        {areia && dado('Areia', areia, ['Baixa', 'Faltando', 'Vazia'].includes(areia))}
+        {dado('Alarmes', alarmes.join(', ') || 'Nenhum', alarmes.length > 0)}
+      </dl>
+      {cartao}
+      <UsoBanheiro id={id} estado={i.estado} aoLer={lerUso} />
+      {casa.admin && <AvisoBanheiro />}
+    </>
   );
 }

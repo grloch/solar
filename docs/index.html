@@ -127,7 +127,9 @@
   <p>Cada morador entra no Solar com o usuário e a senha dele (os mesmos da central da casa). O Solar confere a
     senha sem mostrar a central e mostra só o que aquele morador pode. <i>Trocar de usuário</i> fica no pé da lateral.</p>
   <p>Em <b>Dispositivos</b>, a chave ou o botão do bloco comanda o aparelho, e clicar no bloco abre a página dele. Para o
-    administrador, ela mostra quais perfis, conjuntos de permissões e moradores têm acesso ao aparelho, e de onde vem cada um.</p>
+    administrador, ela mostra quais perfis, conjuntos de permissões e moradores têm acesso ao aparelho, e de onde vem cada um.
+    Ali mesmo dá para mudar o acesso de um perfil só naquele aparelho. No pote de ração e na caixa de areia, a página mostra
+    os comandos, e o acesso fica em <i>Configurar acesso</i>.</p>
   <p>Em <b>Dispositivos</b>, o administrador pode <i>Esconder itens</i> que não quer ver na tela (por exemplo, uma cena repetida). O
     item some para todos, as rotinas continuam usando, e o mesmo botão mostra de novo.</p>
   <p>Na aba <b>Dispositivos</b>, cada morador vê e comanda os aparelhos dele; o administrador, todos. O que cada um pode se
@@ -180,7 +182,12 @@
   <p><b>Pote de ração e caixa de areia da Tuya</b>: aparecem em Dispositivos quando o Access ID e o Access Secret estão em
     Avançado › Chaves (sem e-mail nem senha do app, e sem reconectar). Clique no bloco: o pote mostra a última refeição e
     serve 1, 2 ou 3 porções; a caixa mostra o estado e os alarmes (lixeira cheia, tampa aberta...), limpa e pesa de novo.
-    Com um gato dentro, a limpeza pede confirmação, e a caixa só limpa se, ao pesar de novo, não houver nada dentro.</p>
+    Com um gato dentro, a limpeza pede confirmação, e a caixa só limpa se, ao pesar de novo, não houver nada dentro.
+    Pote com câmera mostra o vídeo ao vivo na mesma página (o botão <i>Pausar</i> para o vídeo), para quem pode ver o pote.</p>
+  <p>A página da caixa mostra também o <b>uso</b>: as visitas de 7 dias a 2 anos, a média comparada com o período anterior e,
+    ao clicar num dia recente, os horários. O registro começa quando o Solar reconhece a caixa. Em <i>Avisar quando ficar sem
+    uso</i>, escolha o tempo (de 4 a 48 horas): os administradores recebem uma mensagem da assistente se o gato não usar a
+    caixa nesse tempo. É a mesma rotina que aparece em Rotinas. O uso e o aviso dependem da assistente, e não substituem o veterinário.</p>
   <p>Os identificadores dos aparelhos (os que aparecem nas rotinas) seguem o nome de cada um no app: <code>light.pia</code>, <code>lock.porta_operate_lock</code>. Aparelho que chegou sem nome (lâmpada desligada no interruptor) é corrigido quando a casa liga de novo ou ao abrir Integrações.</p>
   <p><i>Procurar mudanças</i>, no cartão da marca, relê os aparelhos e as cenas no app e mostra o que foi adicionado,
     mudou de nome ou foi excluído desde a última busca.</p>
@@ -213,7 +220,8 @@
   <p><b>Nova rotina</b> monta uma do zero com os aparelhos da sua casa, separados por cômodo: <i>quando</i> começa (horário,
     sol, um aparelho que muda, alguém que chega ou sai), <i>só se</i> (dias, horário, quem está em casa) e <i>o que
     fazer</i> (comandar aparelhos, avisar, esperar). Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
-    portão. O pote de ração e a caixa de areia ainda não entram em rotinas.</p>
+    portão. Com uma caixa de areia na casa, aparece também a rotina que avisa quando
+    ela fica tempo demais sem uso. O pote de ração ainda não entra em rotinas.</p>
   <p><b>Quem está em casa</b> pode ser por <b>perfil</b>, por <b>morador</b> ou os dois juntos: ninguém do perfil Morador em
     casa; alguém do perfil em casa, mas a Ana saiu; ninguém do perfil e o Rui em casa. Quando a rotina junta quem saiu com
     quem ficou, ela começa na saída e confere os outros nessa hora. O perfil acompanha os moradores: quem muda de perfil em
@@ -316,6 +324,7 @@
     <li>Rotinas prontas com o quadro de três colunas em todas, e a chave Todos para moradores e perfis (2026-12-20)</li>
     <li>Criar rotinas com os aparelhos da casa, e aviso quando um aparelho usado numa rotina sai da casa (2026-12-20)</li>
     <li>Pote de ração e caixa de areia da Tuya em Dispositivos, e esconder itens que não se quer ver (2026-12-20)</li>
+    <li>Banheiro dos pets: gráfico de uso (7 dias a 2 anos), estado, alarmes e aviso quando fica tempo demais sem uso (2026-12-20)</li>
     <li>Modo de desenvolvimento que recarrega sozinho ao salvar, e a documentação do projeto para quem desenvolve (2026-12-20)</li>
     <li>Esta documentação</li>
   </ul>

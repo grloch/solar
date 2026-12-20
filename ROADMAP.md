@@ -23,8 +23,6 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/tipo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
 - [x] Tela Perfis: o padrão de cada perfil (conjuntos e regras); morador segue o perfil até ser personalizado em Dispositivos; perfil Visita (só rede de casa, conta como alguém em casa) (2026-12-19)
 - [x] Avançado reúne o que é técnico: a central (HA), Chaves, Licença e versão e Documentação, em sub-abas (2026-12-19)
-- [x] Tela Casa acompanha a central sozinha: reconecta quando a conexão cai e confere os estados a cada 15 s (2026-12-20)
-- [x] Fechadura que não abre à distância é descoberta na primeira tentativa e vira só informação (nome do aparelho, bateria e outros sensores) (2026-12-20)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -37,9 +35,6 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
 3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
-3b. [ ] **Lâmpadas pela rede**: desligada no interruptor, a lâmpada só aparece como "Sem resposta" quando a nuvem
-   (Tuya) desiste dela, minutos depois. A assistente já faz ARP e ping (presença): descobrir o IP local de cada lâmpada
-   (pelo MAC) e pingar a cada ~10 s, marcando sem resposta em 10–20 s.
 4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para

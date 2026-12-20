@@ -667,6 +667,11 @@ $('#integ-lista').addEventListener('click', async (e) => {
   const r = await chamar('integracoes:tuya:comecar');
   if (!r.ok) return msg($('#tuya-msg'), r.mensagem, 'erro');
   tuyaFluxo = r.fluxo;
+  if (r.qr) {
+    $('#tuya-qr').src = r.qr;
+    return tuyaPasso('qr');
+  }
+  if (r.aviso) msg($('#tuya-msg'), r.aviso, 'aviso');
   $('#tuya-codigo').value = '';
   tuyaPasso('codigo');
   $('#tuya-codigo').focus();

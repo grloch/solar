@@ -384,7 +384,17 @@ soAdmin('integracoes:tuya:comecar', comErro(async () => {
   for (let i = 0; i < 60; i++) {
     try {
       const { url, token } = await acessoAdmin();
-      return { ok: true, ...(await integ.tuyaComecar(url, token)) };
+      const fluxo = await integ.tuyaComecar(url, token);
+      // Código guardado nas Chaves: já pede o QR code.
+      const codigo = (await pilha.lerEnvDaCasa(c.destino)).TUYA_CODIGO_USUARIO;
+      if (codigo) {
+        const r = await integ.tuyaCodigo(url, token, fluxo.fluxo, codigo);
+        if (r.ok) return { ok: true, ...fluxo, qr: r.qr };
+        // O guardado não serviu (trocou de conta?): fluxo novo, a pessoa digita.
+        await integ.cancelarFluxo(url, token, fluxo.fluxo);
+        return { ok: true, ...(await integ.tuyaComecar(url, token)), aviso: 'O código de usuário guardado não funcionou; cole o código do app.' };
+      }
+      return { ok: true, ...fluxo };
     } catch (e) {
       ultimo = e;
       if (/já está conectada/.test(e.message)) throw e;
@@ -394,8 +404,11 @@ soAdmin('integracoes:tuya:comecar', comErro(async () => {
   throw ultimo || new Error('A central não respondeu.');
 }));
 soAdmin('integracoes:tuya:codigo', comErro(async (_e, fluxo, codigo) => {
-  const { url, token } = await acessoAdmin();
-  return integ.tuyaCodigo(url, token, fluxo, codigo);
+  const { c, url, token } = await acessoAdmin();
+  const r = await integ.tuyaCodigo(url, token, fluxo, codigo);
+  // Funcionou: guarda nas Chaves, para a próxima vez ir direto ao QR code.
+  if (r.ok) await pilha.salvarEnvDaCasa(c.destino, { ...(await pilha.lerEnvDaCasa(c.destino)), TUYA_CODIGO_USUARIO: String(codigo).trim() });
+  return r;
 }));
 soAdmin('integracoes:tuya:confirmar', comErro(async (_e, fluxo) => {
   const { c, url, token } = await acessoAdmin();

@@ -34,7 +34,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    (celular na parede) e o `/status`; presença no Mac
 2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
-3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
+3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
 4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para

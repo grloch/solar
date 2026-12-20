@@ -25,6 +25,7 @@ export const GRUPOS = [
       { chave: 'TUYA_ACCESS_ID', rotulo: 'Access ID' },
       { chave: 'TUYA_ACCESS_SECRET', rotulo: 'Access Secret', segredo: true },
       { chave: 'TUYA_ENDPOINT', rotulo: 'Endpoint', ajuda: 'Ex.: https://openapi.tuyaus.com' },
+      { chave: 'TUYA_CODIGO_USUARIO', rotulo: 'Código de usuário do app', ajuda: 'No app: Eu › Configurações › Conta e segurança › Código de usuário. Com ele, Integrações vai direto ao QR code.', segredo: true },
       { chave: 'TUYA_USUARIO', rotulo: 'E-mail do app Smart Life (opcional)', ajuda: 'Com as chaves acima, libera recursos extras dos aparelhos.' },
       { chave: 'TUYA_SENHA', rotulo: 'Senha do app Smart Life (opcional)', segredo: true },
     ],

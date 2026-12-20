@@ -18,9 +18,11 @@
 !macro solarEscolha TITULO TEXTO BOTOES PADRAO
   InitPluginsDir
   File "/oname=$PLUGINSDIR\solar-escolha.ps1" "${BUILD_RESOURCES_DIR}\solar-escolha.ps1"
-  ClearErrors
-  ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\solar-escolha.ps1" -Titulo "${TITULO}" -Texto "${TEXTO}" -Botoes "${BOTOES}" -Padrao ${PADRAO}' $R3
-  ${If} ${Errors}
+  ; nsExec abre o PowerShell sem a janela preta do console (o diálogo se mostra sozinho).
+  nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\solar-escolha.ps1" -Titulo "${TITULO}" -Texto "${TEXTO}" -Botoes "${BOTOES}" -Padrao ${PADRAO}'
+  Pop $R3
+  ${If} $R3 == "error"
+  ${OrIf} $R3 == "timeout"
     StrCpy $R3 0
   ${EndIf}
 !macroend

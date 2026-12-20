@@ -40,5 +40,9 @@ for ($i = 0; $i -lt $rotulos.Count; $i++) {
   if ($i -eq $rotulos.Count - 1) { $f.CancelButton = $b } # Esc = o último (Cancelar)
 }
 
+# O instalador abre o PowerShell escondido (sem a janela preta do console), e o Windows passa esse
+# "escondido" para o diálogo: ao abrir, ele se mostra de novo, à força.
+Add-Type -Namespace Solar -Name Janela -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);'
+$f.Add_Shown({ [void][Solar.Janela]::ShowWindow($f.Handle, 5); $f.Activate() })
 [void]$f.ShowDialog()
 exit [int]$f.Tag

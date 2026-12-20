@@ -179,8 +179,14 @@ export function montarRotina(r, estados, casaVazia) {
       const t = texto(f.texto, 500);
       exigir(t, 'Escreva a mensagem do aviso.');
       semModelo(t, 'A mensagem');
-      faz.push({ tipo: f.tipo, texto: t });
-      return { action: 'script.solar_avisar', data: { texto: t, para: 'admins' }, continue_on_error: true };
+      // Para quem: moradores e perfis (lista vazia ou rotina antiga: os administradores).
+      const para = [...new Set(Array.isArray(f.para) ? f.para : [])].map((id) => {
+        exigir(/^(person\.|group\.solar_)/.test(aparelho(id, 'Avisar').entity_id), 'Escolha moradores ou perfis em "Avisar".');
+        return id;
+      });
+      exigir(!Array.isArray(f.para) || para.length, 'Escolha quem recebe o aviso.');
+      faz.push({ tipo: f.tipo, texto: t, ...(Array.isArray(f.para) ? { para } : {}) });
+      return { action: 'script.solar_avisar', data: { texto: t, para: para.length ? para : 'admins' }, continue_on_error: true };
     }
     exigir(f.tipo === 'aparelho', 'Escolha o que a rotina faz.');
     const todas = f.id === TODAS_AS_LUZES;

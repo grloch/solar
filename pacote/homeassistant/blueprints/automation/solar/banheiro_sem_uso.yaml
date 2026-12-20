@@ -2,7 +2,7 @@ blueprint:
   name: "Solar: banheiro dos pets sem uso, avisar"
   author: Solar
   description: >-
-    Avisa os administradores quando o gato fica tempo demais sem usar o banheiro, o que pode ser sinal de
+    Avisa quem você escolher (os administradores, se ninguém for escolhido) quando o gato fica tempo demais sem usar o banheiro, o que pode ser sinal de
     problema de saúde. Avisa uma vez e só volta a avisar depois que ele usar de novo.
 
 
@@ -16,6 +16,14 @@ blueprint:
       selector:
         entity:
           filter: { domain: sensor, integration: template }
+          multiple: true
+    avisar:
+      name: Quem recebe o aviso
+      description: Moradores ou perfis. Sem ninguém marcado, os administradores.
+      default: [group.solar_perfil_admin]
+      selector:
+        entity:
+          filter: { domain: person }
           multiple: true
     horas:
       name: Tempo sem uso
@@ -33,6 +41,7 @@ triggers:
 variables:
   banheiros: !input banheiros
   horas: !input horas
+  avisar: !input avisar
   # A visita mais recente entre todos; a leitura mais velha (um sem leitura já deixa a dúvida).
   ultima: >-
     {% set l = banheiros | map('state_attr', 'ultima_visita') | select('string') | map('as_timestamp') | list %}
@@ -51,7 +60,7 @@ conditions:
 actions:
   - action: script.solar_avisar
     data:
-      para: admins
+      para: "{{ avisar if avisar | count else 'admins' }}"
       texto: >-
         O gato não usa o banheiro há {{ ((as_timestamp(now()) - ultima) / 3600) | int }} h.
         {{ 'O banheiro está sem conexão, então pode ser só isso. Confira os dois.' if banheiros | select('is_state', 'offline') | list

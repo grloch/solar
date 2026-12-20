@@ -381,6 +381,8 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 .passo-topo, .passo-quem { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .passo-quem > span { width: 12px; }
 .passo-rotina .tirar { margin-left: auto; }
+.passo-quem-recebe { order: 1; flex-basis: 100%; }
+.passo-quem-recebe h5, #pet-aviso-quem h4 { margin: 8px 0 0; }
 #minha-form h3 { margin-top: 26px; }
 #minha-form .aviso, .rotina-form .aviso { color: #f5c451; font-size: 13px; }
 #minha-form input.nome { display: block; max-width: 420px; }

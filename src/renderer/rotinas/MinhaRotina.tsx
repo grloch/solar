@@ -2,13 +2,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Chave } from '../comum';
 import {
-  DIA, LUZ_LIGA, ehLuz, ehPessoa, emMinutos, ligaEDesliga, mudarCampo, opcaoDe, opcoesPara, pegaMadrugada, porNaLista, soLigaDesliga, tirarDaLista, usadosNaMinha,
+  DIA, GRUPO_ADMIN, LUZ_LIGA, ehLuz, ehPessoa, emMinutos, ligaEDesliga, mudarCampo, opcaoDe, opcoesPara, pegaMadrugada, porNaLista, soLigaDesliga, tirarDaLista, usadosNaMinha,
   type Casa, type Coluna, type Definicao, type Faz, type Opcao, type Quando, type Quem,
 } from './logica';
-import { BarraBrilho, BarraHora, BarraMinutos, ChaveDupla, Janela, OpcoesAparelho, Quadro, Seletor, Sumiu, porQueMinimo } from './pecas';
+import { BarraBrilho, BarraHora, BarraMinutos, ChaveDupla, Escolha, Janela, OpcoesAparelho, Quadro, Seletor, Sumiu, porQueMinimo } from './pecas';
 
 const MOMENTOS = [['horario', 'Num horário'], ['anoitecer', 'No pôr do sol'], ['amanhecer', 'No nascer do sol'], ['aparelho', 'Um aparelho muda'], ['presenca', 'Alguém chega ou sai']];
-const FAZERES = [['aparelho', 'Comandar um aparelho'], ['quadro', 'Apagar e acender vários'], ['avisar', 'Avisar os administradores'], ['esperar', 'Esperar']];
+const FAZERES = [['aparelho', 'Comandar um aparelho'], ['quadro', 'Apagar e acender vários'], ['avisar', 'Avisar'], ['esperar', 'Esperar']];
 const DIAS_SEMANA = [['mon', 'Seg'], ['tue', 'Ter'], ['wed', 'Qua'], ['thu', 'Qui'], ['fri', 'Sex'], ['sat', 'Sáb'], ['sun', 'Dom']];
 const Opcoes = ({ lista }: { lista: string[][] }) => lista.map(([id, nome]) => <option key={id} value={id}>{nome}</option>);
 
@@ -130,6 +130,12 @@ export default function MinhaRotina({ casa, rotina: r, aberta, mudar, apagar }: 
         {tipo}
         {f.tipo === 'esperar' && <><input type="number" min={1} max={720} data-m={`${m}.minutos`} aria-label="Minutos" value={f.minutos ?? ''} onChange={(e) => por(`${m}.minutos`)(e.target.value)} /> minutos</>}
         {f.tipo === 'avisar' && <input type="text" maxLength={500} data-m={`${m}.texto`} placeholder="Mensagem" aria-label="Mensagem" value={f.texto || ''} onChange={(e) => por(`${m}.texto`)(e.target.value)} />}
+        {f.tipo === 'avisar' && (
+          <div className="passo-quem-recebe" data-m={`${m}.para`}>
+            <h5>Quem recebe</h5>
+            <Escolha ops={casa.opcoes.filter((o) => ehPessoa(o) || (o.perfil && (!o.fora || (f.para || []).includes(o.id))))} marcados={f.para ?? [GRUPO_ADMIN]} grupoTodos={casa.grupoTodos} mudar={por(`${m}.para`)} />
+          </div>
+        )}
         {f.tipo === 'aparelho' && (
           <>
             {seletorAparelho(`${m}.id`, f.id, (x) => x.acoes.length > 0, temLuz && <option value={casa.todasAsLuzes}>Todas as luzes</option>)}

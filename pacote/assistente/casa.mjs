@@ -26,6 +26,23 @@ export function moradores() {
 export const segredosDe = (m) => lerJson(`segredos/${m.id}.json`, {});
 export const admins = () => moradores().filter((m) => m.perfil === 'admin');
 
+// Grupo do perfil na central (o mesmo de src/main/moradores.mjs).
+export const grupoDoPerfil = (id) => (id === 'visita' ? 'solar_visitas' : `solar_perfil_${String(id).toLowerCase().replace(/[^a-z0-9]/g, '_')}`);
+// Para quem vai um aviso: "admins", "todos", o id ou a Pessoa de um morador, o grupo de um perfil ou o de todos
+// (group.solar_todos), sozinho ou numa lista. Cada morador recebe uma vez só.
+export function destinatarios(para, lista = moradores()) {
+  const saida = new Map();
+  for (const x of [].concat(para ?? 'admins').map(String)) {
+    const achados =
+      x === 'todos' || x === 'group.solar_todos' ? lista
+      : x === 'admins' ? lista.filter((m) => m.perfil === 'admin')
+      : x.startsWith('group.') ? lista.filter((m) => m.perfil && `group.${grupoDoPerfil(m.perfil)}` === x)
+      : lista.filter((m) => m.id === x || (m.pessoa && (m.pessoa === x || `person.${m.pessoa}` === x)));
+    for (const m of achados) saida.set(m.id, m);
+  }
+  return [...saida.values()];
+}
+
 // Perfis que avisam os administradores quando o morador chega ou sai (como em src/main/moradores.mjs).
 export const AVISAR_ADMINS = { crianca: ['chegou', 'saiu'] };
 

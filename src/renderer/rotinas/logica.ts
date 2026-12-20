@@ -44,8 +44,11 @@ export interface Faz {
   apagar?: string[];
   acender?: string[];
   texto?: string;
+  para?: string[]; // quem recebe o aviso (moradores e perfis); sem ele, os administradores
   minutos?: number | string;
 }
+// O grupo do perfil Administrador: quem recebe um aviso novo, até a pessoa escolher outros.
+export const GRUPO_ADMIN = 'group.solar_perfil_admin';
 // Uma rotina montada na tela: quando, só se e o que fazer.
 export interface Definicao {
   nome: string;

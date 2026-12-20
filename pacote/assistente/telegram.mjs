@@ -3,7 +3,7 @@
 // dele (para o administrador cadastrar) e os administradores ficam sabendo do pedido; depois, silêncio.
 //
 // Os avisos saem por uma fila: sem internet, guarda e tenta de novo (a fila vive na memória).
-import { moradores, admins, quemEstaEmCasa, registrar, ASSISTENTE, CASA } from './casa.mjs';
+import { moradores, destinatarios, quemEstaEmCasa, registrar, ASSISTENTE, CASA } from './casa.mjs';
 
 const TOKEN = process.env.TELEGRAM_TOKEN || '';
 // TELEGRAM_API: outro endereço da API (testes com um Telegram falso).
@@ -62,12 +62,11 @@ export function enviar(chat, texto) {
   esvaziar();
 }
 
-// Para quem: "admins", "todos", o id de um morador ou o nome da Pessoa dele.
+// Para quem: o que destinatarios() entende (casa.mjs), sozinho ou numa lista.
 export function avisar(para, texto) {
-  const lista = para === 'todos' ? moradores() : para === 'admins' ? admins() : moradores().filter((m) => m.id === para || m.pessoa === para);
-  const com = lista.filter((m) => m.telegram_chat);
+  const com = destinatarios(para).filter((m) => m.telegram_chat);
   for (const m of com) enviar(m.telegram_chat, texto);
-  registrar(`aviso para ${para}: ${com.length ? com.map((m) => m.nome).join(', ') : 'ninguém com Telegram cadastrado'}`);
+  registrar(`aviso para ${[].concat(para).join(', ')}: ${com.length ? com.map((m) => m.nome).join(', ') : 'ninguém com Telegram cadastrado'}`);
   return com.length;
 }
 

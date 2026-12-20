@@ -283,6 +283,21 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(uso.inicios('week', 2, agora)[1].getDay() === 1 && uso.inicios('month', 24, agora)[0].getMonth() === 5, 'uso: semanas desde segunda e meses inteiros');
 }
 
+// 13. Quem recebe os avisos: moradores e perfis, em cada rotina que manda mensagem.
+{
+  const { destinatarios } = await import(new URL('../pacote/assistente/casa.mjs', import.meta.url));
+  const gente = [{ id: 'a', nome: 'Ana', perfil: 'admin', pessoa: 'ana' }, { id: 'b', nome: 'Rui', perfil: 'morador', pessoa: 'rui' }, { id: 'c', nome: 'Lia', perfil: 'visita', pessoa: 'lia' }];
+  const nomes = (para) => destinatarios(para, gente).map((m) => m.nome).join();
+  ok(nomes('admins') === 'Ana' && nomes(undefined) === 'Ana' && nomes('todos') === 'Ana,Rui,Lia' && nomes(['group.solar_todos']) === 'Ana,Rui,Lia', 'avisos: administradores e todos');
+  ok(nomes(['group.solar_perfil_morador', 'person.ana', 'a']) === 'Rui,Ana' && nomes(['group.solar_visitas']) === 'Lia' && nomes([]) === '' && nomes(['group.familia', 'person.x']) === '', 'avisos: perfis e moradores, cada um uma vez, e nada de quem não é da casa');
+  const avisoPara = (para) => montar({ faz: [{ tipo: 'avisar', texto: 'Oi', ...(para ? { para } : {}) }] }).actions[0].data.para;
+  ok(avisoPara() === 'admins' && avisoPara(['person.ana', 'group.solar_perfil_morador']).join() === 'person.ana,group.solar_perfil_morador', 'avisos: rotina da tela manda para quem foi escolhido (antiga: os administradores)');
+  ok(recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: [] }] }) && recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: ['light.sala'] }] }) && recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: ['group.familia'] }] }), 'avisos: sem ninguém, ou com algo que não é morador nem perfil, é recusada');
+  const bp = fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', 'banheiro_sem_uso.yaml'), 'utf8');
+  const blueprints = fs.readdirSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar')).map((a) => fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', a), 'utf8'));
+  ok(bp.includes('default: [group.solar_perfil_admin]') && blueprints.filter((t) => t.includes('solar_avisar')).every((t) => /\n    avisar:\n/.test(t) && !/para: admins/.test(t)), 'avisos: toda rotina do pacote que avisa deixa escolher quem recebe');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

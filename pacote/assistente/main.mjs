@@ -2,7 +2,7 @@
 // específica: tudo vem do .env (Chaves) e do cadastro de moradores (moradores.json), que o Solar mantém.
 //
 // A central (HA) manda avisos por aqui: POST http://127.0.0.1:<SOLAR_PORTA_ASSISTENTE>/avisar
-// { "para": "admins" | "todos" | <morador>, "texto": "..." } (script.solar_avisar, solar/casa.yaml).
+// { "para": "admins" | "todos" | <morador> | <grupo do perfil> ou uma lista deles, "texto": "..." } (script.solar_avisar, solar/casa.yaml).
 // Só escuta no próprio computador.
 import dns from 'node:dns';
 import http from 'node:http';
@@ -30,7 +30,8 @@ http
       try {
         const { para = 'admins', texto } = JSON.parse(corpo || '{}');
         if (!String(texto || '').trim()) return responder(400, { ok: false, erro: 'sem texto' });
-        responder(200, { ok: true, enviados: avisar(String(para), String(texto).slice(0, 3500)) });
+        const quem = (Array.isArray(para) ? para : [para]).map(String).slice(0, 50);
+        responder(200, { ok: true, enviados: avisar(quem, String(texto).slice(0, 3500)) });
       } catch {
         responder(400, { ok: false, erro: 'JSON inválido' });
       }

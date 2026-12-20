@@ -42,21 +42,28 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 
 ## Próximo (em ordem)
 
-1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
+1. [ ] **Pote de ração no formato da caixa de areia**: página com cartões de estado (última refeição, refeições e porções
+   de hoje, alarmes), comandos na linha toda e gráfico de uso de 7 dias a 2 anos (média, comparação com o período anterior,
+   horários ao clicar num dia recente); "Configurar acesso" continua numa página à parte. Avisos na página do pote e em
+   Rotinas, só na casa que tem pote: "pote sem servir há X horas" (tempo ajustável) e "problema ao entregar a comida".
+   Por baixo, como no banheiro: a assistente lê o pote na nuvem e manda um evento para a central, que guarda o histórico e
+   as somas. Copiar o histórico antigo do mordomo (refeições e ocorrências de problema na entrega); o aviso do mordomo
+   compara a programação do app (`meal_plan2`) com a última refeição (`feed_record`): conferir se o pote tem um campo de falha
+2. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
    bot da casa (`/casa`, `/ajuda`, código para quem não é da casa) e avisos (`script.solar_avisar`, criança
    chegou/saiu). Falta: mais comandos do bot (luzes, cenas, porta, visitas), bot próprio de cada morador, o painel
    (celular na parede) e o `/status`; presença no Mac
-2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
+3. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
-3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
-4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
+4. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
+5. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)
-5. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
+6. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
    segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
    segredos em repouso
-6. [ ] **Acabamento**
+7. [ ] **Acabamento**
    - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
    - [ ] Capturas das telas na documentação (`scripts/captura.mjs`)

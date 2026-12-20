@@ -186,7 +186,7 @@
     Pote com câmera mostra o vídeo ao vivo na mesma página (o botão <i>Pausar</i> para o vídeo), para quem pode ver o pote.</p>
   <p>A página da caixa mostra também o <b>uso</b>: as visitas de 7 dias a 2 anos, a média comparada com o período anterior e,
     ao clicar num dia recente, os horários. O registro começa quando o Solar reconhece a caixa. Em <i>Avisar quando ficar sem
-    uso</i>, escolha o tempo (de 4 a 48 horas): os administradores recebem uma mensagem da assistente se o gato não usar a
+    uso</i>, escolha o tempo (de 4 a 48 horas) e quem recebe: a assistente manda uma mensagem se o gato não usar a
     caixa nesse tempo. É a mesma rotina que aparece em Rotinas. O uso e o aviso dependem da assistente, e não substituem o veterinário.</p>
   <p>Os identificadores dos aparelhos (os que aparecem nas rotinas) seguem o nome de cada um no app: <code>light.pia</code>, <code>lock.porta_operate_lock</code>. Aparelho que chegou sem nome (lâmpada desligada no interruptor) é corrigido quando a casa liga de novo ou ao abrir Integrações.</p>
   <p><i>Procurar mudanças</i>, no cartão da marca, relê os aparelhos e as cenas no app e mostra o que foi adicionado,
@@ -219,7 +219,8 @@
     Dispositivos; nelas, a chave põe ou tira a rotina de lá.</p>
   <p><b>Nova rotina</b> monta uma do zero com os aparelhos da sua casa, separados por cômodo: <i>quando</i> começa (horário,
     sol, um aparelho que muda, alguém que chega ou sai), <i>só se</i> (dias, horário, quem está em casa) e <i>o que
-    fazer</i> (comandar aparelhos, avisar, esperar). Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
+    fazer</i> (comandar aparelhos, avisar, esperar). Em <i>Avisar</i> e em toda rotina que manda mensagem, escolha quem recebe:
+    moradores, perfis ou todos (sem escolher, vão os administradores). A mensagem chega pelo Telegram de cada um. Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
     portão. Com uma caixa de areia na casa, aparece também a rotina que avisa quando
     ela fica tempo demais sem uso. O pote de ração ainda não entra em rotinas.</p>
   <p><b>Quem está em casa</b> pode ser por <b>perfil</b>, por <b>morador</b> ou os dois juntos: ninguém do perfil Morador em
@@ -330,6 +331,12 @@
   </ul>
   <h3>Próximo (em ordem)</h3>
   <ol>
+    <li><b>Pote de ração no formato da caixa de areia</b>: página com cartões de estado (última refeição, refeições e
+      porções de hoje, alarmes), comandos na linha toda e gráfico de uso de 7 dias a 2 anos (média, comparação com o período
+      anterior, horários ao clicar num dia recente); <i>Configurar acesso</i> continua numa página à parte. Avisos na página do
+      pote e em Rotinas, só na casa que tem pote: "pote sem servir há X horas" (tempo ajustável) e "problema ao entregar a
+      comida". Por baixo, como no banheiro: a assistente lê o pote na nuvem e manda um evento para a central, que guarda o
+      histórico e as somas. Copiar o histórico antigo do mordomo (refeições e ocorrências de problema na entrega).</li>
     <li><b>Assistente no pacote</b>: presença, bot da casa e avisos já vêm no pacote; faltam mais comandos do
       bot (luzes, cenas, porta, visitas), o bot próprio de cada morador e o painel na parede.</li>
     <li><b>Perfis na assistente</b>: o bot e o painel respeitam o perfil (a criança não abre a porta); os avisos de

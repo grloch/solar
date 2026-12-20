@@ -51,6 +51,8 @@ async function conferir() {
   }
 }
 function repassar(e) {
+  const dono = donoDe.get(e.entity_id);
+  if (dono && estados.get(dono)) repassar(estados.get(dono)); // bateria mudou: atualiza o cartão da porta
   if (MOSTRAR.includes(dominio(e.entity_id)) || dominio(e.entity_id) === 'person') avisos.mudou({ ...resumo(e), comodo: comodoDe.get(e.entity_id) || '' });
 }
 
@@ -166,6 +168,21 @@ const dominio = (entityId) => entityId.split('.')[0];
 // porta. O Solar descobre na primeira tentativa (a central manda, o estado não muda) e guarda aqui;
 // o cartão passa a ser só para ver.
 const soNaPorta = () => new Set(lerConfig()?.soNaPorta || []);
+// Nesse caso o cartão mostra só as informações do aparelho (bateria e outros sensores).
+const sensoresDe = new Map(); // lock -> [{ id, prefixo }] (sensores do mesmo aparelho)
+const donoDe = new Map(); // sensor -> lock
+function infoDe(lockId) {
+  return (sensoresDe.get(lockId) || []).flatMap(({ id, prefixo }) => {
+    const s = estados.get(id);
+    if (!s || ['unavailable', 'unknown'].includes(s.state)) return [];
+    const nome = String(s.attributes?.friendly_name || id);
+    const rotulo = nome.startsWith(prefixo + ' ') ? nome.slice(prefixo.length + 1) : nome;
+    const n = Number(s.state);
+    const u = s.attributes?.unit_of_measurement || '';
+    const valor = (Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : s.state) + (u === '%' ? '%' : u ? ' ' + u : '');
+    return [`${rotulo} ${valor}`];
+  });
+}
 
 function resumo(e, registro) {
   const a = e.attributes || {};
@@ -178,6 +195,7 @@ function resumo(e, registro) {
     classe: a.device_class || '',
     disponivel: e.state !== 'unavailable' && e.state !== 'unknown',
     naPorta: dominio(e.entity_id) === 'lock' && soNaPorta().has(e.entity_id),
+    info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : [],
   };
 }
 
@@ -194,6 +212,16 @@ export async function painel() {
   for (const e of lista) estados.set(e.entity_id, e);
   const porEntidade = new Map(registro.map((r) => [r.entity_id, r]));
   const areaDoAparelho = new Map(aparelhos.map((d) => [d.id, d.area_id]));
+  const nomeDoAparelho = new Map(aparelhos.map((d) => [d.id, d.name_by_user || d.name || '']));
+  sensoresDe.clear();
+  donoDe.clear();
+  for (const r of registro) {
+    if (dominio(r.entity_id) !== 'lock' || !r.device_id) continue;
+    const prefixo = nomeDoAparelho.get(r.device_id);
+    const sensores = registro.filter((s) => s.device_id === r.device_id && dominio(s.entity_id) === 'sensor' && !s.disabled_by).map((s) => s.entity_id);
+    sensoresDe.set(r.entity_id, sensores.map((id) => ({ id, prefixo })));
+    for (const s of sensores) donoDe.set(s, r.entity_id);
+  }
 
   const comodos = new Map(areas.map((a) => [a.area_id, { id: a.area_id, nome: a.name, itens: [] }]));
   const outros = { id: '', nome: 'Outros', itens: [] };
@@ -210,7 +238,10 @@ export async function painel() {
     if (r && (INTERNAS.includes(r.platform) || r.unique_id === 'solar_casa_vazia')) continue; // coisas da própria central
     const area = r?.area_id || (r?.device_id && areaDoAparelho.get(r.device_id)) || '';
     comodoDe.set(e.entity_id, comodos.has(area) ? area : '');
-    (comodos.get(area) || outros).itens.push({ ...resumo(e, r), comodo: comodos.has(area) ? area : '' });
+    const item = { ...resumo(e, r), comodo: comodos.has(area) ? area : '' };
+    // Fechadura: o nome do aparelho ("Porta"), não o da função ("Porta Operate lock").
+    if (dom === 'lock' && !r?.name && nomeDoAparelho.get(r?.device_id)) item.nome = nomeDoAparelho.get(r.device_id);
+    (comodos.get(area) || outros).itens.push(item);
   }
   const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
   const lista2 = [...comodos.values(), outros].filter((c) => c.itens.length).sort((a, b) => (a.id === '') - (b.id === '') || ordenar(a, b));

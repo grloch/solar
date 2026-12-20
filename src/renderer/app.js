@@ -350,7 +350,8 @@ function cartao(i) {
     return `<div class="${classes}" data-id="${esc(i.id)}"><span class="nome">${esc(i.nome)}</span><span class="valor">${esc(valor)}<small>${esc(i.unidade)}</small></span></div>`;
   }
   const tag = ACIONAVEIS.includes(i.dominio) && i.disponivel && i.nivel !== 'ver' && !i.naPorta ? 'button' : 'div';
-  const texto = textoEstado(i) + (i.naPorta && i.disponivel ? ' · só abre na porta' : '');
+  // Fechadura que só abre na porta: o estado não diz nada; mostra a bateria e o que mais tiver.
+  const texto = i.naPorta && i.disponivel ? (i.info || []).join(' · ') || '—' : textoEstado(i);
   return `<${tag} class="${classes}" data-id="${esc(i.id)}" data-dominio="${i.dominio}" data-estado="${esc(i.estado)}"><span class="nome">${esc(i.nome)}</span><span class="estado">${esc(texto)}</span></${tag}>`;
 }
 const itensCasa = new Map();

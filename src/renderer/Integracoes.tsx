@@ -1,7 +1,7 @@
 // Integrações: as marcas de aparelhos ligadas à central, pelo Solar. Por enquanto a Tuya; cada marca é um
 // cartão com o estado e o botão de conectar.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Carregando, Msg } from './comum';
+import { Carregando, Msg, Tela, Topo } from './comum';
 import { chamar, limparErro, useEvento, useMensagem, type Resposta } from './solar';
 
 interface Conta {
@@ -177,10 +177,10 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
   };
   const tem = Boolean(contas?.length);
   return (
-    <div className="tela" data-tela="integracoes" hidden={!visivel}>
+    <Tela id="integracoes" hidden={!visivel}>
       {!contas && !msg.texto && <Carregando />}
-      {(contas || msg.texto) && <><h2>Integrações</h2>
-      <p className="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Dispositivos.</p></>}
+      {(contas || msg.texto) && <Topo><h2>Integrações</h2>
+      <p className="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Dispositivos.</p></Topo>}
       <Msg m={msg} />
       {conectando ? (
         <ConectarTuya fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />
@@ -211,6 +211,6 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
           <GrupoMudancas titulo="Excluídos" lista={mudancas.sairam} />
         </section>
       )}
-    </div>
+    </Tela>
   );
 }

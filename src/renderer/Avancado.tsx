@@ -1,7 +1,7 @@
 // Status e o que fica em Avançado: a central, as chaves, a licença e a documentação.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
-import { Carregando, Msg } from './comum';
+import { Carregando, Msg, Tela, Topo } from './comum';
 import { Registro } from './Instalador';
 import { chamar, limparErro, useEvento, useMensagem, type Estado, type Resposta } from './solar';
 
@@ -61,10 +61,10 @@ export function Status() {
     setLogs((l) => l + (r.ok ? '\nPronto.\n' : `\nErro: ${r.mensagem}\n`));
     carregar();
   };
-  if (!servicos && logs === null) return <div className="tela" data-tela="status"><Carregando /></div>;
+  if (!servicos && logs === null) return <Tela id="status"><Carregando /></Tela>;
   return (
-    <div className="tela" data-tela="status">
-      <h2>Status</h2>
+    <Tela id="status">
+      <Topo><h2>Status</h2></Topo>
       <div className="acoes esquerda"><button onClick={carregar}>Atualizar a lista</button><button onClick={reinstalar}>Reinstalar o pacote da casa</button></div>
       <table className="tabela">
         <thead><tr><th>Serviço</th><th>Estado</th><th /></tr></thead>
@@ -86,7 +86,7 @@ export function Status() {
         </tbody>
       </table>
       {logs !== null && <Registro texto={logs} />}
-    </div>
+    </Tela>
   );
 }
 
@@ -100,16 +100,16 @@ export function Chaves() {
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) env.carregar();
   };
-  if (!env.campos.grupos.length) return <div className="tela" data-tela="chaves">{msg.texto ? <Msg m={msg} /> : <Carregando />}</div>;
+  if (!env.campos.grupos.length) return <Tela id="chaves">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   return (
-    <div className="tela" data-tela="chaves">
-      <h2>Chaves da casa</h2>
+    <Tela id="chaves">
+      <Topo><h2>Chaves da casa</h2></Topo>
       <p>Segredos já preenchidos aparecem como <i>preenchido</i>: deixe em branco para manter.</p>
       <CamposEnv env={env} />
       <ColarEnv env={env} titulo="Colar um .env inteiro (preenche os campos acima)" />
       <Msg m={msg} />
       <div className="acoes esquerda"><button className="primario" onClick={salvar}>Salvar e reaplicar</button></div>
-    </div>
+    </Tela>
   );
 }
 
@@ -130,10 +130,10 @@ export function Sobre() {
     if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
   };
   const rede = c.destino?.tipo === 'rede';
-  if (!estado) return <div className="tela" data-tela="sobre"><Carregando /></div>;
+  if (!estado) return <Tela id="sobre"><Carregando /></Tela>;
   return (
-    <div className="tela" data-tela="sobre">
-      <h2>Licença e versão</h2>
+    <Tela id="sobre">
+      <Topo><h2>Licença e versão</h2></Topo>
       <div className="caixa">
         <p><b>Casa:</b> {c.casa} · <b>Assistente:</b> {c.assistente}</p>
         <p><b>Onde roda:</b> {rede ? 'outro aparelho da rede' : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : 'este computador'} · <b>HA:</b> {c.haUrl}</p>
@@ -144,6 +144,6 @@ export function Sobre() {
         {!rede && <button onClick={async () => { await chamar('licenca:conferir'); carregar(); }}>Conferir a licença agora</button>}
         <button onClick={esquecer}>Esquecer esta casa</button>
       </div>
-    </div>
+    </Tela>
   );
 }

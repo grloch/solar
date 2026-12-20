@@ -1,10 +1,28 @@
 // Peças usadas em várias telas.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Mensagem } from './solar';
 
 export const Msg = ({ m, className = '', ...resto }: { m: Mensagem; className?: string; id?: string; role?: string }) => (
   <p className={`msg ${className} ${m.tipo}`} {...resto}>{m.texto}</p>
 );
+
+// Uma tela do console: o topo (título, "Voltar", botões do título) fica parado e só o corpo rola. Quem está dentro
+// põe o seu topo com <Topo>, mesmo de dentro de uma subpágina. O ref vai para o corpo (o que rola).
+const LugarDoTopo = createContext<HTMLElement | null>(null);
+export const Tela = forwardRef<HTMLDivElement, { id: string; hidden?: boolean; className?: string; children?: ReactNode }>(({ id, hidden, className = '', children }, ref) => {
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
+  return (
+    <div className={`tela ${className}`} data-tela={id} hidden={hidden}>
+      <div className="tela-topo" ref={setLugar} />
+      <div className="tela-corpo" ref={ref}><LugarDoTopo.Provider value={lugar}>{children}</LugarDoTopo.Provider></div>
+    </div>
+  );
+});
+export function Topo({ children }: { children: ReactNode }) {
+  const lugar = useContext(LugarDoTopo);
+  return lugar ? createPortal(children, lugar) : null;
+}
 
 // Ícones: traço do Material Icons (Apache 2.0), na cor do texto.
 const ICONES = {

@@ -2,7 +2,7 @@
 // tem um perfil. O Administrador aparece travado: o acesso total dele não se edita (o programa também não deixa).
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { textoEstado, type Comodo, type Item } from '../casa/aparelhos';
-import { Carregando, Msg } from '../comum';
+import { Carregando, Msg, Tela, Topo } from '../comum';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
 
 export type PermAba = 'perfis' | 'permissoes'; // item aberto no submenu: os perfis ou os conjuntos
@@ -111,7 +111,7 @@ export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; 
     novoPerfil.current = '';
   });
 
-  if (erro || !disp || !perm) return <div className="tela" data-tela="perfis">{erro ? <Msg m={{ texto: erro, tipo: 'aviso' }} /> : <Carregando />}</div>;
+  if (erro || !disp || !perm) return <Tela id="perfis">{erro ? <Msg m={{ texto: erro, tipo: 'aviso' }} /> : <Carregando />}</Tela>;
 
   // Mexe numa cópia das permissões.
   const mudar = (fn: (p: Permissoes) => void) => {
@@ -265,8 +265,10 @@ export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; 
     const personalizar = () => mudar((p) => void (p.moradores[id] = structuredClone({ conjuntos: efetivas(id).conjuntos, regras: efetivas(id).regras })));
     return (
       <div key={`${de}:${id}`} className="subpagina">
-        <button id="perm-voltar" className="link" onClick={() => editar(null)}>{aba === 'permissoes' ? 'Voltar para Permissões' : 'Voltar para Perfis'}</button>
-        <h2>{conjunto ? `Conjunto: ${conjunto.nome}` : morador ? `Permissões de ${morador.nome}` : `Exceções do perfil ${nomeDoPerfil(id)}`}</h2>
+        <Topo>
+          <button id="perm-voltar" className="link" onClick={() => editar(null)}>{aba === 'permissoes' ? 'Voltar para Permissões' : 'Voltar para Perfis'}</button>
+          <h2>{conjunto ? `Conjunto: ${conjunto.nome}` : morador ? `Permissões de ${morador.nome}` : `Exceções do perfil ${nomeDoPerfil(id)}`}</h2>
+        </Topo>
         <div className="caixa">
           {conjunto && <><label>Nome<CampoTexto key={id} id="conjunto-renomear" className="curto" maxLength={60} valor={conjunto.nome} guardar={(nome) => nome && mudar((p) => void (p.conjuntos.find((c) => c.id === id)!.nome = nome))} /></label>
             <small>O que estiver em "Herdar" segue a regra do cômodo, do tipo ou da casa toda. Sem regra nenhuma, o aparelho não aparece.</small></>}
@@ -293,10 +295,10 @@ export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; 
   };
 
   return (
-    <div className="tela" data-tela="perfis" ref={tela}>
+    <Tela id="perfis" ref={tela}>
       {alvo ? editor(alvo) : aba === 'perfis' ? (
         <div key="perfis" className="pagina">
-          <h2>Perfis</h2>
+          <Topo><h2>Perfis</h2></Topo>
           <p className="sub">Crie um perfil e atribua a ele conjuntos de permissões. Cada morador tem um perfil, escolhido em Moradores.</p>
           <div className="criar"><input id="perfil-nome" maxLength={60} placeholder="Nome do novo perfil" aria-label="Nome do novo perfil" value={nomePerfil} onChange={(e) => setNomePerfil(e.target.value)} /><button id="perfil-criar" onClick={criarPerfil}>Criar perfil</button></div>
           <section className="perfil-cartao travado">
@@ -309,7 +311,7 @@ export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; 
         </div>
       ) : (
         <div key="conjuntos" className="pagina">
-          <h2>Conjuntos de permissões</h2>
+          <Topo><h2>Conjuntos de permissões</h2></Topo>
           <p className="sub">Cada conjunto diz o que se vê e o que se comanda: um aparelho, um cômodo, um tipo ou a casa toda. O mesmo conjunto serve para vários perfis.</p>
           <div className="criar"><input id="conjunto-nome" maxLength={60} placeholder="Nome do novo conjunto" aria-label="Nome do novo conjunto" value={nomeConjunto} onChange={(e) => setNomeConjunto(e.target.value)} /><button id="conjunto-criar" onClick={criarConjunto}>Criar conjunto</button></div>
           {perm.conjuntos.map((c) => (
@@ -324,6 +326,6 @@ export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; 
         </div>
       )}
       <div className="acoes esquerda salvar-fixo"><button id="perfis-salvar" className="primario" onClick={salvar}>Salvar</button><Msg m={msg} id="perfis-msg" /></div>
-    </div>
+    </Tela>
   );
 }

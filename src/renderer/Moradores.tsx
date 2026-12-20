@@ -1,6 +1,6 @@
 // Moradores: cada um com o seu mordomo, perfil e celular.
 import { useEffect, useState } from 'react';
-import { Carregando, Msg } from './comum';
+import { Carregando, Msg, Tela, Topo } from './comum';
 import { chamar, limparErro, useMensagem, type Resposta } from './solar';
 
 interface CampoMorador {
@@ -75,10 +75,10 @@ export default function Moradores() {
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) receber(r);
   };
-  if (!campos.length) return <div className="tela" data-tela="moradores">{msg.texto ? <Msg m={msg} /> : <Carregando />}</div>;
+  if (!campos.length) return <Tela id="moradores">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   return (
-    <div className="tela" data-tela="moradores">
-      <h2>Moradores</h2>
+    <Tela id="moradores">
+      <Topo><h2>Moradores</h2></Topo>
       <p>Cada morador tem o seu mordomo: o nome dele, para onde vão os avisos, as agendas, as tarefas e o celular que diz se ele está em casa. No Home Assistant, cada um é uma Pessoa, e a casa só fica "vazia" quando nenhum está.</p>
       <div id="moradores">
         {cartoes.map((cartao) => (
@@ -96,6 +96,6 @@ export default function Moradores() {
         <button id="morador-novo" onClick={() => setCartoes((l) => [...l, cartaoDe(campos, {})])}>Adicionar morador</button>
         <button id="moradores-salvar" className="primario" onClick={salvar}>Salvar</button>
       </div>
-    </div>
+    </Tela>
   );
 }

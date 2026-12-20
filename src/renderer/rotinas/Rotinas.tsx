@@ -1,6 +1,6 @@
 // Rotinas: o que a casa faz sozinha. A lista, a rotina aberta e o salvamento automático.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Carregando, Chave, Msg } from '../comum';
+import { Carregando, Chave, Msg, Tela, Topo } from '../comum';
 import { SEM_MENSAGEM, chamar, limparErro, useMensagem, type Mensagem, type Resposta } from '../solar';
 import { aoAbrir, avisoDePresenca, estadoRotina, opcaoDe, rotinaVazia, type Casa, type Definicao, type Rotina, type Valores } from './logica';
 import MinhaRotina from './MinhaRotina';
@@ -174,7 +174,7 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
     voltaVista.current = volta;
   }, [volta]);
   useEffect(() => {
-    const el = focar.current && tela.current?.querySelector<HTMLElement>(focar.current);
+    const el = focar.current && tela.current?.closest('.tela')?.querySelector<HTMLElement>(focar.current);
     if (!el) return; // ainda não está na tela: tenta no próximo desenho
     el.focus();
     focar.current = '';
@@ -185,13 +185,13 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
   const noMenu = visivel && aberta ? nome : '';
   useEffect(() => abriu(noMenu), [noMenu, abriu]);
   return (
-    <div className="tela" data-tela="rotinas" hidden={!visivel} ref={tela}>
+    <Tela id="rotinas" hidden={!visivel} ref={tela}>
       {!casa && !msgTela.texto && <Carregando />}
       {!aberta && (casa || msgTela.texto) && (
-        <>
+        <Topo>
           <h2>Rotinas</h2>
           <p className="sub">O que a casa faz sozinha. Clique numa rotina para ver e alterar, ou crie uma com os aparelhos da sua casa. As que você aciona (como Dormir) aparecem em Dispositivos depois de salvas.</p>
-        </>
+        </Topo>
       )}
       <Msg m={msgTela} />
       {!aberta && casa && (
@@ -213,17 +213,19 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
       )}
       {aberta && casa && (
         <div id="rotina-aberta" className="subpagina" key={aberta.vez}>
-          <button id="rotina-voltar" className="link" onClick={voltar}>Voltar para Rotinas</button>
-          <div data-rotina={aberta.id}>
+          <Topo>
+            <button id="rotina-voltar" className="link" onClick={voltar}>Voltar para Rotinas</button>
             <div className="rotina-topo"><h2>{nome}</h2><EstadoEChave t={t} nome={nome} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
-            {t?.descricao && <div className="rotina-desc">{t.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
             <Msg m={msgRotina} className="rotina-msg" role="status" />
+          </Topo>
+          <div data-rotina={aberta.id}>
+            {t?.descricao && <div className="rotina-desc">{t.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
             {aberta.minha
               ? <MinhaRotina casa={casa} rotina={aberta.minha} aberta={aberta.minhaAoAbrir!} mudar={(minha) => mudar({ minha })} apagar={t && apagar} />
               : t && <form className="rotina-form" onSubmit={(e) => { e.preventDefault(); salvar(); }}><RotinaPronta casa={casa} rotina={t} valores={aberta.valores!} aberta={aberta.valoresAoAbrir!} mudar={(valores) => mudar({ valores })} /></form>}
           </div>
         </div>
       )}
-    </div>
+    </Tela>
   );
 }

@@ -1,7 +1,7 @@
 // Dispositivos: os aparelhos em blocos; cada morador vê os dele. Clicar no bloco abre a página do aparelho; a
 // chave e os botões, sempre à vista, comandam.
 import { useEffect, useRef, useState } from 'react';
-import { Carregando, Icone, Msg } from '../comum';
+import { Carregando, Icone, Msg, Tela, Topo } from '../comum';
 import Aparelho from './Aparelho';
 import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
@@ -89,19 +89,18 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
     </>
   );
 
-  if (casa.lendo) return <div className="tela" data-tela="dispositivos"><Carregando /></div>;
+  if (casa.lendo) return <Tela id="dispositivos"><Carregando /></Tela>;
   if (naPagina) {
     return (
-      <div className="tela subpagina" data-tela="dispositivos" key="aparelho">
+      <Tela id="dispositivos" className="subpagina" key="aparelho">
         <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} />
         {paineis}
-      </div>
+      </Tela>
     );
   }
   return (
-    <div className="tela" data-tela="dispositivos" key="lista" ref={lista}>
-      <h2>Dispositivos</h2>
-      <p className="sub">Clique num aparelho para ver os detalhes{casa.admin && ' e quem tem acesso'}. A chave liga e desliga.</p>
+    <Tela id="dispositivos" key="lista" ref={lista}>
+      <Topo><h2>Dispositivos</h2><p className="sub">Clique num aparelho para ver os detalhes{casa.admin && ' e quem tem acesso'}. A chave liga e desliga.</p></Topo>
       <Msg m={casa.msg} />
       {temComodos && <div className="agrupar"><span className="sub">Agrupar por</span>{[['tipo', 'Tipo'], ['comodo', 'Cômodo']].map(([id, nome]) => <button key={id} className={por === id ? 'ativo' : ''} onClick={() => escolherGrupo(id)}>{nome}</button>)}</div>}
       {casa.admin && (
@@ -123,6 +122,6 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
         </div></section>
       )}
       {paineis}
-    </div>
+    </Tela>
   );
 }

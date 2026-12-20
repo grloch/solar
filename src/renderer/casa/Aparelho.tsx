@@ -1,7 +1,7 @@
 // A página de um aparelho: o estado, os comandos e, para o administrador, quem tem acesso a ele. No pote e na
 // caixa de areia a página é dos comandos, e o acesso fica em outra.
 import { useEffect, useRef, useState } from 'react';
-import { Icone, Msg } from '../comum';
+import { Icone, Msg, Topo } from '../comum';
 import Acesso, { ROTULO, type Nivel } from './Acesso';
 import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
@@ -25,20 +25,21 @@ export default function Aparelho({ item, voltar, ajustarLuz }: { item: Item; vol
   if (pet && noAcesso && casa.admin) {
     return (
       <div id="aparelho" className="subpagina" key="acesso">
-        <button id="acesso-voltar" className="link" autoFocus onClick={() => setNoAcesso(false)}>Voltar para {i.nome}</button>
-        <h2>Acesso: {i.nome}</h2>
+        <Topo><button id="acesso-voltar" className="link" autoFocus onClick={() => setNoAcesso(false)}>Voltar para {i.nome}</button><h2>Acesso: {i.nome}</h2></Topo>
         <Acesso item={item} />
       </div>
     );
   }
   return (
     <div id="aparelho" key="aparelho">
-      <button id="aparelho-voltar" className="link" autoFocus onClick={voltar}>Voltar para Dispositivos</button>
-      <div className={`aparelho-topo ${ligado(i) ? 'ligado' : ''}`}>
-        <Icone nome={iconeDe(i)} />
-        <div><h2>{i.nome}</h2><span className="sub">{textoDoBloco(i)}{comodo && ` · ${comodo}`}</span></div>
-        <div className="aparelho-comandos">{pet ? casa.admin && <button id="abrir-acesso" ref={botao} onClick={() => setNoAcesso(true)}>Configurar acesso</button> : <Comando item={item} ajustarLuz={ajustarLuz} />}</div>
-      </div>
+      <Topo>
+        <button id="aparelho-voltar" className="link" autoFocus onClick={voltar}>Voltar para Dispositivos</button>
+        <div className={`aparelho-topo ${ligado(i) ? 'ligado' : ''}`}>
+          <Icone nome={iconeDe(i)} />
+          <div><h2>{i.nome}</h2><span className="sub">{textoDoBloco(i)}{comodo && ` · ${comodo}`}</span></div>
+          <div className="aparelho-comandos">{pet ? casa.admin && <button id="abrir-acesso" ref={botao} onClick={() => setNoAcesso(true)}>Configurar acesso</button> : <Comando item={item} ajustarLuz={ajustarLuz} />}</div>
+        </div>
+      </Topo>
       <Msg m={casa.msg} />
       {pet && <ComandosPet id={i.id} />}
       {!pet && casa.admin && <Acesso item={item} />}

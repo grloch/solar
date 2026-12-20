@@ -368,6 +368,7 @@ const comErro = (fn) => async (...a) => {
 soAdmin('integracoes:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
   const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);
+  if (tuya.length) integ.renomearPeloAparelho(url, token).catch(() => {});
   return { ok: true, tuya: { contas: tuya.map((e) => ({ id: e.entry_id, nome: e.title, estado: e.state })) } };
 }));
 // Começar a Tuya: instala o componente (a central reinicia na primeira vez) e abre o fluxo.
@@ -414,7 +415,14 @@ soAdmin('integracoes:tuya:confirmar', comErro(async (_e, fluxo) => {
   const { c, url, token } = await acessoAdmin();
   const env = await pilha.lerEnvDaCasa(c.destino);
   const r = await integ.tuyaConfirmar(url, token, fluxo, env, env.TZ);
-  if (r.ok) central.desconectar(); // a tela Casa relê os aparelhos novos
+  if (r.ok) {
+    // A central cadastra os aparelhos logo depois de conectar; recarregar traz os nomes que faltaram.
+    await espera(5000);
+    await integ.recarregarEntradas(url, token, 'xtend_tuya').catch(() => {});
+    await espera(20000);
+    await integ.renomearPeloAparelho(url, token).catch(() => {});
+    central.desconectar(); // a tela Casa relê os aparelhos novos
+  }
   return r;
 }));
 soAdmin('integracoes:tuya:lido', comErro(async (_e, fluxo) => ({ ok: true, lido: await integ.tuyaLido(fluxo) })));
@@ -509,6 +517,8 @@ async function ligarCasa() {
   if (url && url !== config.haUrl) salvarConfig({ haUrl: url });
   if (vista && vistaAtual === 'ha' && url) vista.webContents.loadURL(url);
   enviar('casa:ligada', url ? {} : { erro: 'O Home Assistant não respondeu em 3 minutos (aba Status > Registro).' });
+  // Aparelhos que ganharam nome desde a última vez (ligados no interruptor): identificador pelo nome.
+  if (url) setTimeout(() => acessoAdmin().then(({ url: u, token }) => integ.renomearPeloAparelho(u, token)).catch(() => {}), 60000);
 }
 
 let desligada = false;

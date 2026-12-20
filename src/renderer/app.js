@@ -735,7 +735,7 @@ async function tuyaConcluir() {
 async function tuyaConcluirAgora() {
   clearInterval(tuyaVigia);
   $('#tuya-esperando').textContent = 'O app confirmou. Trazendo os aparelhos...';
-  msg($('#tuya-msg'), 'Conferindo com a Tuya e trazendo os aparelhos...');
+  msg($('#tuya-msg'), 'Conferindo com a Tuya e trazendo os aparelhos (cerca de 30 segundos)...');
   const r = await chamar('integracoes:tuya:confirmar', tuyaFluxo);
   if (r.qr) $('#tuya-qr').src = r.qr;
   if (!r.ok) {

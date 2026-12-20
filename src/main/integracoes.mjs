@@ -4,6 +4,7 @@
 // precisa fazer (ex.: ler um QR code com o app). As chaves da casa (Chaves) entram sozinhas.
 import QRCode from 'qrcode';
 import { rodar, aspas } from './executor.mjs';
+import { comWebSocket } from './ha.mjs';
 
 // Componentes de fora do HA, com versão fixa (testada). Vão para homeassistant/custom_components.
 const COMPONENTES = {
@@ -51,6 +52,11 @@ async function api(url, token, caminho, corpo, metodo) {
 }
 
 export const entradas = (url, token, dominio) => api(url, token, `config/config_entries/entry?domain=${dominio}`);
+// Recarrega as contas da marca: a Tuya só manda o nome de alguns aparelhos (fechadura, câmeras) na
+// segunda carga, e o identificador pelo nome depende disso.
+export async function recarregarEntradas(url, token, dominio) {
+  for (const e of await entradas(url, token, dominio)) await api(url, token, `config/config_entries/entry/${e.entry_id}/reload`, {});
+}
 // Desconectar: tira a integração da central (os aparelhos dela somem; nada muda no app da marca).
 export const removerEntrada = (url, token, id) => api(url, token, `config/config_entries/entry/${encodeURIComponent(id)}`, null, 'DELETE');
 
@@ -134,4 +140,49 @@ function fim(r) {
 export async function cancelarFluxo(url, token, fluxo) {
   tokens.delete(fluxo);
   await api(url, token, `config/config_entries/flow/${fluxo}`, null, 'DELETE').catch(() => {});
+}
+
+// ---------- Identificadores pelo nome do aparelho ----------
+// A central cria o identificador a partir do nome da conta (light.fulano_gmail_com_2) quando o aparelho
+// chega sem nome (lâmpada desligada no interruptor). O Solar troca pelo nome do aparelho (light.pia), o
+// que aparece nas rotinas, e não leva o e-mail junto. Só mexe no que ainda tem o nome da conta: um
+// identificador que alguém já trocou fica como está. Aparelho ainda sem nome espera a próxima vez.
+const slug = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+export async function renomearPeloAparelho(url, token, dominio = 'xtend_tuya') {
+  return comWebSocket(url, token, async (ws) => {
+    const contas = (await ws({ type: 'config_entries/get', domain: dominio })).filter((e) => e.title);
+    if (!contas.length) return [];
+    const [entidades, aparelhos] = await Promise.all([ws({ type: 'config/entity_registry/list' }), ws({ type: 'config/device_registry/list' })]);
+    const usados = new Set(entidades.map((e) => e.entity_id));
+    const trocados = [];
+    for (const conta of contas) {
+      const daConta = slug(conta.title);
+      for (const e of entidades.filter((x) => x.config_entry_id === conta.entry_id)) {
+        const [tipo, objeto] = e.entity_id.split('.');
+        if (!objeto.includes(daConta)) continue; // já tem outro nome: não mexe
+        const aparelho = aparelhos.find((a) => a.id === e.device_id);
+        const nomeAparelho = aparelho?.name_by_user || aparelho?.name;
+        let base;
+        if (!e.device_id) base = objeto.split(daConta).join(dominio.includes('tuya') ? 'tuya' : dominio); // da conta, sem aparelho
+        else if (!objeto.startsWith(daConta) || !nomeAparelho || slug(nomeAparelho) === daConta) continue; // ainda sem nome
+        else base = slug([nomeAparelho, e.original_name].filter(Boolean).join(' '));
+        base = slug(base);
+        if (!base) continue;
+        let novo = `${tipo}.${base}`;
+        for (let n = 2; usados.has(novo); n++) novo = `${tipo}.${base}_${n}`;
+        await ws({ type: 'config/entity_registry/update', entity_id: e.entity_id, new_entity_id: novo });
+        usados.delete(e.entity_id);
+        usados.add(novo);
+        trocados.push([e.entity_id, novo]);
+      }
+    }
+    return trocados;
+  });
 }

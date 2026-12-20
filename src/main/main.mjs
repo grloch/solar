@@ -368,7 +368,7 @@ const comErro = (fn) => async (...a) => {
 soAdmin('integracoes:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
   const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);
-  return { ok: true, tuya: { contas: tuya.map((e) => ({ nome: e.title, estado: e.state })) } };
+  return { ok: true, tuya: { contas: tuya.map((e) => ({ id: e.entry_id, nome: e.title, estado: e.state })) } };
 }));
 // Começar a Tuya: instala o componente (a central reinicia na primeira vez) e abre o fluxo.
 soAdmin('integracoes:tuya:comecar', comErro(async () => {
@@ -416,6 +416,16 @@ soAdmin('integracoes:tuya:confirmar', comErro(async (_e, fluxo) => {
   const r = await integ.tuyaConfirmar(url, token, fluxo, env, env.TZ);
   if (r.ok) central.desconectar(); // a tela Casa relê os aparelhos novos
   return r;
+}));
+soAdmin('integracoes:tuya:lido', comErro(async (_e, fluxo) => ({ ok: true, lido: await integ.tuyaLido(fluxo) })));
+soAdmin('integracoes:desconectar', comErro(async (_e, id) => {
+  const { url, token } = await acessoAdmin();
+  // Só entradas das integrações que o Solar cuida.
+  const minhas = await integ.entradas(url, token, 'xtend_tuya');
+  if (!minhas.some((e) => e.entry_id === id)) throw new Error('Essa conexão não é do Solar.');
+  await integ.removerEntrada(url, token, id);
+  central.desconectar(); // a tela Casa relê sem os aparelhos
+  return { ok: true };
 }));
 soAdmin('integracoes:cancelar', comErro(async (_e, fluxo) => {
   const { url, token } = await acessoAdmin();

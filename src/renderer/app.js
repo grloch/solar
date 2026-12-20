@@ -634,6 +634,27 @@ $('#disp-salvar').addEventListener('click', async () => {
 // ---------- Integrações ----------
 // Por enquanto a Tuya; cada marca é um cartão com o estado e o botão de conectar.
 let tuyaFluxo = null;
+// Com o QR code na tela, pergunta a cada 5 s se o app já leu; leu, conclui sozinho. Para em 5 min
+// (o QR code da Tuya vence) e ao sair do passo.
+let tuyaVigia = null;
+function tuyaVigiar() {
+  clearInterval(tuyaVigia);
+  const inicio = Date.now();
+  $('#tuya-esperando').textContent = 'Esperando o app...';
+  tuyaVigia = setInterval(async () => {
+    if (!tuyaFluxo || $('[data-tuya-passo=qr]').hidden) return clearInterval(tuyaVigia);
+    if (Date.now() - inicio > 5 * 60e3) {
+      clearInterval(tuyaVigia);
+      $('#tuya-esperando').textContent = 'O QR code pode ter vencido. Se já confirmou no app, clique no botão; senão, cancele e conecte de novo.';
+      return;
+    }
+    const r = await chamar('integracoes:tuya:lido', tuyaFluxo);
+    if (r.ok && r.lido) {
+      clearInterval(tuyaVigia);
+      tuyaConcluir();
+    }
+  }, 5000);
+}
 async function carregarIntegracoes() {
   msg($('#integ-msg'), '');
   const r = await chamar('integracoes:ler');
@@ -643,7 +664,9 @@ async function carregarIntegracoes() {
   $('#integ-lista').innerHTML = `<section class="perfil-cartao">
       <h3>Tuya (Smart Life)</h3>
       <p class="sub">Lâmpadas, tomadas, fechaduras, pote de ração e outros aparelhos que usam o app Smart Life ou Tuya Smart.</p>
-      <p class="integ-estado ${ok ? 'ok' : ''}">${contas.length ? `Conectada: ${contas.map((c) => esc(c.nome || 'conta')).join(', ')}${ok ? '' : ' (com problema)'}` : 'Não conectada'}</p>
+      ${contas.length
+        ? contas.map((c) => `<div class="integ-conta"><span class="integ-estado ${c.estado === 'loaded' ? 'ok' : ''}">Conectada: ${esc(c.nome || 'conta')}${c.estado === 'loaded' ? '' : ' (com problema)'}</span><button data-desconectar="${esc(c.id)}" data-nome="${esc(c.nome || 'conta')}">Desconectar</button></div>`).join('')
+        : '<p class="integ-estado">Não conectada</p>'}
       <div class="acoes esquerda"><button id="tuya-comecar" class="${contas.length ? '' : 'primario'}">${contas.length ? 'Conectar outra conta' : 'Conectar'}</button></div>
     </section>
     <section class="perfil-cartao"><h3>Xiaomi e impressora 3D Bambu Lab</h3><p class="sub">Em breve.</p></section>`;
@@ -652,12 +675,22 @@ function tuyaPasso(qual) {
   $$('[data-tuya-passo]').forEach((d) => (d.hidden = d.dataset.tuyaPasso !== qual));
 }
 function tuyaFechar() {
+  clearInterval(tuyaVigia);
   $('#tuya-assistente').hidden = true;
   $('#integ-lista').hidden = false;
   tuyaFluxo = null;
 }
 window.solar.ouvir('integracao:andamento', (t) => ($('#tuya-andamento').textContent = t));
 $('#integ-lista').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-desconectar]');
+  if (d) {
+    if (!confirm(`Desconectar a conta "${d.dataset.nome}" da Tuya? Os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.`)) return;
+    d.disabled = true;
+    msg($('#integ-msg'), 'Desconectando...');
+    const r = await chamar('integracoes:desconectar', d.dataset.desconectar);
+    await carregarIntegracoes();
+    return msg($('#integ-msg'), r.ok ? 'Tuya desconectada.' : r.mensagem, r.ok ? 'ok' : 'erro');
+  }
   if (e.target.id !== 'tuya-comecar') return;
   $('#integ-lista').hidden = true;
   $('#tuya-assistente').hidden = false;
@@ -669,7 +702,8 @@ $('#integ-lista').addEventListener('click', async (e) => {
   tuyaFluxo = r.fluxo;
   if (r.qr) {
     $('#tuya-qr').src = r.qr;
-    return tuyaPasso('qr');
+    tuyaPasso('qr');
+    return tuyaVigiar();
   }
   if (r.aviso) msg($('#tuya-msg'), r.aviso, 'aviso');
   $('#tuya-codigo').value = '';
@@ -685,16 +719,33 @@ $('#tuya-enviar-codigo').addEventListener('click', async () => {
   msg($('#tuya-msg'), '');
   $('#tuya-qr').src = r.qr;
   tuyaPasso('qr');
+  tuyaVigiar();
 });
-$('#tuya-confirmar').addEventListener('click', async () => {
+$('#tuya-confirmar').addEventListener('click', () => tuyaConcluir());
+let concluindo = false;
+async function tuyaConcluir() {
+  if (concluindo) return;
+  concluindo = true;
+  try {
+    await tuyaConcluirAgora();
+  } finally {
+    concluindo = false;
+  }
+}
+async function tuyaConcluirAgora() {
+  clearInterval(tuyaVigia);
+  $('#tuya-esperando').textContent = 'O app confirmou. Trazendo os aparelhos...';
   msg($('#tuya-msg'), 'Conferindo com a Tuya e trazendo os aparelhos...');
   const r = await chamar('integracoes:tuya:confirmar', tuyaFluxo);
   if (r.qr) $('#tuya-qr').src = r.qr;
-  if (!r.ok) return msg($('#tuya-msg'), r.mensagem, 'aviso');
+  if (!r.ok) {
+    if (r.qr) tuyaVigiar(); // QR code novo: volta a esperar o app
+    return msg($('#tuya-msg'), r.mensagem, 'aviso');
+  }
   tuyaFechar();
   await carregarIntegracoes();
   msg($('#integ-msg'), r.aviso || 'Tuya conectada! Os aparelhos aparecem em Casa e em Dispositivos (pode levar um minuto).', r.aviso ? 'aviso' : 'ok');
-});
+}
 $('#tuya-cancelar').addEventListener('click', async () => {
   if (tuyaFluxo) await chamar('integracoes:cancelar', tuyaFluxo);
   tuyaFechar();

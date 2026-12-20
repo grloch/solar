@@ -182,10 +182,11 @@
             <div class="checks"><input id="tuya-codigo" class="curto" placeholder="Código de usuário"><button id="tuya-enviar-codigo" class="primario">Continuar</button></div>
           </div>
           <div data-tuya-passo="qr" hidden>
-            <p>No app, toque no <b>+</b> (ou no ícone de leitura, no alto da tela Eu), leia o QR code abaixo e confirme o login no app. Depois clique em <b>Já confirmei no app</b>.</p>
+            <p>No app, toque no <b>+</b> (ou no ícone de leitura, no alto da tela Eu), leia o QR code abaixo e confirme o login no app. O Solar percebe sozinho quando você confirmar.</p>
             <p class="sub">O app vai pedir para autorizar o <b>Home Assistant</b>: é a central que o Solar usa por dentro (o nome vem da Tuya). Pode confirmar.</p>
             <img id="tuya-qr" class="qr" alt="QR code da Tuya">
-            <div class="checks"><button id="tuya-confirmar" class="primario">Já confirmei no app</button></div>
+            <p class="sub" id="tuya-esperando">Esperando o app...</p>
+            <div class="checks"><button id="tuya-confirmar">Já confirmei no app</button></div>
           </div>
           <p class="msg" id="tuya-msg"></p>
           <div class="acoes esquerda"><button id="tuya-cancelar">Cancelar</button></div>

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Carregando, Chave, Msg } from '../comum';
 import { SEM_MENSAGEM, chamar, limparErro, useMensagem, type Mensagem, type Resposta } from '../solar';
-import { aoAbrir, estadoRotina, opcaoDe, rotinaVazia, type Casa, type Definicao, type Rotina, type Valores } from './logica';
+import { aoAbrir, avisoDePresenca, estadoRotina, opcaoDe, rotinaVazia, type Casa, type Definicao, type Rotina, type Valores } from './logica';
 import MinhaRotina from './MinhaRotina';
 import { TextoRico } from './pecas';
 import RotinaPronta from './RotinaPronta';
@@ -34,7 +34,7 @@ function EstadoEChave({ t, nome, esperando, ligar }: { t?: Rotina; nome: string;
   );
 }
 
-export default function Rotinas({ visivel, volta, abriu }: { visivel: boolean; volta: number; abriu: (nome: string) => void }) {
+export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visivel: boolean; volta: number; abriu: (nome: string) => void; irMoradores: () => void }) {
   const [casa, desenharCasa] = useState<Casa | null>(null);
   const [aberta, desenharAberta] = useState<Aberta | null>(null);
   const [esperando, esperar] = useState(''); // rotina ligando ou desligando
@@ -196,6 +196,14 @@ export default function Rotinas({ visivel, volta, abriu }: { visivel: boolean; v
       <Msg m={msgTela} />
       {!aberta && casa && (
         <>
+          {Boolean(casa.semPresenca?.length) && (
+            <div id="rotinas-sem-celular" className="caixa aviso" role="note">
+              {avisoDePresenca(casa.semPresenca)}
+              {casa.podeCadastrar
+                ? <div className="acoes esquerda"><button onClick={irMoradores}>Cadastrar em Moradores</button></div>
+                : ' O cadastro se faz no Solar que cuida da casa.'}
+            </div>
+          )}
           <button id="rotina-nova" onClick={() => abrir(NOVA)}>Nova rotina</button>
           <div id="rotinas-lista" className="pagina">
             {casa.rotinas.map((x) => <div key={x.id} className="rotina-linha" data-rotina={x.id}><button className="rotina-abrir" onClick={() => abrir(x.id)}>{x.nome}</button><EstadoEChave t={x} nome={x.nome} esperando={esperando === x.id} ligar={(sim) => ligar(x.id, sim)} /></div>)}

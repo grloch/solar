@@ -154,6 +154,12 @@ const { pacoteDasPessoas } = await import(new URL('../src/main/moradores.mjs', i
 const grupos = pacoteDasPessoas([{ perfil: 'diarista-1', pessoa: 'bia' }, { perfil: 'visita', pessoa: 'leo' }]);
 ok(/solar_perfil_diarista_1:\n.*\n.*\n    entities: \["person.bia"\]/.test(grupos) && /solar_visitas:\n.*\n.*\n    entities: \["person.leo"\]/.test(grupos), 'moradores: um grupo na central para cada perfil');
 ok(/solar_todos:\n.*\n.*\n    entities: \["person.bia","person.leo"\]/.test(grupos), 'moradores: grupo com todos da casa');
+const { pacoteDaPresenca, semRastreadoresAntigos } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+const presenca = JSON.parse(pacoteDaPresenca([{ nome: 'Bia {{ x }}', pessoa: 'bia', celular_mac: '02:00:00:00:00:01' }, { nome: 'Leo', pessoa: 'leo' }]).split('template: ')[1]);
+ok(presenca.map((x) => x.device_tracker[0].default_entity_id).join() === 'device_tracker.presenca_rede,device_tracker.bia' && !/[{}]/.test(presenca[1].device_tracker[0].name), 'presença: um rastreador por celular cadastrado, mais o sinal da varredura');
+ok(semRastreadoresAntigos('bia:\n  name: bia\n  track: true\n\ntv_sala:\n  name: TV\n\npresenca_rede:\n  name: x\n', [{ pessoa: 'bia' }]) === 'tv_sala:\n  name: TV\n', 'presença: sai do arquivo antigo só o que é do Solar');
+const { semCelular } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+ok(semCelular([{ nome: 'Bia', celular_mac: '02-00-00-00-00-0A' }, { nome: 'Leo' }, { nome: 'Rui', celular_mac: '02:00' }]).join() === 'Leo,Rui', 'presença: avisa quem está sem celular ou com o MAC errado');
 const tresColunas = montar({ faz: [{ tipo: 'quadro', apagar: ['light.sala', 'switch.cafeteira'], acender: [], brilho: 50 }] });
 ok(tresColunas.actions.map((a) => a.action).join() === 'light.turn_off,homeassistant.turn_off' && recusaRotina({ faz: [{ tipo: 'quadro', apagar: ['lock.porta'], acender: [] }] }) && recusaRotina({ faz: [{ tipo: 'quadro', apagar: [], acender: [] }] }), 'rotinas: apagar e acender vários');
 const tempoFora = (espera) => montar({ quando: [{ tipo: 'presenca', quem: [{ id: 'person.ana', estado: 'fora' }], espera }] }).triggers[0].for.minutes;

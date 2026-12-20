@@ -15,7 +15,7 @@ import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, GRUPO_TODOS } from './moradores.mjs';
+import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
@@ -532,7 +532,10 @@ soAdmin('rotinas:ler', comErro(async () => {
     nome: x.rotulo,
     vazio: !casa.some((m) => m.perfil === id && m.pessoa),
   }));
-  return { ok: true, ...(await lerRotinas(url, token, perfis, `group.${GRUPO_TODOS}`)) };
+  const { semNoticia, ...dados } = await lerRotinas(url, token, perfis, `group.${GRUPO_TODOS}`);
+  // De longe não se vê o celular de ninguém: vale quem a central não sabe onde está.
+  const semPresenca = rede.ehRede(c) ? casa.filter((m) => semNoticia.includes(`person.${m.pessoa}`)).map((m) => m.nome) : semCelular(casa);
+  return { ok: true, ...dados, semPresenca, podeCadastrar: !rede.ehRede(c) };
 }));
 soAdmin('rotinas:salvar', comErro(async (_e, dados) => {
   const { url, token } = await acessoAdmin();

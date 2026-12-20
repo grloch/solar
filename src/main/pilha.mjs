@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rodar, escrever, ler, aspas } from './executor.mjs';
 import { lerEnv, escreverEnv } from './env.mjs';
-import { lerMoradores, pacoteDasPessoas } from './moradores.mjs';
+import { lerMoradores, pacoteDasPessoas, pacoteDaPresenca, semRastreadoresAntigos, PRESENCA } from './moradores.mjs';
 import { lerConfig } from './config.mjs';
 import { anunciar } from './rede.mjs';
 
@@ -62,6 +62,25 @@ export async function copiarPacote(destino, log) {
     await escrever(destino, 'homeassistant/solar/pessoas.yaml', pacoteDasPessoas(await lerMoradores(destino)));
   }
   await escrever(destino, 'solar.json', JSON.stringify({ ...manifesto(), versaoPrograma: app.getVersion() }, null, 2));
+}
+
+// Os rastreadores da presença mudaram (ou a casa ainda tem os antigos): grava e para a central, que relê ao subir.
+async function prepararPresenca(destino, log) {
+  const CONHECIDOS = 'homeassistant/known_devices.yaml';
+  const moradores = await lerMoradores(destino);
+  const novo = pacoteDaPresenca(moradores);
+  const antes = String((await ler(destino, CONHECIDOS).catch(() => '')) || '').replace(/\r/g, '');
+  const depois = semRastreadoresAntigos(antes, moradores);
+  const mudou = String((await ler(destino, PRESENCA).catch(() => '')) || '').trim() !== novo.trim();
+  if (!mudou && antes === depois) return;
+  log?.('Atualizando a presença...\n');
+  await compose(destino, 'stop homeassistant', { tempo: 180000 });
+  await escrever(destino, PRESENCA, novo);
+  // O arquivo é do root (quem grava é a central, no contêiner).
+  if (antes !== depois) {
+    const r = await rodar(destino, 'docker run --rm -i -v "$HOME/solar/homeassistant":/c alpine sh -c "cat > /c/known_devices.yaml"', { entrada: depois, tempo: 120000 });
+    if (r.codigo !== 0) throw new Error('Não consegui atualizar a presença: ' + (r.erro || r.saida).slice(-300));
+  }
 }
 
 // Progresso do "docker compose --progress plain pull": cada camada da imagem passa por baixando
@@ -143,6 +162,7 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   etapa('baixar', 'feito');
 
   etapa('ligar', 'andando');
+  await prepararPresenca(destino, log);
   log('Subindo os contêineres...\n');
   const up = await compose(destino, 'up -d --build --remove-orphans', { aoSair: log });
   if (up.codigo !== 0) throw new Error('Não consegui subir os contêineres: ' + (up.erro || up.saida).slice(-400));

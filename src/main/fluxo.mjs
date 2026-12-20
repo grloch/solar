@@ -8,6 +8,13 @@ import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } fro
 import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, CHAVES_PESSOAIS } from './moradores.mjs';
 import { lerPermissoes, perfisDaCasa } from './permissoes.mjs';
 
+// Os grupos e os rastreadores dos moradores mudaram: a central relê sem reiniciar.
+async function relerPessoas(url, token) {
+  await comWebSocket(url, token, async (ws) => {
+    for (const domain of ['group', 'template']) await ws({ type: 'call_service', domain, service: 'reload' }).catch(() => {});
+  }).catch(() => {});
+}
+
 export const limpos = (v = {}) => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && String(x).trim() !== ''));
 
 // dados: { licenca, destino, casa, assistente, admin: {nome, usuario, senha}, colado, valores }
@@ -67,6 +74,7 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
       return sincronizarPessoas(ws, moradores, { donoUserId: eu.id });
     });
     await salvarMoradores(dados.destino, moradores);
+    await relerPessoas(url, tokens.access_token);
     await pilha.acao(dados.destino, 'subir');
     const dono = moradores.find((m) => m.perfil === 'admin');
     if (dono) salvarConfig({ sessao: { moradorId: dono.id, nome: dono.nome, perfil: 'admin' } });
@@ -101,8 +109,7 @@ export async function salvarMoradoresCasa(daTela) {
     aviso = ' (crie as Pessoas no HA em Configurações > Pessoas)';
   }
   await salvarMoradores(c.destino, moradores);
-  // O grupo das visitas (pessoas.yaml) mudou: a central relê os grupos sem reiniciar.
-  if (t) await comWebSocket(c.haUrl, t.access_token, (ws) => ws({ type: 'call_service', domain: 'group', service: 'reload' })).catch(() => {});
+  if (t) await relerPessoas(c.haUrl, t.access_token);
   await pilha.reiniciarMordomo(c.destino).catch(() => {});
   return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfis) };
 }

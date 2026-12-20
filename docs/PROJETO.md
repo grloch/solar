@@ -59,7 +59,7 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 - **Pote de ração e caixa de areia** (`pets.mjs`, `tuya.mjs`): a central não traz esses aparelhos
   inteiros; o Solar lê e comanda pela nuvem da Tuya (Access ID e Secret) e junta ao painel da casa,
   com as mesmas permissões. A nuvem não avisa mudanças: com a tela aberta, o Solar pergunta a cada 1 min.
-- **Assistente** (`pacote/assistente`): presença (ARP + ping → `device_tracker.see`), bot do
+- **Assistente** (`pacote/assistente`): presença (ARP + ping → evento `solar_presenca`), bot do
   Telegram (`/casa`, `/ajuda`; quem não é da casa recebe um código e os administradores são
   avisados) e avisos (`script.solar_avisar` → porta 8126).
 - **Licença** (`licenca.mjs`, repositório privado `solar-chaves`): chave `SOLAR-...` assinada com

@@ -126,6 +126,65 @@ export function pacoteDasPessoas(moradores) {
   ].join('\n');
 }
 
+// Sem um MAC que a assistente aceite (a mesma regra do presenca.mjs), a casa não sabe se a pessoa está em casa.
+const temCelular = (m) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(String(m.celular_mac || '').trim().toLowerCase().replace(/-/g, ':'));
+export const semCelular = (moradores) => moradores.filter((m) => !temCelular(m)).map((m) => m.nome);
+
+// Rastreadores da presença: device_tracker.<pessoa> para cada celular cadastrado e o sinal de vida da varredura.
+// A assistente só conta quem respondeu (evento solar_presenca); quem decide "saiu" é a central, quando passa o
+// tempo do evento sem notícia. Valem pelo reload de template, sem reiniciar a central.
+export const PRESENCA = 'homeassistant/solar/presenca.yaml';
+export const SINAL_DA_REDE = 'presenca_rede';
+export function pacoteDaPresenca(moradores) {
+  const rastreador = (id, nome, icone) => {
+    const e = `device_tracker.${id}`;
+    const rede = `device_tracker.${SINAL_DA_REDE}`;
+    const passou = `is_state('${e}', 'home') and now() >= (state_attr('${e}', 'ate') | as_datetime(default=now()))`;
+    // Celular que a central nunca viu: com a varredura andando há 10 min, está fora.
+    const nuncaVisto = `states('${e}') == 'unknown' and is_state('${rede}', 'home') and now() - states.${rede}.last_changed >= timedelta(minutes=10)`;
+    return {
+      triggers: [
+        { trigger: 'event', event_type: 'solar_presenca', event_data: { quem: id }, id: 'visto' },
+        { trigger: 'time_pattern', minutes: '/1', id: 'relogio' },
+        { trigger: 'homeassistant', event: 'start', id: 'relogio' },
+      ],
+      conditions: [{ condition: 'template', value_template: `{{ trigger.id == 'visto' or (${passou}) or (${nuncaVisto}) }}` }],
+      device_tracker: [
+        {
+          name: nome,
+          unique_id: `solar_presenca_${id}`,
+          default_entity_id: e,
+          icon: icone,
+          in_zones: "{{ ['zone.home'] if trigger.id == 'visto' else [] }}",
+          attributes: { ate: `{{ (now() + timedelta(seconds=trigger.event.data.segundos | int(600))).isoformat() if trigger.id == 'visto' else state_attr('${e}', 'ate') }}` },
+        },
+      ],
+    };
+  };
+  // O nome também é um modelo para a central: sem chaves.
+  const limpo = (n) => String(n || '').replace(/[{}]/g, '').trim();
+  const itens = [
+    rastreador(SINAL_DA_REDE, 'Varredura da rede', 'mdi:radar'),
+    ...moradores.filter((m) => m.celular_mac && /^[a-z0-9_]+$/.test(m.pessoa || '') && m.pessoa !== SINAL_DA_REDE).map((m) => rastreador(m.pessoa, `Celular: ${limpo(m.nome) || m.pessoa}`, 'mdi:cellphone')),
+  ];
+  // JSON é YAML válido, e nada do que a pessoa escreveu escapa das aspas.
+  return `# Gerado pelo Solar a cada vez que os moradores são salvos: não edite.\ntemplate: ${JSON.stringify(itens, null, 2)}\n`;
+}
+// Até a 0.1.11 a presença usava device_tracker.see (sai da central na 2027.5), que guarda cada celular no
+// known_devices.yaml. Se ficar lá, o rastreador novo nasce com outro nome. Tira só os nossos; devolve o texto novo.
+export function semRastreadoresAntigos(conhecidos, moradores) {
+  const nossos = new Set([SINAL_DA_REDE, ...moradores.map((m) => m.pessoa).filter(Boolean)]);
+  let tirando = false;
+  return String(conhecidos || '')
+    .split('\n')
+    .filter((l) => {
+      const m = /^["']?([^\s"'#:][^"':]*)["']?:/.exec(l);
+      if (m) tirando = nossos.has(m[1]);
+      return !tirando;
+    })
+    .join('\n');
+}
+
 // Casa de antes dos grupos por perfil: regrava o arquivo. Devolve se mudou (a central precisa reler os grupos).
 export async function garantirGrupos(destino, moradores) {
   const arq = 'homeassistant/solar/pessoas.yaml';
@@ -138,6 +197,8 @@ export async function garantirGrupos(destino, moradores) {
 export async function salvarMoradores(destino, moradores) {
   const limpos = paraGuardar(moradores).map((m) => ({ ...m, celular_mac: (m.celular_mac || '').trim().toLowerCase() }));
   await escrever(destino, 'homeassistant/solar/pessoas.yaml', pacoteDasPessoas(limpos));
+  // Casa ainda com a assistente antiga (o arquivo não existe): quem passa para os rastreadores novos é a atualização.
+  if (await ler(destino, PRESENCA).catch(() => '')) await escrever(destino, PRESENCA, pacoteDaPresenca(limpos));
   const publicos = limpos.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !SEGREDOS.includes(k))));
   await escrever(destino, 'moradores.json', JSON.stringify({ moradores: publicos }, null, 2) + '\n', { privado: true });
   for (const m of limpos) {

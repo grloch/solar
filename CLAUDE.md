@@ -149,6 +149,10 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
     descobre na primeira tentativa (o estado não muda em 20 s) e o cartão vira só informação.
 - **Presença por ARP mente** (o roteador responde pelo celular que saiu): confirmar com ping e só
   dar "fora" depois de alguns minutos. Automações de "saiu de casa" não rodam de madrugada.
+- **Presença sem `device_tracker.see`** (sai da central na 2027.5): a assistente manda o evento `solar_presenca` e os
+  rastreadores vêm do `solar/presenca.yaml`, gerado com os moradores (`pacoteDaPresenca`). Casa antiga passa para eles
+  na atualização (`prepararPresenca`, em `pilha.mjs`), que tira os nossos do `known_devices.yaml`; sem isso, nasce um
+  `device_tracker.<pessoa>_2` e ninguém chega nem sai.
 - **Xiaomi só pela nuvem**; **Alexa** não é usada.
 - **Segredos do dev**: `segredos.bin` é cifrado pelo `safeStorage` com a chave do `Local State` da
   mesma pasta de dados; copiar um sem o outro dá "Sem acesso à central".

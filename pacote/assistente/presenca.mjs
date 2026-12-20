@@ -1,7 +1,7 @@
 // Presença: a cada volta varre a rede (arp-scan) atrás do celular de cada morador (o MAC que ele cadastrou
-// em Moradores) e confirma com ping. Respondeu: avisa a central (device_tracker.see, rastreador
-// device_tracker.<pessoa>, que a Pessoa do morador já usa). Quem decide "saiu" é a central: sem notícia
-// por CONSIDER_HOME segundos, o rastreador vira "fora".
+// em Moradores) e confirma com ping. Respondeu: avisa a central (evento solar_presenca, que
+// o rastreador device_tracker.<pessoa> escuta; ver pacoteDaPresenca em src/main/moradores.mjs). Quem decide
+// "saiu" é a central: sem notícia por CONSIDER_HOME segundos, o rastreador vira "fora".
 //
 // Por que ARP + ping: só ARP mente (o roteador segue respondendo pelo celular que saiu sem se
 // desconectar); só ping falha com o celular cochilando, por isso a central espera alguns minutos.
@@ -15,6 +15,8 @@ const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
 // Sinal de vida da varredura: device_tracker.presenca_rede fica "em casa" enquanto a varredura funciona
 // e sai 3 min depois de ela parar. As rotinas de saída usam para não apagar a casa porque a rede caiu.
 const SINAL_CONSIDER_HOME = 180;
+
+const avisar = (quem, segundos) => ha('events/solar_presenca', { metodo: 'POST', corpo: { quem, segundos } });
 
 const rodar = (cmd, args, tempo = 20000) =>
   new Promise((ok) => execFile(cmd, args, { timeout: tempo }, (erro, saida) => ok({ erro, saida: String(saida || '') })));
@@ -35,10 +37,7 @@ async function volta() {
     .filter((c) => c.pessoa && MAC.test(c.mac));
   const { erro, saida } = await rodar('arp-scan', ['-q', '-x', '-r', '3', '-I', await placa(), '--localnet']);
   if (!erro && saida.trim()) {
-    await ha('services/device_tracker/see', {
-      metodo: 'POST',
-      corpo: { dev_id: 'presenca_rede', host_name: 'Varredura da rede', source_type: 'router', consider_home: SINAL_CONSIDER_HOME },
-    }).catch(() => {});
+    await avisar('presenca_rede', SINAL_CONSIDER_HOME).catch(() => {});
   }
   if (!celulares.length) return;
   const vistos = new Map(saida.toLowerCase().split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => c.length >= 2).map(([ip, mac]) => [mac, ip]));
@@ -53,11 +52,7 @@ async function volta() {
       continue;
     }
     if (sumido.delete(c.pessoa)) registrar(`presença: ${c.pessoa} voltou (${ip})`);
-    // Sem location_name de propósito: com ele a central fixa o estado e nunca aplica o consider_home.
-    await ha('services/device_tracker/see', {
-      metodo: 'POST',
-      corpo: { dev_id: c.pessoa, source_type: 'router', consider_home: CONSIDER_HOME, attributes: { ip, mac: c.mac } },
-    }).catch((e) => registrar('presença:', e.message));
+    await avisar(c.pessoa, CONSIDER_HOME).catch((e) => registrar('presença:', e.message));
   }
 }
 

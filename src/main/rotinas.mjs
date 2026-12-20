@@ -120,7 +120,7 @@ export async function lerRotinas(url, token, perfis = [], grupoTodos = '') {
     minhas.push({ id, dominio: 'automation', minha: definicao, nome: definicao.nome, descricao: '', campos: {}, configurada: true, entidade: e.entity_id, ligada: e.state === 'on', faltam: sumiram(usadosPor(definicao)) });
   }
   minhas.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  return { rotinas: [...minhas, ...rotinas], opcoes: [...opcoesDaCasa(casa, perfis), ...(existe.has(grupoTodos) ? [{ id: grupoTodos, nome: 'Todos', comodo: '', unidade: '', fora: true, acoes: [], estados: [] }] : [])], grupoTodos: existe.has(grupoTodos) ? grupoTodos : '', todasAsLuzes: TODAS_AS_LUZES, esperaMinima: ESPERA_MINIMA };
+  return { rotinas: [...minhas, ...rotinas], opcoes: [...opcoesDaCasa(casa, perfis), ...(existe.has(grupoTodos) ? [{ id: grupoTodos, nome: 'Todos', comodo: '', unidade: '', fora: true, acoes: [], estados: [] }] : [])], grupoTodos: existe.has(grupoTodos) ? grupoTodos : '', todasAsLuzes: TODAS_AS_LUZES, esperaMinima: ESPERA_MINIMA, semNoticia: estados.filter((e) => e.entity_id.startsWith('person.') && e.state === 'unknown').map((e) => e.entity_id) };
 }
 
 // Cria (sem id) ou altera uma rotina montada na tela.

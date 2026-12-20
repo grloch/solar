@@ -338,6 +338,7 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 #minha-form h3 { margin-top: 26px; }
 #minha-form .aviso, .rotina-form .aviso { color: #f5c451; font-size: 13px; }
 #minha-form input.nome { display: block; max-width: 420px; }
+#rotinas-sem-celular { max-width: 820px; margin: 14px 0 18px; }
 .rotina-linha { display: flex; align-items: center; gap: 12px; padding-right: 16px; border-bottom: 1px solid #222; border-radius: 8px; }
 .rotina-linha:hover { background: var(--painel); }
 .rotina-abrir { flex: 1; min-width: 0; padding: 16px; border: none; border-radius: 8px; background: transparent; color: var(--texto); font: inherit; font-weight: 500; text-align: left; }

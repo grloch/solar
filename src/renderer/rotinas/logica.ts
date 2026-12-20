@@ -72,6 +72,8 @@ export interface Casa {
   todasAsLuzes: string;
   grupoTodos: string; // o grupo da central com todos os moradores e visitas
   esperaMinima: number;
+  semPresenca?: string[]; // nomes de quem a casa não sabe se está em casa
+  podeCadastrar?: boolean; // a tela Moradores existe neste computador
 }
 
 export const lista = (v: any): string[] => ([] as string[]).concat(v || []);
@@ -97,6 +99,15 @@ export const ligaEDesliga = (o: Opcao) => o.acoes.some((a) => a.id === 'ligar') 
 // Só duas ações, ligar e desligar: vira uma chave em vez de uma lista.
 export const soLigaDesliga = (acoes?: Opcao['acoes']) => acoes?.length === 2 && acoes[0].id === 'ligar' && acoes[1].id === 'desligar';
 export const LUZ_LIGA = [{ id: 'ligar', nome: 'Acender' }, { id: 'desligar', nome: 'Apagar' }];
+
+// Quem não tem celular cadastrado não conta como em casa: as rotinas de saída agem com a pessoa lá dentro.
+export function avisoDePresenca(nomes: string[] = []): string {
+  if (!nomes.length) return '';
+  const quem = new Intl.ListFormat('pt-BR').format(nomes);
+  return nomes.length === 1
+    ? `A casa não sabe quando ${quem} está em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com ${quem} em casa.`
+    : `A casa não sabe quando ${quem} estão em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com eles em casa.`;
+}
 
 // ---------- Horários ----------
 export const DIA = 1440; // minutos

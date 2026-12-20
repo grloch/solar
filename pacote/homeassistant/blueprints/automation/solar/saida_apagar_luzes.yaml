@@ -6,9 +6,8 @@ blueprint:
     "casa habitada" no brilho mínimo, para a casa não parecer vazia.
 
 
-    **Moradores** são as Pessoas do HA (Configurações > Pessoas). Na casa nova, cada Pessoa
-    aponta para o rastreador do celular dela: trocar o celular é só trocar o rastreador da
-    Pessoa, sem mexer aqui.
+    **Moradores** são os da aba Moradores do Solar, cada um com o celular cadastrado: trocar o
+    celular é só trocar lá, sem mexer aqui.
 
 
     Tudo que é extra (visita, sinal da rede, cenas, aviso) é opcional: em branco, é ignorado.
@@ -36,7 +35,7 @@ blueprint:
         sinal_rede:
           name: Sinal de vida da varredura (opcional)
           description: >-
-            Rastreador que só sai de casa quando a própria varredura da rede cai (na presença do Solar, device_tracker.presenca_rede). Evita apagar tudo porque a rede caiu.
+            No Solar, escolha "Varredura da rede": ela só sai de casa quando a própria varredura para. Evita apagar tudo porque a rede caiu.
           default: ""
           selector:
             entity:
@@ -79,7 +78,7 @@ blueprint:
               multiple: true
         cenas:
           name: Cenas para ativar (opcional)
-          description: "Ex.: a cena da nuvem que desliga lâmpadas que somem do HA."
+          description: "Ex.: a cena da nuvem que desliga lâmpadas que somem da central."
           default: []
           selector:
             entity:

@@ -6,8 +6,8 @@ blueprint:
     acende as luzes escolhidas.
 
 
-    **Moradores** são as Pessoas do HA (Configurações > Pessoas); cada Pessoa aponta para o
-    rastreador do celular dela. Lâmpadas que somem do HA podem ter uma cena de reserva.
+    **Moradores** são os da aba Moradores do Solar, cada um com o celular cadastrado. Lâmpadas
+    que somem da central podem ter uma cena de reserva.
   domain: automation
   input:
     moradores:
@@ -33,7 +33,7 @@ blueprint:
           multiple: true
     cenas_reserva:
       name: Cenas de reserva (opcional)
-      description: "Ativadas quando alguma das luzes está fora do HA (ex.: a cena da nuvem que acende a cozinha)."
+      description: "Ativadas quando alguma das luzes está fora da central (ex.: a cena da nuvem que acende a cozinha)."
       default: []
       selector:
         entity:

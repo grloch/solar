@@ -35,7 +35,7 @@ export async function garantirComponente(destino, nome, log) {
 }
 
 // Chamada à API da central com o acesso do administrador.
-async function api(url, token, caminho, corpo, metodo) {
+export async function api(url, token, caminho, corpo, metodo) {
   const r = await fetch(`${url}/api/${caminho}`, {
     method: metodo || (corpo ? 'POST' : 'GET'),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

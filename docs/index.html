@@ -175,10 +175,13 @@
     outro sistema, crie um bot novo para o Solar no @BotFather. No Mac, a presença ainda não funciona (o Docker do
     Mac não enxerga a rede de casa).</div>
 
-  <h2 id="rotinas">Rotinas (blueprints)</h2>
-  <p>As rotinas vêm como <b>blueprints</b> do Home Assistant: modelos sem aparelho fixo. Em Configurações &gt;
-    Automações &gt; Blueprints, escolha um e clique em <i>Criar automação</i>: um formulário pede os aparelhos e os
-    moradores da sua casa, quantos quiser.</p>
+  <h2 id="rotinas">Rotinas</h2>
+  <p>O que a casa faz sozinha. Na aba <b>Rotinas</b> (administradores), cada rotina tem um formulário com os
+    aparelhos e os moradores da sua casa, quantos quiser: marque, clique em <i>Salvar e ligar</i>, e depois
+    ligue ou desligue quando quiser. Rotinas que você aciona (como Dormir) aparecem em Casa depois de salvas.</p>
+  <p>As rotinas de presença dependem do celular de cada morador cadastrado em Moradores. Em
+    <i>Sinal de vida da varredura</i>, escolha <b>Varredura da rede</b>: se a varredura parar, a casa não é
+    apagada achando que todos saíram.</p>
   <table>
     <tr><th>Rotina</th><th>O que faz</th></tr>
     <tr><td>Saí de casa: apagar as luzes</td><td>O último morador saiu: apaga as luzes; à noite, deixa as de "casa habitada" no mínimo.</td></tr>
@@ -253,6 +256,7 @@
     <li>Avançado reúne o técnico: a central da casa, as chaves, licença e versão e esta documentação</li>
     <li>A tela Casa acompanha a casa sozinha, mesmo quando a central reinicia (2026-12-20)</li>
     <li>Fechadura que não abre à distância mostra só as informações dela, como a bateria (2026-12-20)</li>
+    <li>Aba Rotinas: as rotinas da casa (saída, chegada, anoitecer, casa vazia, horário, dormir) configuradas e ligadas pelo Solar (2026-12-20)</li>
     <li>Modo de desenvolvimento que recarrega sozinho ao salvar, e a documentação do projeto para quem desenvolve (2026-12-20)</li>
     <li>Esta documentação</li>
   </ul>

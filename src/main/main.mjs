@@ -17,6 +17,7 @@ import { lerPermissoes, salvarPermissoes, nivel, TIPOS, PERFIS_COM_PADRAO } from
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, PERFIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 import * as integ from './integracoes.mjs';
+import { lerRotinas, salvarRotina, ligarRotina } from './rotinas.mjs';
 
 const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
@@ -371,6 +372,22 @@ const comErro = (fn) => async (...a) => {
     return { ok: false, mensagem: e.message };
   }
 };
+// ---------- Rotinas (blueprints do pacote, configurados pela tela) ----------
+soAdmin('rotinas:ler', comErro(async () => {
+  const { url, token } = await acessoAdmin();
+  return { ok: true, ...(await lerRotinas(url, token)) };
+}));
+soAdmin('rotinas:salvar', comErro(async (_e, dados) => {
+  const { url, token } = await acessoAdmin();
+  await salvarRotina(url, token, dados);
+  return { ok: true, mensagem: dados.ligada === false ? 'Rotina salva, desligada.' : 'Rotina salva e ligada.' };
+}));
+soAdmin('rotinas:ligar', comErro(async (_e, entidade, ligada) => {
+  const { url, token } = await acessoAdmin();
+  await ligarRotina(url, token, entidade, ligada);
+  return { ok: true };
+}));
+
 soAdmin('integracoes:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
   const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);

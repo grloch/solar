@@ -12,6 +12,9 @@ import { moradores, ha, registrar } from './casa.mjs';
 const INTERVALO = Number(process.env.PRESENCA_INTERVALO || 30) * 1000;
 const CONSIDER_HOME = Number(process.env.PRESENCA_CONSIDER_HOME || 600);
 const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/;
+// Sinal de vida da varredura: device_tracker.presenca_rede fica "em casa" enquanto a varredura funciona
+// e sai 3 min depois de ela parar. As rotinas de saída usam para não apagar a casa porque a rede caiu.
+const SINAL_CONSIDER_HOME = 180;
 
 const rodar = (cmd, args, tempo = 20000) =>
   new Promise((ok) => execFile(cmd, args, { timeout: tempo }, (erro, saida) => ok({ erro, saida: String(saida || '') })));
@@ -30,8 +33,14 @@ async function volta() {
   const celulares = moradores()
     .map((m) => ({ pessoa: m.pessoa, mac: String(m.celular_mac || '').trim().toLowerCase().replace(/-/g, ':') }))
     .filter((c) => c.pessoa && MAC.test(c.mac));
+  const { erro, saida } = await rodar('arp-scan', ['-q', '-x', '-r', '3', '-I', await placa(), '--localnet']);
+  if (!erro && saida.trim()) {
+    await ha('services/device_tracker/see', {
+      metodo: 'POST',
+      corpo: { dev_id: 'presenca_rede', host_name: 'Varredura da rede', source_type: 'router', consider_home: SINAL_CONSIDER_HOME },
+    }).catch(() => {});
+  }
   if (!celulares.length) return;
-  const { saida } = await rodar('arp-scan', ['-q', '-x', '-r', '3', '-I', await placa(), '--localnet']);
   const vistos = new Map(saida.toLowerCase().split('\n').map((l) => l.trim().split(/\s+/)).filter((c) => c.length >= 2).map(([ip, mac]) => [mac, ip]));
   for (const c of celulares) {
     const ip = vistos.get(c.mac) || ultimoIp.get(c.pessoa);

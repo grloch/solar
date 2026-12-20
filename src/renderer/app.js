@@ -314,6 +314,7 @@ async function abrirAba(aba) {
   if (aba === 'casa' && !precisaEntrar) carregarCasa();
   if (aba === 'dispositivos') carregarDispositivos();
   if (aba === 'perfis') carregarPerfis();
+  if (aba === 'rotinas') carregarRotinas();
   if (aba === 'integracoes') carregarIntegracoes();
 }
 // Avançado na lateral volta para a última sub-aba aberta.
@@ -757,6 +758,127 @@ async function tuyaConcluirAgora() {
 $('#tuya-cancelar').addEventListener('click', async () => {
   if (tuyaFluxo) await chamar('integracoes:cancelar', tuyaFluxo);
   tuyaFechar();
+});
+
+// ---------- Rotinas: blueprints do pacote, configurados pela tela ----------
+// O formulário de cada rotina sai dos campos do blueprint (seções, aparelhos, horários, números...).
+let rotinas = null;
+const tipoCampo = (def) => Object.keys(def.selector || {})[0] || '';
+const dominiosDo = (def) => {
+  const f = def.selector?.entity?.filter;
+  const lista = (Array.isArray(f) ? f : f ? [f] : []).flatMap((x) => [].concat(x.domain || []));
+  return lista;
+};
+const textoRico = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+function campoRotina(chave, def, valores) {
+  if (def.input) {
+    // Seção: agrupa campos (recolhida se o blueprint pede).
+    return `<details class="grupo" ${def.collapsed ? '' : 'open'}><summary>${esc(def.name || chave)}</summary>
+      ${def.description ? `<p class="sub">${textoRico(def.description)}</p>` : ''}
+      ${Object.entries(def.input).map(([k, d]) => campoRotina(k, d, valores)).join('')}</details>`;
+  }
+  const v = valores && chave in valores ? valores[chave] : def.default;
+  const tipo = tipoCampo(def);
+  const ajuda = def.description ? `<small>${textoRico(def.description)}</small>` : '';
+  const rotulo = `<b>${esc(def.name || chave)}</b>`;
+  const attr = `data-campo="${esc(chave)}" data-tipo="${tipo}"`;
+  if (tipo === 'entity') {
+    const doms = dominiosDo(def);
+    const ops = rotinas.opcoes.filter((o) => !doms.length || doms.includes(o.id.split('.')[0]));
+    if (def.selector.entity.multiple) {
+      const marcados = new Set([].concat(v || []));
+      return `<div class="campo" ${attr} data-multiplo>${rotulo}${ajuda}<div class="checks aparelhos">${
+        ops.map((o) => `<label><input type="checkbox" value="${esc(o.id)}" ${marcados.has(o.id) ? 'checked' : ''}>${esc(o.nome)}</label>`).join('') || '<span class="sub">Nenhum aparelho deste tipo na casa.</span>'
+      }</div></div>`;
+    }
+    return `<div class="campo" ${attr}>${rotulo}${ajuda}<select><option value="">(nenhum)</option>${ops.map((o) => `<option value="${esc(o.id)}" ${o.id === v ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></div>`;
+  }
+  if (tipo === 'number') {
+    const n = def.selector.number || {};
+    return `<div class="campo" ${attr}>${rotulo}${ajuda}<input type="number" min="${n.min ?? ''}" max="${n.max ?? ''}" step="${n.step ?? 1}" value="${esc(v ?? '')}"> ${esc(n.unit_of_measurement || '')}</div>`;
+  }
+  if (tipo === 'time') return `<div class="campo" ${attr}>${rotulo}${ajuda}<input type="time" step="1" value="${esc(v || '')}"></div>`;
+  if (tipo === 'boolean') return `<div class="campo checks" ${attr}><label><input type="checkbox" ${v ? 'checked' : ''}>${esc(def.name || chave)}</label>${ajuda}</div>`;
+  if (tipo === 'duration') {
+    const d = v || {};
+    const min = (d.hours || 0) * 60 + (d.minutes || 0);
+    return `<div class="campo" ${attr}>${rotulo}${ajuda}<input type="number" min="0" data-parte="min" value="${min}" style="width:90px"> min <input type="number" min="0" max="59" data-parte="seg" value="${d.seconds || 0}" style="width:90px"> s</div>`;
+  }
+  if (tipo === 'action') {
+    // Simples: avisar os administradores pela assistente. Outra ação (feita em Avançado) fica como está.
+    const lista = [].concat(v || []);
+    const aviso = lista.length === 1 && lista[0]?.action === 'script.solar_avisar';
+    if (lista.length && !aviso) return `<div class="campo" ${attr} data-manter='${esc(JSON.stringify(lista))}'>${rotulo}<small>Configurado na central (Avançado); fica como está.</small></div>`;
+    return `<div class="campo" ${attr}>${rotulo}<div class="checks"><label><input type="checkbox" ${aviso ? 'checked' : ''}>Avisar os administradores pela assistente</label></div>
+      <input type="text" data-parte="texto" placeholder="Mensagem" value="${esc(aviso ? lista[0].data?.texto || '' : '')}"></div>`;
+  }
+  if (tipo === 'text') return `<div class="campo" ${attr}>${rotulo}${ajuda}<input type="text" value="${esc(v ?? '')}"></div>`;
+  return `<div class="campo" ${attr} data-manter='${esc(JSON.stringify(v ?? null))}'>${rotulo}<small>Campo ajustável só em Avançado.</small></div>`;
+}
+function valoresDoForm(form) {
+  const valores = {};
+  for (const c of form.querySelectorAll('.campo[data-campo]')) {
+    const k = c.dataset.campo;
+    if (c.dataset.manter !== undefined) {
+      const m = JSON.parse(c.dataset.manter);
+      if (m !== null) valores[k] = m;
+      continue;
+    }
+    const tipo = c.dataset.tipo;
+    if (tipo === 'entity') valores[k] = 'multiplo' in c.dataset ? [...c.querySelectorAll('input:checked')].map((i) => i.value) : c.querySelector('select').value;
+    else if (tipo === 'number') { const n = c.querySelector('input').value; if (n !== '') valores[k] = Number(n); }
+    else if (tipo === 'time') { const t = c.querySelector('input').value; if (t) valores[k] = t.length === 5 ? t + ':00' : t; }
+    else if (tipo === 'boolean') valores[k] = c.querySelector('input').checked;
+    else if (tipo === 'duration') {
+      const min = Number(c.querySelector('[data-parte=min]').value || 0);
+      valores[k] = { hours: Math.floor(min / 60), minutes: min % 60, seconds: Number(c.querySelector('[data-parte=seg]').value || 0) };
+    } else if (tipo === 'action') {
+      const texto = c.querySelector('[data-parte=texto]').value.trim();
+      valores[k] = c.querySelector('input[type=checkbox]').checked && texto ? [{ action: 'script.solar_avisar', data: { texto, para: 'admins' } }] : [];
+    } else if (tipo === 'text') valores[k] = c.querySelector('input').value;
+  }
+  return valores;
+}
+async function carregarRotinas() {
+  msg($('#rotinas-msg'), 'Lendo as rotinas da central...');
+  const r = await chamar('rotinas:ler');
+  if (!r.ok) return msg($('#rotinas-msg'), r.mensagem, 'erro');
+  msg($('#rotinas-msg'), '');
+  rotinas = r;
+  $('#rotinas-lista').innerHTML = r.rotinas.length
+    ? r.rotinas.map((t) => {
+        const estado = t.dominio === 'script' ? (t.configurada ? 'Pronta (em Casa)' : 'Não configurada') : !t.configurada ? 'Não configurada' : t.ligada ? 'Ligada' : 'Desligada';
+        return `<section class="perfil-cartao" data-rotina="${esc(t.id)}">
+          <div class="rotina-topo"><h3>${esc(t.nome)}</h3><span class="rotina-estado ${t.ligada ? 'ok' : ''}">${estado}</span>
+            ${t.dominio === 'automation' && t.configurada ? `<button data-rotina-ligar="${t.ligada ? '0' : '1'}">${t.ligada ? 'Desligar' : 'Ligar'}</button>` : ''}</div>
+          <div class="rotina-desc">${String(t.descricao).split(/\n\s*\n/).map((p) => `<p>${textoRico(p)}</p>`).join('')}</div>
+          <details class="rotina-form" ${t.configurada ? '' : ''}><summary>${t.configurada ? 'Ajustar' : 'Configurar'}</summary>
+            <form>${Object.entries(t.campos).map(([k, d]) => campoRotina(k, d, t.valores)).join('')}
+              <p class="msg" data-rotina-msg></p>
+              <div class="acoes esquerda"><button type="submit" class="primario">${t.dominio === 'script' ? 'Salvar' : 'Salvar e ligar'}</button></div>
+            </form></details>
+        </section>`;
+      }).join('')
+    : '<p class="vazio">Nenhuma rotina na central. A casa precisa de atualização?</p>';
+}
+$('#rotinas-lista').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const sec = e.target.closest('[data-rotina]');
+  const t = rotinas.rotinas.find((x) => x.id === sec.dataset.rotina);
+  const m = sec.querySelector('[data-rotina-msg]');
+  msg(m, 'Salvando...');
+  const r = await chamar('rotinas:salvar', { dominio: t.dominio, caminho: t.caminho, valores: valoresDoForm(e.target), ligada: true });
+  msg(m, r.mensagem, r.ok ? 'ok' : 'erro');
+  if (r.ok) setTimeout(carregarRotinas, 1200);
+});
+$('#rotinas-lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-rotina-ligar]');
+  if (!b) return;
+  const t = rotinas.rotinas.find((x) => x.id === b.closest('[data-rotina]').dataset.rotina);
+  b.disabled = true;
+  const r = await chamar('rotinas:ligar', t.entidade, b.dataset.rotinaLigar === '1');
+  if (!r.ok) msg($('#rotinas-msg'), r.mensagem, 'erro');
+  carregarRotinas();
 });
 
 // ---------- Perfis: o padrão de cada perfil ----------

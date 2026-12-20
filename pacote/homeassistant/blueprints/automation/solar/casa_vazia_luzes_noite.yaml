@@ -6,7 +6,7 @@ blueprint:
     brilho escolhido, e apaga no nascer do sol: a casa parece habitada.
 
 
-    **Moradores** são as Pessoas do HA (Configurações > Pessoas).
+    **Moradores** são os da aba Moradores do Solar (as Pessoas da central).
   domain: automation
   input:
     moradores:

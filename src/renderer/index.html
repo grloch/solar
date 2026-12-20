@@ -124,6 +124,7 @@
       <div class="marca"><img src="icone.png" alt="" class="logo pequeno"><span id="nome-casa">Solar</span></div>
       <button class="aba" data-aba="casa">Casa</button>
       <button class="aba" data-aba="dispositivos">Dispositivos</button>
+      <button class="aba" data-aba="rotinas" data-admin>Rotinas</button>
       <button class="aba" data-aba="moradores" data-admin>Moradores</button>
       <button class="aba" data-aba="perfis" data-admin>Perfis</button>
       <button class="aba" data-aba="integracoes" data-admin>Integrações</button>
@@ -157,6 +158,14 @@
         <p class="msg" id="disp-msg"></p>
         <div id="disp-lista"></div>
         <div class="acoes esquerda" id="disp-acoes" hidden><button id="disp-salvar" class="primario">Salvar permissões</button></div>
+      </div>
+
+      <!-- Rotinas: o que a casa faz sozinha (blueprints do pacote, configurados aqui). -->
+      <div class="tela" data-tela="rotinas" hidden>
+        <h2>Rotinas</h2>
+        <p class="sub">O que a casa faz sozinha. Escolha os aparelhos e os moradores de cada rotina e ligue. Rotinas que você aciona (como Dormir) aparecem em Casa depois de salvas.</p>
+        <p class="msg" id="rotinas-msg"></p>
+        <div id="rotinas-lista"></div>
       </div>
 
       <!-- Perfis: o que cada perfil vê e comanda por padrão (quem não tem regras próprias segue). -->

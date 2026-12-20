@@ -162,6 +162,11 @@ function abrir(url, token) {
 
 const dominio = (entityId) => entityId.split('.')[0];
 
+// Fechaduras que não obedecem à distância: algumas só abrem pela nuvem quando alguém pede na própria
+// porta. O Solar descobre na primeira tentativa (a central manda, o estado não muda) e guarda aqui;
+// o cartão passa a ser só para ver.
+const soNaPorta = () => new Set(lerConfig()?.soNaPorta || []);
+
 function resumo(e, registro) {
   const a = e.attributes || {};
   return {
@@ -172,6 +177,7 @@ function resumo(e, registro) {
     unidade: a.unit_of_measurement || '',
     classe: a.device_class || '',
     disponivel: e.state !== 'unavailable' && e.state !== 'unknown',
+    naPorta: dominio(e.entity_id) === 'lock' && soNaPorta().has(e.entity_id),
   };
 }
 
@@ -232,5 +238,15 @@ export async function comando(entityId) {
     : dom === 'climate' ? (estado === 'off' ? 'turn_on' : 'turn_off')
     : null;
   if (!servico) throw new Error('Este aparelho só mostra informação.');
+  if (dom === 'lock' && soNaPorta().has(entityId)) throw new Error('Esta fechadura só abre na própria porta.');
   await chamar({ type: 'call_service', domain: dom, service: servico, target: { entity_id: entityId } });
+  if (dom !== 'lock') return;
+  // A fechadura confirma mudando de estado; sem isso em 20 s, ela não obedece à distância.
+  for (let t = 0; t < 40; t++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (estados.get(entityId)?.state !== estado) return;
+  }
+  salvarConfig({ soNaPorta: [...soNaPorta(), entityId] });
+  repassar(estados.get(entityId));
+  throw new Error('A fechadura recebeu o pedido, mas não respondeu. Algumas fechaduras só abrem à distância quando alguém pede na própria porta; o Solar passa a mostrar esta só para ver.');
 }

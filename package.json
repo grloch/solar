@@ -1,7 +1,7 @@
 {
   "name": "solar",
   "productName": "Solar",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "A casa num programa só: instala e roda o Home Assistant e a assistente da casa, com atualização e licença por casa.",
   "author": "grloch",
   "license": "UNLICENSED",

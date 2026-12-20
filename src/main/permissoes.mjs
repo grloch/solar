@@ -119,17 +119,53 @@ export function regrasDe(p, morador) {
 
 const maior = (niveis) => niveis.reduce((a, b) => (NIVEIS.indexOf(b) > NIVEIS.indexOf(a) ? b : a), 'oculto');
 
+// Nível que um dono de regras (perfil, morador ou conjunto) dá num aparelho, com a regra que decidiu e os
+// conjuntos de onde ela veio (nenhum: é uma regra do próprio dono).
+function decidir(p, { conjuntos = [], regras }, item) {
+  const dominio = item.dominio || String(item.id).split('.')[0];
+  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(dominio)}`, '*'].filter(Boolean);
+  for (const k of chaves) {
+    if (regras[k]) return { nivel: regras[k], chave: k, conjuntos: [] };
+    const achados = conjuntos.map((id) => p.conjuntos.find((c) => c.id === id)).filter((c) => c?.regras?.[k]);
+    if (!achados.length) continue;
+    const n = maior(achados.map((c) => c.regras[k]));
+    return { nivel: n, chave: k, conjuntos: achados.filter((c) => c.regras[k] === n).map((c) => c.nome) };
+  }
+  return { nivel: 'oculto', chave: '', conjuntos: [] };
+}
+
 // Nível de um morador num aparelho. item: { id, comodo, dominio }.
 export function nivel(p, morador, item) {
   if (!morador) return 'oculto';
   if (morador.perfil === 'admin') return 'controlar'; // sempre, antes de olhar qualquer regra
-  const { conjuntos, regras } = regrasDe(p, morador);
-  const dominio = item.dominio || String(item.id).split('.')[0];
-  const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(dominio)}`, '*'].filter(Boolean);
-  for (const k of chaves) {
-    if (regras[k]) return regras[k];
-    const dosConjuntos = conjuntos.map((id) => p.conjuntos.find((c) => c.id === id)?.regras?.[k]).filter(Boolean);
-    if (dosConjuntos.length) return maior(dosConjuntos);
-  }
-  return 'oculto';
+  return decidir(p, regrasDe(p, morador), item).nivel;
+}
+
+// Quem tem acesso a um aparelho, e por quê: os perfis, os conjuntos e os moradores. nomeComodo: o do aparelho.
+export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
+  const regra = (chave) =>
+    chave === item.id ? 'este aparelho'
+    : chave.startsWith('area:') ? `cômodo ${nomeComodo}`
+    : chave.startsWith('tipo:') ? `tipo ${TIPOS.find((t) => `tipo:${t.id}` === chave)?.nome || 'Outros'}`
+    : 'casa toda';
+  const linha = (id, nome, dono, proprias) => {
+    const r = decidir(p, dono, item);
+    const de = !r.chave ? '' : r.conjuntos.length ? `${r.conjuntos.length > 1 ? 'Conjuntos' : 'Conjunto'} ${r.conjuntos.join(', ')} (${regra(r.chave)})` : `${proprias} (${regra(r.chave)})`;
+    return { id, nome, nivel: r.nivel, de };
+  };
+  const rotulos = perfisDaCasa(p);
+  const perfis = Object.entries(rotulos).map(([id, x]) => (id === 'admin' ? { id, nome: x.rotulo, nivel: 'controlar', de: 'Acesso total, sempre' } : linha(id, x.rotulo, p.perfis[id], 'Exceção do perfil')));
+  const conjuntos = p.conjuntos.map((c) => ({
+    ...linha(c.id, c.nome, { regras: c.regras }, 'Regra do conjunto'),
+    usam: [
+      ...Object.entries(p.perfis).filter(([, x]) => x.conjuntos.includes(c.id)).map(([id]) => `perfil ${rotulos[id]?.rotulo || id}`),
+      ...moradores.filter((m) => m.perfil !== 'admin' && p.moradores[m.id]?.conjuntos.includes(c.id)).map((m) => m.nome),
+    ],
+  }));
+  const pessoas = moradores.map((m) => {
+    if (m.perfil === 'admin') return { id: m.id, nome: m.nome, nivel: 'controlar', de: `Perfil ${rotulos.admin.rotulo}` };
+    if (p.moradores[m.id]) return linha(m.id, m.nome, p.moradores[m.id], 'Regra só deste morador');
+    return { id: m.id, nome: m.nome, nivel: nivel(p, m, item), de: `Perfil ${rotulos[m.perfil]?.rotulo || 'desconhecido'}` };
+  });
+  return { perfis, conjuntos, moradores: pessoas };
 }

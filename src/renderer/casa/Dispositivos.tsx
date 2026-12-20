@@ -1,8 +1,10 @@
-// Dispositivos: os aparelhos em blocos, que ligam e desligam; cada morador vê os dele. Nada de clicar e
-// segurar: cada ação tem o seu botão, sempre à vista.
+// Dispositivos: os aparelhos em blocos; cada morador vê os dele. Clicar no bloco abre a página do aparelho; a
+// chave e os botões, sempre à vista, comandam.
 import { useEffect, useRef, useState } from 'react';
-import { Icone, Msg } from '../comum';
-import { ACIONAVEIS, LIGA_DESLIGA, PETS, iconeDe, ligado, podeComandar, textoEstado, type Item } from './aparelhos';
+import { Carregando, Icone, Msg } from '../comum';
+import Aparelho from './Aparelho';
+import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
+import Comando from './Comando';
 import { useCasa } from './loja';
 import PainelLuz from './PainelLuz';
 import PainelPet from './PainelPet';
@@ -15,24 +17,12 @@ const GRUPOS: [string, (i: Item) => boolean][] = [
   ['Sensores', (i) => ['sensor', 'binary_sensor'].includes(i.dominio)],
 ];
 
-function textoDoBloco(i: Item) {
-  let sub = textoEstado(i);
-  if (i.dominio === 'sensor' && i.disponivel) {
-    const n = Number(i.estado);
-    sub = `${i.estado !== '' && Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : i.estado} ${i.unidade}`.trim();
-  }
-  // Fechadura que só abre na porta: o estado não diz nada; mostra a bateria e o que mais tiver.
-  if (i.naPorta && i.disponivel) sub = (i.info || []).join(' · ') || '—';
-  if (i.nivel === 'ver' && ACIONAVEIS.includes(i.dominio)) sub += ' · só ver';
-  if (i.dominio === 'light' && ligado(i) && i.luz?.brilho) sub += ` · ${i.luz.brilho}%`;
-  return sub;
-}
-
-export default function Dispositivos() {
+export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (nome: string) => void }) {
   const casa = useCasa();
   // Por tipo (como no mordomo) ou por cômodo; a escolha fica guardada neste computador.
   const [agrupar, setAgrupar] = useState(() => (localStorage.getItem('casa.agrupar') === 'comodo' ? 'comodo' : 'tipo'));
   const [organizando, setOrganizar] = useState(false);
+  const [aberto, abrir] = useState(''); // o aparelho da página aberta
   const [luz, abrirLuz] = useState('');
   const [pet, abrirPet] = useState('');
   const botaoOrganizar = useRef<HTMLButtonElement>(null);
@@ -43,6 +33,26 @@ export default function Dispositivos() {
   const grupos: [string, Item[]][] = por === 'comodo' ? casa.comodos.map((c) => [c.nome, c.ids.flatMap((id) => casa.itens.get(id) || [])]) : GRUPOS.map(([nome, eh]) => [nome, itens.filter(eh)]);
   const comItens = grupos.filter(([, l]) => l.length);
   const n = casa.escondidos.length;
+
+  const naPagina = casa.itens.get(aberto);
+  const noMenu = naPagina?.nome || '';
+  useEffect(() => {
+    abriu(noMenu);
+    return () => abriu('');
+  }, [noMenu, abriu]);
+  const voltaVista = useRef(volta);
+  useEffect(() => {
+    if (voltaVista.current !== volta) voltar(); // Dispositivos de novo, na lateral
+    voltaVista.current = volta;
+  }, [volta]);
+  // De volta à lista: no bloco de onde a pessoa saiu.
+  const lista = useRef<HTMLDivElement>(null);
+  const focar = useRef('');
+  useEffect(() => {
+    if (!focar.current || !lista.current) return;
+    lista.current.querySelector<HTMLElement>(`[data-id="${CSS.escape(focar.current)}"] .bloco-acao`)?.focus();
+    focar.current = '';
+  });
 
   // O aparelho do painel aberto saiu da casa: o painel fecha.
   useEffect(() => {
@@ -58,35 +68,44 @@ export default function Dispositivos() {
     await casa.esconder(id, sim);
     botaoOrganizar.current?.focus();
   };
-  const acionar = (i: Item) => {
-    if (PETS.includes(i.dominio)) return abrirPet(i.id);
-    if (i.dominio === 'lock' && i.estado === 'locked' && !confirm('Destrancar a porta?')) return;
-    casa.comandar(i.id);
+  const voltar = () => {
+    focar.current = aberto;
+    abrir('');
   };
+  const comando = (i: Item) => <Comando item={i} ajustarLuz={() => abrirLuz(i.id)} abrirPet={() => abrirPet(i.id)} />;
 
   const bloco = (original: Item) => {
     const i = casa.visto(original);
-    const on = ligado(i);
-    const ehPet = PETS.includes(i.dominio);
-    // Pote e caixa abrem o painel até para quem só vê: as informações estão lá.
-    const pode = !organizar && (podeComandar(i) || ehPet);
     const comodo = por === 'tipo' && i.comodo ? casa.comodos.find((c) => c.id === i.comodo)?.nome : '';
     const miolo = <><Icone nome={iconeDe(i)} /><span className="bloco-texto"><span className="nome">{i.nome}</span><span className="estado">{textoDoBloco(i)}{comodo && ` · ${comodo}`}</span></span></>;
     return (
-      <div key={i.id} className={`bloco ${on ? 'ligado' : ''} ${i.disponivel ? '' : 'indisponivel'} ${casa.esperando.has(i.id) ? 'esperando' : ''}`} data-id={i.id}>
-        {pode
-          ? <button className="bloco-acao" title={i.nome} aria-pressed={LIGA_DESLIGA.includes(i.dominio) ? on : undefined} aria-haspopup={ehPet ? 'dialog' : undefined} onClick={() => acionar(original)}>{miolo}</button>
-          : <div className="bloco-acao" title={i.nome}>{miolo}</div>}
-        {pode && i.luz && (i.luz.regula || i.luz.temp || i.luz.cor) && <button className="bloco-ajustes" title="Brilho e cor" aria-label={`Brilho e cor de ${i.nome}`} onClick={() => abrirLuz(i.id)}><Icone nome="ajustes" /></button>}
-        {organizar && !ehPet && <button className="bloco-ajustes bloco-esconder" aria-label={`Esconder ${i.nome}`} onClick={() => esconder(i.id, true)}>Esconder</button>}
+      <div key={i.id} className={`bloco ${ligado(i) ? 'ligado' : ''} ${i.disponivel ? '' : 'indisponivel'} ${casa.esperando.has(i.id) ? 'esperando' : ''}`} data-id={i.id}>
+        {organizar ? <div className="bloco-acao" title={i.nome}>{miolo}</div> : <button className="bloco-acao" title={i.nome} onClick={() => abrir(i.id)}>{miolo}</button>}
+        {!organizar && comando(original)}
+        {organizar && !PETS.includes(i.dominio) && <button className="bloco-ajustes bloco-esconder" aria-label={`Esconder ${i.nome}`} onClick={() => esconder(i.id, true)}>Esconder</button>}
       </div>
     );
   };
+  const paineis = (
+    <>
+      {casa.itens.has(luz) && <PainelLuz key={luz} id={luz} fechar={() => abrirLuz('')} />}
+      {casa.itens.has(pet) && <PainelPet key={pet} id={pet} fechar={() => abrirPet('')} />}
+    </>
+  );
 
+  if (casa.lendo) return <div className="tela" data-tela="dispositivos"><Carregando /></div>;
+  if (naPagina) {
+    return (
+      <div className="tela subpagina" data-tela="dispositivos" key="aparelho">
+        <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} abrirPet={() => abrirPet(naPagina.id)} />
+        {paineis}
+      </div>
+    );
+  }
   return (
-    <div className="tela" data-tela="dispositivos">
+    <div className="tela" data-tela="dispositivos" key="lista" ref={lista}>
       <h2>Dispositivos</h2>
-      <p className="sub">Clique num bloco para ligar ou desligar.</p>
+      <p className="sub">Clique num aparelho para ver os detalhes{casa.admin && ' e quem tem acesso'}. A chave liga e desliga.</p>
       <Msg m={casa.msg} />
       {temComodos && <div className="agrupar"><span className="sub">Agrupar por</span>{[['tipo', 'Tipo'], ['comodo', 'Cômodo']].map(([id, nome]) => <button key={id} className={por === id ? 'ativo' : ''} onClick={() => escolherGrupo(id)}>{nome}</button>)}</div>}
       {casa.admin && (
@@ -107,8 +126,7 @@ export default function Dispositivos() {
           ))}
         </div></section>
       )}
-      {casa.itens.has(luz) && <PainelLuz key={luz} id={luz} fechar={() => abrirLuz('')} />}
-      {casa.itens.has(pet) && <PainelPet key={pet} id={pet} fechar={() => abrirPet('')} />}
+      {paineis}
     </div>
   );
 }

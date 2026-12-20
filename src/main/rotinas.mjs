@@ -33,7 +33,7 @@ function opcoesDaCasa({ estados, registro, aparelhos, areas }, perfis) {
         nome: String(r?.name || deFechadura || e.attributes?.friendly_name || e.entity_id).trim(),
         comodo: area.get(r?.area_id || d?.area_id) || '',
         unidade: e.attributes?.unit_of_measurement || '',
-        fora: Boolean(r?.hidden_by || r?.entity_category) || ['backup', 'sun'].includes(r?.platform),
+        fora: Boolean(r?.hidden_by || r?.entity_category) || ['backup', 'sun'].includes(r?.platform) || r?.unique_id === 'solar_casa_dados',
         acoes: Object.entries(acoesDe(e.entity_id, e.attributes?.device_class)).map(([id, [nome]]) => ({ id, nome })),
         estados: Object.entries(estadosDe(e)).map(([id, nome]) => ({ id, nome })),
       };

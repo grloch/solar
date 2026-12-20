@@ -19,6 +19,7 @@ const fingir = (canal, resposta) => {
 };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
+  fingir('rede:procurar', []);
   fingir('licenca:ler', { nome: 'Casa da Ana', validade: null });
   fingir('ambiente:detectar', { pronto: true, docker: '27', compose: '2', arquitetura: 'x86_64' });
   await espera(2500);
@@ -36,6 +37,8 @@ app.whenReady().then(async () => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(valor)});
       el.dispatchEvent(new Event('input', { bubbles: true }));`);
 
+  await salvar('0-rede');
+  await clicar('#rede-instalar');
   await salvar('1-chave');
   await clicar('#chave-seguir', 1200);
   await salvar('2-destino');

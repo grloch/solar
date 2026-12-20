@@ -81,3 +81,17 @@ export const podeComandar = (i: Item) => ACIONAVEIS.includes(i.dominio) && i.dis
 const ICONE_DO_TIPO: Record<string, NomeIcone> = { light: 'lampada', switch: 'tomada', input_boolean: 'tomada', fan: 'vento', climate: 'vento', lock: 'cadeado', cover: 'porta', media_player: 'som', vacuum: 'robo', scene: 'play', script: 'play', pote: 'comida', caixa: 'pata' };
 export const iconeDe = (i: { dominio: string; classe?: string }): NomeIcone =>
   i.classe === 'battery' ? 'bateria' : ABERTURAS.includes(i.classe || '') ? 'porta' : ICONE_DO_TIPO[i.dominio] || 'sensor';
+
+// O estado com os detalhes que cabem embaixo do nome.
+export function textoDoBloco(i: Item) {
+  let sub = textoEstado(i);
+  if (i.dominio === 'sensor' && i.disponivel) {
+    const n = Number(i.estado);
+    sub = `${i.estado !== '' && Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : i.estado} ${i.unidade}`.trim();
+  }
+  // Fechadura que só abre na porta: o estado não diz nada; mostra a bateria e o que mais tiver.
+  if (i.naPorta && i.disponivel) sub = (i.info || []).join(' · ') || '—';
+  if (i.nivel === 'ver' && ACIONAVEIS.includes(i.dominio)) sub += ' · só ver';
+  if (i.dominio === 'light' && ligado(i) && i.luz?.brilho) sub += ` · ${i.luz.brilho}%`;
+  return sub;
+}

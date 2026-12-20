@@ -1,10 +1,10 @@
 // A instalação, um passo por vez: chave, onde, casa, serviços e instalar.
 import { useEffect, useRef, useState } from 'react';
 import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
-import { Msg } from './comum';
+import { Carregando, Msg } from './comum';
 import { SEM_MENSAGEM, chamar, limparErro, useEvento, useMensagem, type Estado, type Mensagem, type Resposta } from './solar';
 
-const PASSOS = [['licenca', 'Chave'], ['destino', 'Onde'], ['casa', 'Casa'], ['chaves', 'Serviços'], ['instalar', 'Instalar']];
+const PASSOS = [['rede', 'Rede'], ['licenca', 'Chave'], ['destino', 'Onde'], ['casa', 'Casa'], ['chaves', 'Serviços'], ['instalar', 'Instalar']];
 const DICA_LOCAL: Record<string, string> = {
   win32: 'Windows: roda no Ubuntu do WSL (o Solar ajuda a instalar).',
   darwin: 'Mac: precisa do Docker Desktop ou do Colima.',
@@ -67,8 +67,72 @@ export function Registro({ texto }: { texto: string }) {
   return <pre className="registro" ref={ref}>{texto}</pre>;
 }
 
+// Passo 0: já existe um Solar na rede? Então este computador só se conecta a ele: sem chave e sem instalar.
+interface CasaNaRede {
+  id: string;
+  casa: string;
+  urls: string[];
+}
+function NaRede({ pronto, instalar }: { pronto: () => void; instalar: () => void }) {
+  const [casas, setCasas] = useState<CasaNaRede[] | null>(null);
+  const [endereco, setEndereco] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [msg, avisar] = useMensagem();
+  const procurar = async () => {
+    setCasas(null);
+    avisar();
+    const achadas = await chamar<CasaNaRede[]>('rede:procurar').catch((e) => {
+      avisar(limparErro(e), 'erro');
+      return [];
+    });
+    setCasas(achadas);
+  };
+  useEffect(() => void procurar(), []);
+  const conectar = async (onde: string) => {
+    setOcupado(true);
+    avisar('Conectando...');
+    const r = await chamar('rede:conectar', onde).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
+    setOcupado(false);
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    pronto();
+  };
+  const achou = Boolean(casas?.length);
+  const onde = (c: CasaNaRede) => new URL(c.urls[0]).hostname;
+  return (
+    <section className="passo" data-passo="rede">
+      <h2>{!casas ? 'Procurando um Solar na sua rede' : achou ? 'A sua rede já tem um Solar' : 'Nenhum Solar na sua rede'}</h2>
+      <p>{!casas ? 'Se outro computador ou um Raspberry já cuida da casa, este aqui só se conecta a ele.' : achou ? 'Não precisa instalar de novo, nem de chave: conecte e entre com o seu usuário de morador.' : 'Dá para instalar uma casa nova neste computador ou num aparelho da rede. Para isso, você precisa da chave da casa.'}</p>
+      {!casas && <Carregando />}
+      {casas?.map((c) => (
+        <div key={c.id} className="cartao-casa" data-casa={c.id}>
+          <span><b>{c.casa}</b><small>{onde(c) === 'localhost' ? 'Neste computador' : onde(c)}</small></span>
+          <button className="primario" disabled={ocupado} onClick={() => conectar(c.urls[0])}>Conectar</button>
+        </div>
+      ))}
+      {casas && (
+        <details className="grupo">
+          <summary>{achou ? 'Outras opções' : 'A casa já tem um Solar e ele não apareceu?'}</summary>
+          <p className="sub">Confira se o Solar que cuida da casa está aberto e atualizado. Se souber o endereço do aparelho onde ela roda, digite aqui.</p>
+          <form className="criar" onSubmit={(e) => { e.preventDefault(); conectar(endereco); }}>
+            <input id="rede-endereco" aria-label="Endereço da casa" placeholder="192.168.0.50" spellCheck={false} value={endereco} onChange={(e) => setEndereco(e.target.value)} />
+            <button id="rede-conectar" disabled={ocupado}>Conectar</button>
+          </form>
+          {achou && <p className="sub">Trocou o computador que cuidava da casa? <button id="rede-assumir" className="link" onClick={instalar}>Cuidar dela a partir deste</button>. Precisa da chave, e a casa continua no mesmo aparelho.</p>}
+        </details>
+      )}
+      <Msg m={msg} />
+      {casas && (
+        <div className="acoes">
+          <button id="rede-procurar" disabled={ocupado} onClick={procurar}>Procurar de novo</button>
+          {!achou && <button id="rede-instalar" className="primario" disabled={ocupado} onClick={instalar}>Instalar uma casa nova</button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Instalador({ estado, icone, pronto }: { estado: Estado; icone: string; pronto: () => void }) {
-  const [passo, irPara] = useState('licenca');
+  const [passo, irPara] = useState('rede');
   const n = PASSOS.findIndex(([p]) => p === passo);
   const voltar = () => irPara(PASSOS[Math.max(0, n - 1)][0]);
 
@@ -176,13 +240,15 @@ export default function Instalador({ estado, icone, pronto }: { estado: Estado; 
         <ol className="passos">{PASSOS.map(([id, nome], j) => <li key={id} className={j < n ? 'feito' : j === n ? 'atual' : ''}>{nome}</li>)}</ol>
       </header>
 
+      {passo === 'rede' && <NaRede pronto={pronto} instalar={() => irPara('licenca')} />}
+
       {passo === 'licenca' && (
         <section className="passo" data-passo="licenca">
           <h2>Chave da casa</h2>
           <p>Cada casa tem a sua chave. Cole aqui a chave que você recebeu.</p>
           <textarea id="chave" rows={3} placeholder="SOLAR-..." spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} />
           <Msg m={chaveMsg} />
-          <div className="acoes"><button id="chave-seguir" className="primario" onClick={conferirChave}>Conferir e seguir</button></div>
+          <div className="acoes"><button onClick={voltar}>Voltar</button><button id="chave-seguir" className="primario" onClick={conferirChave}>Conferir e seguir</button></div>
         </section>
       )}
 

@@ -60,7 +60,7 @@ const man = JSON.parse(fs.readFileSync(path.join(raiz, 'pacote', 'solar.json'), 
 ok(man.preservar.every((p) => fs.existsSync(path.join(raiz, 'pacote', p))), 'pacote: arquivos preservados existem');
 
 // 6. Permissões: o Administrador nunca perde o acesso total; perfis criados valem como os de fábrica.
-const { limparPermissoes, perfisDaCasa, nivel } = await import(new URL('../src/main/permissoes.mjs', import.meta.url));
+const { limparPermissoes, perfisDaCasa, nivel, acessoDoAparelho } = await import(new URL('../src/main/permissoes.mjs', import.meta.url));
 const { mesclar } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
 const luz = { id: 'light.sala', comodo: 'sala' };
 const perm = limparPermissoes({
@@ -71,6 +71,17 @@ const perm = limparPermissoes({
 ok(!perm.perfis.admin && nivel(perm, { id: 'a1', perfil: 'admin' }, luz) === 'controlar', 'permissões: administrador sempre controla tudo');
 ok(nivel(perm, { id: 'b2', perfil: 'diarista-1' }, luz) === 'controlar' && nivel(perm, { id: 'b2', perfil: 'diarista-1' }, { id: 'lock.porta' }) === 'oculto', 'permissões: perfil criado recebe só o do conjunto');
 ok(nivel(perm, { id: 'c3', perfil: 'sumiu' }, luz) === 'oculto', 'permissões: perfil desconhecido não vê nada');
+{
+  // A página do aparelho: o mesmo nível que o programa aplica, e de onde ele vem.
+  const gente = [{ id: 'a1', nome: 'Ana', perfil: 'admin' }, { id: 'b2', nome: 'Bia', perfil: 'diarista-1' }, { id: 'd4', nome: 'Davi', perfil: 'visita' }];
+  const com = { ...perm, moradores: { ...perm.moradores, d4: { conjuntos: ['sala', 'nada'], regras: { 'light.sala': 'ver' } } } };
+  const a = acessoDoAparelho(com, gente, luz, 'Sala');
+  ok(a.moradores.every((m) => m.nivel === nivel(com, gente.find((g) => g.id === m.id), luz)), 'acesso: os moradores com o nível que vale');
+  const por = (l, id) => a[l].find((x) => x.id === id);
+  ok(por('perfis', 'admin').nivel === 'controlar' && por('perfis', 'diarista-1').de === 'Conjunto Sala (cômodo Sala)', 'acesso: perfil diz de qual conjunto vem');
+  ok(por('moradores', 'd4').nivel === 'ver' && por('moradores', 'd4').de === 'Regra só deste morador (este aparelho)', 'acesso: regra própria do morador vence o conjunto');
+  ok(por('conjuntos', 'sala').usam.join() === 'perfil Diarista,Davi' && por('conjuntos', 'nada').nivel === 'oculto', 'acesso: conjuntos e quem usa');
+}
 ok(perfisDaCasa(perm)['diarista-1'].soRedeDeCasa === true && perfisDaCasa(perm)['diarista-1'].grupoHa === 'system-users', 'permissões: perfil criado nunca é administrador na central');
 const recusa = (p, casa) => { try { limparPermissoes(p, casa); return false; } catch { return true; } };
 ok(recusa({ perfis: {} }, [{ nome: 'Ana', perfil: 'diarista-1' }]), 'permissões: perfil em uso não pode ser apagado');
@@ -177,6 +188,33 @@ ok(!tela.lugaresDo({ luzes: varios('light') }), 'tela: pacote antigo na casa seg
 ok(tela.moverPonta('ate', 1330, 1320) === 1350 && tela.moverPonta('ate', 0, 10) === 40 && tela.moverPonta('de', 1440, 1380) === 1435 && tela.horaGravada(1440) === '23:59:59', 'tela: as pontas do horário nunca se encostam');
 const comLuz = tela.mudarCampo(casaTela, tela.rotinaVazia(), 'faz.0.id', 'light.a');
 ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudarCampo(casaTela, comLuz, 'faz.0.id', 'switch.tv').faz[0].brilho, 'tela: trocar o aparelho limpa o que não serve');
+
+// 11. A casa na rede: achar, conectar sem instalar de novo, e nunca mexer na casa de outro aparelho.
+{
+  const http = await import('node:http');
+  const rede = await import(new URL('../src/main/rede.mjs', import.meta.url));
+  const { rodar } = await import(new URL('../src/main/executor.mjs', import.meta.url));
+  const cfg = { casaId: 'casa-1', casa: 'Casa {{ x }} "y"', assistente: 'Aurora' };
+  const ouvindo = (s) => new Promise((ok2) => (s.listening ? ok2() : s.once('listening', ok2)));
+  const s = http.createServer((q, r) => r.end(q.url === '/local/solar.json' ? rede.textoAnuncio(cfg, '1') : '{}')).listen(0, '127.0.0.1');
+  await ouvindo(s);
+  const porta = s.address().port;
+  const achadas = await rede.procurarCasas({ hosts: ['127.0.0.1', 'localhost'], porta });
+  ok(achadas.length === 1 && achadas[0].casa === cfg.casa && achadas[0].urls.length === 2 && !JSON.stringify(achadas).includes('casa-1'), 'rede: a mesma casa em dois endereços aparece uma vez, sem o número da licença');
+  ok((await rede.mesmoLugar(achadas[0], { tipo: 'local' })) && !(await rede.mesmoLugar({ urls: ['http://10.9.8.7:8123'] }, { tipo: 'local' })) && !(await rede.mesmoLugar({ urls: ['http://10.9.8.7:8123'] }, { tipo: 'ssh', host: '10.9.8.6' })) && (await rede.mesmoLugar({ urls: ['http://10.9.8.7:8123'] }, { tipo: 'ssh', host: '10.9.8.7' })), 'rede: só instala por cima da própria casa');
+  const ponte = rede.repassar('127.0.0.1', 0, porta);
+  await ouvindo(ponte);
+  ok((await rede.casaEm(`127.0.0.1:${ponte.address().port}`)).id === achadas[0].id, 'rede: o repasse do Windows leva até a central');
+  rede.fecharParaRede();
+  s.close();
+  s.closeAllConnections();
+  ok(['{', '{"solar":1,"id":"x","casa":"a"}', '<html>'].every((t) => !rede.conferirAnuncio(t)), 'rede: anúncio estranho é ignorado');
+  ok(rede.urlDigitada('10.0.0.5') === 'http://10.0.0.5:8123' && rede.urlDigitada('casa.local:8124/') === 'http://casa.local:8124', 'rede: endereço digitado');
+  const yaml = rede.pacoteDosDados(cfg, [{ id: 'a', nome: 'Ana', perfil: 'admin', pessoa: 'ana', ha_user_id: 'u', telegram_token: 'SEGREDO', usuario_ha: 'ana' }], { conjuntos: [] });
+  const dados = rede.lerDados({ attributes: { dados: /dados: "(.*)"/.exec(yaml)[1] } });
+  ok(dados.casa === cfg.casa && dados.moradores[0].nome === 'Ana' && !/SEGREDO|usuario_ha/.test(JSON.stringify(dados)) && !yaml.includes('{{'), 'rede: os dados publicados não levam segredos');
+  ok((await rodar({ tipo: 'rede' }, 'echo oi')).codigo === -1, 'rede: nenhum comando roda na casa de outro aparelho');
+}
 
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);

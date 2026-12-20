@@ -22,6 +22,8 @@ function comando(destino, script) {
 
 // Roda um script no destino. aoSair(linha) recebe a saída aos poucos (para o registro da instalação).
 export function rodar(destino, script, { entrada, aoSair, tempo = 0 } = {}) {
+  // Casa de outro aparelho da rede (rede.mjs): este Solar só a usa, nunca mexe nos contêineres nem nos arquivos.
+  if (destino?.tipo === 'rede') return Promise.resolve({ codigo: -1, saida: '', erro: 'A casa roda em outro aparelho. Isso se faz no Solar que cuida dela.' });
   const [cmd, args] = comando(destino, script);
   return new Promise((resolve) => {
     let saida = '';

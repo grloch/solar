@@ -3,6 +3,7 @@
 // interface do HA fica em "Avançado".
 import { lerConfig, lerSegredos, salvarConfig } from './config.mjs';
 import { renovarCasa } from './ha.mjs';
+import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
 const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
@@ -17,7 +18,7 @@ let id = 0;
 const pendentes = new Map();
 const estados = new Map();
 const comodoDe = new Map(); // entity_id -> área (para as permissões por cômodo)
-let avisos = { mudou: () => {}, precisaEntrar: () => {}, reconectou: () => {} };
+let avisos = { mudou: () => {}, precisaEntrar: () => {}, reconectou: () => {}, dados: () => {} };
 let jaConectou = false; // a primeira conexão não é "reconexão"
 let recusado = false; // a central pediu a senha: o vigia espera o morador entrar de novo
 let vigia = null;
@@ -51,6 +52,7 @@ async function conferir() {
   }
 }
 function repassar(e) {
+  if (e.entity_id === SENSOR_DADOS) return avisos.dados();
   const dono = donoDe.get(e.entity_id);
   if (dono && estados.get(dono)) repassar(estados.get(dono)); // bateria mudou: atualiza o cartão da porta
   if (MOSTRAR.includes(dominio(e.entity_id)) || dominio(e.entity_id) === 'person') avisos.mudou({ ...resumo(e), comodo: comodoDe.get(e.entity_id) || '' });
@@ -91,6 +93,7 @@ async function conectar() {
     const c = lerConfig();
     if (!c?.instalado || !c.haUrl) throw new Error('A casa ainda não foi instalada.');
     const { refresh_token } = lerSegredos();
+    if (ehRede(c) && !c.sessao) throw new Error('Entre com o seu usuário.'); // o acesso aqui é o de quem entrou
     let acesso = null;
     if (refresh_token) {
       acesso = await renovarCasa(c, refresh_token).catch((e) => {
@@ -253,7 +256,7 @@ export async function painel() {
     if (!MOSTRAR.includes(dom)) continue;
     const r = porEntidade.get(e.entity_id);
     if (r && (r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
-    if (r && (INTERNAS.includes(r.platform) || r.unique_id === 'solar_casa_vazia')) continue; // coisas da própria central
+    if (r && (INTERNAS.includes(r.platform) || ['solar_casa_vazia', 'solar_casa_dados'].includes(r.unique_id))) continue; // coisas da própria central
     if (r?.hidden_by) {
       if (r.hidden_by === 'user') escondidos.push({ id: e.entity_id, nome: resumo(e, r).nome, dominio: dom });
       continue;
@@ -275,6 +278,12 @@ export async function painel() {
     return ref && !d.disabled_by && d.entry_type !== 'service' ? [{ ref: String(ref), nome: nomeDoAparelho.get(d.id).trim(), comodo: c?.id || '', comodoNome: c?.nome || '' }] : [];
   });
   return { moradores: moradores.sort(ordenar), comodos: lista2, escondidos: escondidos.sort(ordenar), daTuya };
+}
+
+// Os moradores e as permissões que a casa publica para os outros Solar (rede.mjs).
+export async function dadosDaCasa() {
+  await conectar();
+  return lerDados((await chamar({ type: 'get_states' })).find((e) => e.entity_id === SENSOR_DADOS));
 }
 
 // Esconde (ou mostra de novo) um item em Dispositivos. Fica na central: vale em todo Solar da casa e

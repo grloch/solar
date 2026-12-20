@@ -1,7 +1,7 @@
 // Moradores: cada um com o seu mordomo, perfil e celular.
 import { useEffect, useState } from 'react';
-import { Msg } from './comum';
-import { chamar, useMensagem, type Resposta } from './solar';
+import { Carregando, Msg } from './comum';
+import { chamar, limparErro, useMensagem, type Resposta } from './solar';
 
 interface CampoMorador {
   chave: string;
@@ -68,13 +68,14 @@ export default function Moradores() {
     setCampos(r.campos);
     setCartoes(r.moradores.map((m) => cartaoDe(r.campos, m)));
   };
-  useEffect(() => void chamar<Lista>('moradores:ler').then(receber), []);
+  useEffect(() => void chamar<Lista>('moradores:ler').then(receber, (e) => avisar(limparErro(e), 'erro')), [avisar]);
   const salvar = async () => {
     avisar('Salvando...');
     const r = await chamar<Resposta & Lista>('moradores:salvar', cartoes.map((c) => ({ id: c.original.id || undefined, ...c.valores })));
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) receber(r);
   };
+  if (!campos.length) return <div className="tela" data-tela="moradores">{msg.texto ? <Msg m={msg} /> : <Carregando />}</div>;
   return (
     <div className="tela" data-tela="moradores">
       <h2>Moradores</h2>

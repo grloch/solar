@@ -11,6 +11,7 @@ export interface Previsao {
 }
 interface Painel extends Resposta {
   admin?: boolean;
+  rede?: boolean;
   escondidos?: Item[];
   moradores: { id: string; nome: string; emCasa: boolean }[];
   comodos: Comodo[];
@@ -25,6 +26,7 @@ class LojaCasa {
   moradores: Painel['moradores'] = [];
   escondidos: Item[] = [];
   admin = false;
+  rede = false; // a casa é cuidada por outro Solar
   carregada = false;
   msg: Mensagem = SEM_MENSAGEM;
   tempo: Previsao | null = null;
@@ -38,6 +40,11 @@ class LojaCasa {
   private esperado = new Map<string, { estado: string; ate: number }>();
   private semCartao = new Set<string>();
   private recarga: ReturnType<typeof setTimeout> | undefined;
+
+  // Ainda sem a primeira resposta da casa (com erro, a mensagem aparece no lugar).
+  get lendo() {
+    return !this.carregada && !this.msg.texto;
+  }
 
   assinar = (tela: () => void) => {
     this.telas.add(tela);
@@ -99,7 +106,7 @@ class LojaCasa {
   }
 
   async carregar() {
-    const r = await chamar<Painel>('casa:painel');
+    const r = await chamar<Painel>('casa:painel').catch((e) => ({ ok: false, mensagem: limparErro(e) }) as Painel);
     this.carregada = r.ok;
     this.itens = new Map(r.ok ? r.comodos.flatMap((c) => c.itens.map((i) => [i.id, i] as const)) : []);
     if (!r.ok) {
@@ -108,6 +115,7 @@ class LojaCasa {
     }
     this.escondidos = r.escondidos || [];
     this.admin = Boolean(r.admin);
+    this.rede = Boolean(r.rede);
     this.moradores = r.moradores;
     this.comodos = r.comodos.map((c) => ({ id: c.id, nome: c.nome, ids: c.itens.map((i) => i.id) }));
     this.avisar();

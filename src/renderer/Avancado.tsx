@@ -1,14 +1,16 @@
 // Status e o que fica em Avançado: a central, as chaves, a licença e a documentação.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
-import { Msg } from './comum';
+import { Carregando, Msg } from './comum';
 import { Registro } from './Instalador';
-import { chamar, useEvento, useMensagem, type Estado, type Resposta } from './solar';
+import { chamar, limparErro, useEvento, useMensagem, type Estado, type Resposta } from './solar';
 
 // A interface da central (Home Assistant), para quem precisa de mais. É uma vista do próprio programa, que ele
 // desenha por cima desta área: a tela só diz onde.
 export function Avancado({ visivel, faixa }: { visivel: boolean; faixa: string }) {
   const area = useRef<HTMLDivElement>(null);
+  const [pronta, setPronta] = useState(false);
+  useEvento('vista:pronta', () => setPronta(true));
   const posicionar = useCallback(() => {
     const r = area.current!.getBoundingClientRect();
     if (r.width) chamar('vista:mostrar', 'ha', { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
@@ -24,7 +26,7 @@ export function Avancado({ visivel, faixa }: { visivel: boolean; faixa: string }
   }, [visivel, posicionar]);
   useEffect(() => void (visivel && posicionar()), [faixa]); // a faixa de avisos empurra a área
   useEvento('janela:redimensionou', () => visivel && posicionar());
-  return <div className="tela cheia" data-tela="avancado"><div ref={area} className="area-vista" /></div>;
+  return <div className="tela cheia" data-tela="avancado"><div ref={area} className="area-vista">{!pronta && <Carregando />}</div></div>;
 }
 
 interface Servico {
@@ -40,7 +42,7 @@ export function Status() {
   const [ocupado, setOcupado] = useState('');
   const carregar = useCallback(async () => {
     setServicos(null);
-    const r = await chamar<{ erro?: string; servicos?: Servico[] }>('pilha:status');
+    const r = await chamar<{ erro?: string; servicos?: Servico[] }>('pilha:status').catch((e) => ({ erro: limparErro(e), servicos: [] }));
     setErro(r.erro || '');
     setServicos(r.servicos || []);
   }, []);
@@ -59,6 +61,7 @@ export function Status() {
     setLogs((l) => l + (r.ok ? '\nPronto.\n' : `\nErro: ${r.mensagem}\n`));
     carregar();
   };
+  if (!servicos && logs === null) return <div className="tela" data-tela="status"><Carregando /></div>;
   return (
     <div className="tela" data-tela="status">
       <h2>Status</h2>
@@ -90,13 +93,14 @@ export function Status() {
 export function Chaves() {
   const env = useCamposEnv('preencha em Moradores');
   const [msg, avisar] = useMensagem();
-  useEffect(() => void env.carregar(), [env.carregar]);
+  useEffect(() => void env.carregar().catch((e) => avisar(limparErro(e), 'erro')), [env.carregar, avisar]);
   const salvar = async () => {
     avisar('Salvando...');
     const r = await chamar('env:salvar', { colado: env.colado, valores: env.limpos() });
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) env.carregar();
   };
+  if (!env.campos.grupos.length) return <div className="tela" data-tela="chaves">{msg.texto ? <Msg m={msg} /> : <Carregando />}</div>;
   return (
     <div className="tela" data-tela="chaves">
       <h2>Chaves da casa</h2>
@@ -111,8 +115,9 @@ export function Chaves() {
 
 export function Docs() {
   const [url, setUrl] = useState('');
+  const [pronta, setPronta] = useState(false);
   useEffect(() => void chamar<string>('docs:url').then(setUrl), []);
-  return <div className="tela cheia" data-tela="docs">{url && <iframe title="Documentação" src={url} />}</div>;
+  return <div className="tela cheia" data-tela="docs">{!pronta && <Carregando />}{url && <iframe title="Documentação" src={url} hidden={!pronta} onLoad={() => setPronta(true)} />}</div>;
 }
 
 export function Sobre() {
@@ -124,19 +129,19 @@ export function Sobre() {
   const esquecer = async () => {
     if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
   };
+  const rede = c.destino?.tipo === 'rede';
+  if (!estado) return <div className="tela" data-tela="sobre"><Carregando /></div>;
   return (
     <div className="tela" data-tela="sobre">
       <h2>Licença e versão</h2>
-      {estado && (
-        <div className="caixa">
-          <p><b>Casa:</b> {c.casa} · <b>Assistente:</b> {c.assistente}</p>
-          <p><b>Onde roda:</b> {c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : 'este computador'} · <b>HA:</b> {c.haUrl}</p>
-          <p><b>Licença:</b> {l.mensagem || 'ainda não conferida'} {l.em && <small>({new Date(l.em).toLocaleString('pt-BR')})</small>}</p>
-          <p><b>Versão do Solar:</b> {estado.versao}</p>
-        </div>
-      )}
+      <div className="caixa">
+        <p><b>Casa:</b> {c.casa} · <b>Assistente:</b> {c.assistente}</p>
+        <p><b>Onde roda:</b> {rede ? 'outro aparelho da rede' : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : 'este computador'} · <b>HA:</b> {c.haUrl}</p>
+        {rede ? <p>Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações, chaves e licença ficam lá.</p> : <p><b>Licença:</b> {l.mensagem || 'ainda não conferida'} {l.em && <small>({new Date(l.em).toLocaleString('pt-BR')})</small>}</p>}
+        <p><b>Versão do Solar:</b> {estado.versao}</p>
+      </div>
       <div className="acoes esquerda">
-        <button onClick={async () => { await chamar('licenca:conferir'); carregar(); }}>Conferir a licença agora</button>
+        {!rede && <button onClick={async () => { await chamar('licenca:conferir'); carregar(); }}>Conferir a licença agora</button>}
         <button onClick={esquecer}>Esquecer esta casa</button>
       </div>
     </div>

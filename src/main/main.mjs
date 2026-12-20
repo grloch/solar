@@ -13,10 +13,11 @@ import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
-import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha, comWebSocket } from './ha.mjs';
-import { lerPermissoes, salvarPermissoes, nivel, TIPOS, perfisDaCasa } from './permissoes.mjs';
+import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
+import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, TIPOS, perfisDaCasa } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
+import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 
@@ -104,11 +105,13 @@ async function mostrarVista(qual, limites) {
   const config = lerConfig();
   if (!vista) {
     vista = new WebContentsView({ webPreferences: { partition: 'persist:casa', contextIsolation: true } });
+    vista.setBackgroundColor('#00000000'); // até a central desenhar, aparece o giro da tela, atrás
     vista.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
-    vista.webContents.on('did-finish-load', () => entrarSozinho());
+    vista.webContents.on('did-finish-load', () => { enviar('vista:pronta'); entrarSozinho(); });
   }
   janela.contentView.addChildView(vista);
   vista.setBounds(limites);
+  if (vistaAtual === qual || vista.webContents.getURL()) enviar('vista:pronta'); // já estava aberta
   if (vistaAtual !== qual) {
     vistaAtual = qual;
     if (qual === 'ha' && config?.haUrl) vista.webContents.loadURL(config.haUrl);
@@ -157,7 +160,7 @@ function pedirEntrada() {
 
 async function conferirLicenca() {
   const config = lerConfig();
-  if (!config?.instalado) return null;
+  if (!config?.instalado || rede.ehRede(config)) return null; // a licença é da casa, não de cada computador
   const r = await verificar(config);
   if (r.guardar) salvarConfig({ ultimaLista: r.guardar });
   const parado = r.estado === 'cortada' || r.estado === 'vencida';
@@ -187,7 +190,7 @@ function iniciarAtualizacao() {
 // Programa novo, casa com o pacote antigo: atualiza a casa sozinho (contêineres e configuração).
 async function atualizarCasaSePreciso() {
   const config = lerConfig();
-  if (!config?.instalado) return;
+  if (!config?.instalado || rede.ehRede(config)) return;
   const instalada = await pilha.versaoInstalada(config.destino);
   if (instalada === app.getVersion()) return;
   try {
@@ -206,6 +209,11 @@ let moradoresCache = null;
 let permissoesCache = null;
 async function contexto() {
   const c = lerConfig();
+  if (rede.ehRede(c) && !(moradoresCache && permissoesCache)) {
+    const d = await central.dadosDaCasa();
+    moradoresCache = d.moradores;
+    permissoesCache = d.permissoes;
+  }
   if (!moradoresCache) moradoresCache = await lerMoradores(c.destino);
   if (!permissoesCache) permissoesCache = await lerPermissoes(c.destino);
   const s = c?.sessao;
@@ -217,10 +225,13 @@ async function souAdmin() {
   if (!lerConfig()?.instalado) return true; // instalação: quem instala é o administrador
   return (await contexto()).eu?.perfil === 'admin';
 }
+// Conectado a uma casa da rede, o administrador faz daqui só o que passa pela central.
+const DE_LONGE = /^(rotinas:|dispositivos:acesso$|casa:esconder$)/;
 // Canal só de administrador.
 function soAdmin(canal, fn) {
   ipcMain.handle(canal, async (...a) => {
     if (!(await souAdmin())) throw new Error('Só um administrador pode fazer isso.');
+    if (rede.ehRede(lerConfig()) && !DE_LONGE.test(canal)) throw new Error('Isso se faz no Solar que cuida da casa.');
     return fn(...a);
   });
 }
@@ -282,11 +293,80 @@ ipcMain.handle('env:ler', (_e, texto) => {
   };
 });
 
+// ---------- Casa que já existe na rede ----------
+// Antes de instalar, o Solar procura outra casa do Solar na rede. Achou: conecta nela, sem chave e sem
+// instalar de novo; cada um entra com o login de morador.
+const soAntesDeInstalar = () => {
+  if (lerConfig()?.instalado) throw new Error('Este Solar já tem uma casa.');
+};
+ipcMain.handle('rede:procurar', () => {
+  soAntesDeInstalar();
+  return rede.procurarCasas();
+});
+ipcMain.handle('rede:conectar', async (_e, endereco) => {
+  soAntesDeInstalar();
+  try {
+    const a = await rede.casaEm(endereco);
+    salvarConfig({ instalado: true, casa: a.casa, assistente: '', haUrl: a.urls[0], haClientId: '', sessao: null, destino: { tipo: 'rede', id: a.id, url: a.urls[0] } });
+    acompanharRede();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// A casa da rede pode estar desligada (o Solar dela fechado) ou mudar de endereço: confere de tempos em tempos.
+let acompanhando = null;
+let noAr = null;
+let conferindoRede = false;
+async function conferirRede() {
+  const c = lerConfig();
+  if (conferindoRede || !rede.ehRede(c)) return;
+  conferindoRede = true;
+  try {
+    let ok = await responde(c.haUrl);
+    if (!ok) {
+      const url = (await rede.procurarCasas()).find((x) => x.id === c.destino.id)?.urls[0];
+      if (url && rede.ehRede(lerConfig())) {
+        salvarConfig({ haUrl: url, destino: { ...c.destino, url } });
+        central.desconectar();
+        ok = true;
+      }
+    }
+    if (ok !== noAr) enviar('casa:ligada', ok ? {} : { erro: 'ela não respondeu. O Solar que cuida da casa está aberto?' });
+    noAr = ok;
+  } finally {
+    conferindoRede = false;
+  }
+}
+function acompanharRede() {
+  clearInterval(acompanhando);
+  noAr = null;
+  acompanhando = setInterval(() => conferirRede().catch(() => {}), 30000);
+  return conferirRede();
+}
+// Os moradores e as permissões mudaram: publica para os outros Solar da casa.
+async function publicarDados() {
+  const c = lerConfig();
+  if (!c?.instalado || rede.ehRede(c)) return;
+  if (!(await rede.anunciar(c.destino, c, app.getVersion()))) return;
+  const { url, token } = await acessoAdmin();
+  await integ.api(url, token, 'services/template/reload', {});
+}
+const abrirParaRede = () => {
+  const { destino } = lerConfig();
+  return rede.abrirParaRede(destino, pilha.portaHa(destino)).catch(() => {});
+};
+
 ipcMain.handle('instalar', async (_e, dados) => {
   const log = (t) => enviar('instalar:log', t);
   try {
+    for (const a of await rede.procurarCasas()) {
+      if (!(await rede.mesmoLugar(a, dados.destino))) throw new Error(`A rede já tem um Solar: "${a.casa}". Volte ao começo e conecte nele, em vez de instalar outro.`);
+    }
     const { lic } = await instalarCasa(dados, log, (id, estado, extra) => enviar('instalar:etapa', { id, estado, ...extra }));
     ultimoEstadoLicenca = lic.estado;
+    publicarDados().catch(() => {});
+    abrirParaRede();
     return { ok: true };
   } catch (e) {
     log(`\nErro: ${e.message}\n`);
@@ -318,6 +398,7 @@ soAdmin('moradores:ler', async () => {
 soAdmin('moradores:salvar', async (_e, daTela) => {
   const r = await salvarMoradoresCasa(daTela);
   moradoresCache = null;
+  publicarDados().catch(() => {});
   return r;
 });
 
@@ -347,7 +428,7 @@ ipcMain.handle('casa:painel', async () => {
     const painel = await painelDaCasa();
     const { p, eu } = await contexto();
     const admin = eu?.perfil === 'admin';
-    return { ok: true, admin, moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu), escondidos: admin ? painel.escondidos : [] };
+    return { ok: true, admin, rede: rede.ehRede(lerConfig()), moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu), escondidos: admin ? painel.escondidos : [] };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -412,6 +493,18 @@ ipcMain.handle('dispositivos:ler', async () => {
     return { ok: false, mensagem: e.message };
   }
 });
+// A página de um aparelho: quais perfis, conjuntos e moradores têm acesso a ele.
+soAdmin('dispositivos:acesso', async (_e, id) => {
+  try {
+    const { comodos } = await painelDaCasa();
+    const comodo = comodos.find((c) => c.itens.some((i) => i.id === id));
+    if (!comodo) return { ok: false, mensagem: 'Este aparelho não está mais na casa.' };
+    const { p } = await contexto();
+    return { ok: true, ...acessoDoAparelho(p, moradoresCache, comodo.itens.find((i) => i.id === id), comodo.nome) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 // ---------- Integrações: ligar os aparelhos de cada marca à central, pelo Solar ----------
 async function acessoAdmin() {
   const c = lerConfig();
@@ -429,11 +522,12 @@ const comErro = (fn) => async (...a) => {
 // ---------- Rotinas (blueprints do pacote, configurados pela tela) ----------
 soAdmin('rotinas:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
-  const { destino } = lerConfig();
-  const casa = await lerMoradores(destino);
-  if (await garantirGrupos(destino, casa)) await integ.api(url, token, 'services/group/reload', {}).catch(() => {});
+  const c = lerConfig();
+  const { p } = await contexto();
+  const casa = rede.ehRede(c) ? moradoresCache : await lerMoradores(c.destino);
+  if (!rede.ehRede(c) && (await garantirGrupos(c.destino, casa))) await integ.api(url, token, 'services/group/reload', {}).catch(() => {});
   // Perfis com alguém dentro, para escolher "ninguém do perfil em casa".
-  const perfis = Object.entries(perfisDaCasa(await lerPermissoes(destino))).map(([id, x]) => ({
+  const perfis = Object.entries(perfisDaCasa(p)).map(([id, x]) => ({
     id: `group.${grupoDoPerfil(id)}`,
     nome: x.rotulo,
     vazio: !casa.some((m) => m.perfil === id && m.pessoa),
@@ -558,6 +652,7 @@ soAdmin('permissoes:salvar', async (_e, novas) => {
     const casa = await lerMoradores(destino);
     const antes = perfisDaCasa(await lerPermissoes(destino));
     permissoesCache = await salvarPermissoes(destino, novas, casa);
+    publicarDados().catch(() => {});
     // "Só pela rede de casa" mudou num perfil em uso: os logins na central acompanham.
     const depois = perfisDaCasa(permissoesCache);
     if (casa.some((m) => antes[m.perfil]?.soRedeDeCasa !== depois[m.perfil]?.soRedeDeCasa)) {
@@ -578,18 +673,27 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
   try {
     const login = String(usuario || '').trim().toLowerCase();
     const tokens = await entrarComSenha(c.haUrl, login, senha || '');
-    const quem = await comWebSocket(c.haUrl, tokens.access_token, (ws) => ws({ type: 'auth/current_user' }));
-    moradoresCache = await lerMoradores(c.destino);
+    const daRede = rede.ehRede(c);
+    const { quem, dados } = await comWebSocket(c.haUrl, tokens.access_token, async (ws) => ({
+      quem: await ws({ type: 'auth/current_user' }),
+      dados: daRede && rede.lerDados((await ws({ type: 'get_states' })).find((e) => e.entity_id === rede.SENSOR_DADOS)),
+    }));
+    moradoresCache = daRede ? dados.moradores : await lerMoradores(c.destino);
+    if (daRede) {
+      permissoesCache = dados.permissoes;
+      salvarConfig({ casa: dados.casa, assistente: dados.assistente });
+    }
     const m = moradoresCache.find((x) => x.ha_user_id === quem.id) || moradoresCache.find((x) => (x.usuario_ha || '').toLowerCase() === login);
     if (!m && !quem.is_admin) throw new Error('Este login não é de nenhum morador da casa.');
     const perfil = m?.perfil || 'admin';
-    if (perfil === 'admin') {
+    const sessao = { moradorId: m?.id || '', nome: m?.nome || quem.name, perfil };
+    salvarConfig({ sessao });
+    // Casa da rede: cada um usa o próprio acesso. Na casa daqui, o do administrador vale para todos.
+    if (perfil === 'admin' || daRede) {
       salvarSegredos({ refresh_token: tokens.refresh_token });
       salvarConfig({ haUsuario: login, haClientId: tokens.clientId });
       central.desconectar();
     }
-    const sessao = { moradorId: m?.id || '', nome: m?.nome || quem.name, perfil };
-    salvarConfig({ sessao });
     return { ok: true, sessao };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -598,6 +702,11 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
 ipcMain.handle('sessao:sair', () => {
   salvarConfig({ sessao: null });
   mostrarVista(null);
+  if (rede.ehRede(lerConfig())) {
+    salvarSegredos({ refresh_token: '' }); // era o acesso de quem saiu
+    central.desconectar();
+    session.fromPartition('persist:casa').clearStorageData();
+  }
   return true;
 });
 ipcMain.handle('vista:mostrar', async (_e, qual, limites) => mostrarVista(qual && (await souAdmin()) ? qual : null, limites));
@@ -609,16 +718,23 @@ ipcMain.handle('atualizacao:instalar', async () => {
 });
 
 // Esquecer a casa neste computador (os contêineres e os dados no destino ficam).
-soAdmin('casa:esquecer', async () => {
+ipcMain.handle('casa:esquecer', async () => {
+  const daRede = rede.ehRede(lerConfig()); // só desfaz a conexão deste computador: qualquer morador pode
+  if (!daRede && !(await souAdmin())) throw new Error('Só um administrador pode fazer isso.');
   const { response } = await dialog.showMessageBox(janela, {
     type: 'warning',
     buttons: ['Cancelar', 'Esquecer'],
     defaultId: 0,
     message: 'Esquecer esta casa neste computador?',
-    detail: 'O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.',
+    detail: daRede ? 'O Solar volta ao começo. Nada muda na casa.' : 'O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.',
   });
   if (response !== 1) return false;
+  clearInterval(acompanhando);
+  mostrarVista(null);
   apagarConfig();
+  moradoresCache = permissoesCache = null;
+  central.desconectar();
+  await session.fromPartition('persist:casa').clearStorageData();
   return true;
 });
 
@@ -631,6 +747,7 @@ soAdmin('casa:esquecer', async () => {
 async function ligarCasa() {
   const config = lerConfig();
   if (!config?.instalado) return;
+  if (rede.ehRede(config)) return acompanharRede();
   enviar('casa:ligando', {});
   const r = await pilha.acao(config.destino, 'subir');
   if (r.codigo !== 0) return enviar('casa:ligada', { erro: r.erro || r.saida || 'O Docker não respondeu.' });
@@ -638,6 +755,8 @@ async function ligarCasa() {
   if (url && url !== config.haUrl) salvarConfig({ haUrl: url });
   if (vista && vistaAtual === 'ha' && url) vista.webContents.loadURL(url);
   enviar('casa:ligada', url ? {} : { erro: 'O Home Assistant não respondeu em 3 minutos (aba Status > Registro).' });
+  if (url) abrirParaRede();
+  if (url) publicarDados().catch(() => {});
   // Aparelhos que ganharam nome desde a última vez (ligados no interruptor): identificador pelo nome.
   if (url) setTimeout(() => acessoAdmin().then(({ url: u, token }) => integ.renomearPeloAparelho(u, token)).catch(() => {}), 60000);
 }
@@ -647,8 +766,9 @@ async function desligarCasa() {
   if (desligada) return;
   desligada = true;
   central.desconectar();
+  rede.fecharParaRede();
   const config = lerConfig();
-  if (!config?.instalado) return;
+  if (!config?.instalado || rede.ehRede(config)) return; // a casa da rede continua ligada
   if (janela) {
     janela.show();
     enviar('casa:desligando', {});
@@ -674,13 +794,13 @@ async function atenderInstalador() {
   const config = lerConfig();
   if (!config?.instalado) return;
   const log = (t) => enviar('instalar:log', t);
-  if (pedido === 'reparar') {
+  if (pedido === 'reparar' && !rede.ehRede(config)) {
     enviar('casa:atualizando', { para: app.getVersion(), texto: 'Reparando a casa...' });
     await pilha.instalar(config.destino, {}, log);
     enviar('casa:atualizada', {});
   } else if (pedido === 'zero') {
     enviar('casa:atualizando', { para: app.getVersion(), texto: 'Apagando a casa para instalar do zero...' });
-    await pilha.apagarCasa(config.destino, log);
+    if (!rede.ehRede(config)) await pilha.apagarCasa(config.destino, log);
     apagarConfig();
     await session.fromPartition('persist:casa').clearStorageData();
     janela?.webContents.reload();
@@ -694,7 +814,7 @@ if (APAGAR_CASA) {
   app.whenReady().then(async () => {
     try {
       const c = lerConfig();
-      if (c?.instalado) await pilha.apagarCasa(c.destino);
+      if (c?.instalado && !rede.ehRede(c)) await pilha.apagarCasa(c.destino);
     } catch {
       // Sem Docker ou sem destino: não há casa para apagar.
     }
@@ -709,6 +829,12 @@ app.whenReady().then(async () => {
     mudou: itemMudou,
     precisaEntrar: () => pedirEntrada(),
     reconectou: () => enviar('casa:recarregar'),
+    // Os moradores ou as permissões da casa mudaram em outro Solar.
+    dados: () => {
+      if (!rede.ehRede(lerConfig())) return;
+      moradoresCache = permissoesCache = null;
+      enviar('casa:recarregar');
+    },
   });
   criarBandeja();
   criarJanela();

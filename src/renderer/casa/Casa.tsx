@@ -1,6 +1,6 @@
 // Casa: o painel do mordomo no computador. Relógio, tempo e o que pede atenção; os aparelhos ficam em Dispositivos.
 import { useEffect, useState } from 'react';
-import { Icone, Msg, type NomeIcone } from '../comum';
+import { Carregando, Icone, Msg, type NomeIcone } from '../comum';
 import { ABERTURAS, ligado, podeComandar, textoEstado, type Item } from './aparelhos';
 import { useCasa, type Previsao } from './loja';
 
@@ -79,6 +79,7 @@ export default function Casa({ nome }: { nome: string }) {
     const t = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);
     return () => clearInterval(t);
   }, [casa]);
+  if (casa.lendo) return <div className="tela" data-tela="casa"><Carregando /></div>;
   return (
     <div className="tela" data-tela="casa">
       <div className="casa-painel">

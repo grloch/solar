@@ -4,7 +4,7 @@ import os from 'node:os';
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function responde(url) {
+export async function responde(url) {
   try {
     const r = await fetch(`${url}/manifest.json`, { signal: AbortSignal.timeout(4000) });
     return r.ok;
@@ -15,6 +15,7 @@ async function responde(url) {
 
 // Endereços possíveis do HA, na ordem: o do destino SSH, localhost, os IPs deste computador.
 export function candidatos(destino) {
+  if (destino?.tipo === 'rede') return [destino.url];
   const porta = Number(destino?.portaHa) || 8123;
   if (destino?.tipo === 'ssh') return [`http://${destino.host}:${porta}`];
   const ips = Object.values(os.networkInterfaces())

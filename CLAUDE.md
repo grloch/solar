@@ -23,7 +23,7 @@ tokens) e tornar a peça genérica e opcional. Ver o mapa em [docs/PROJETO.md](d
 
 | Pasta | O que é |
 |---|---|
-| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `tuya.mjs` (nuvem da Tuya) e `pets.mjs` (pote de ração e caixa de areia por ela), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `minhas-rotinas.mjs` (rotinas montadas na tela), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
+| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `tuya.mjs` (nuvem da Tuya) e `pets.mjs` (pote de ração e caixa de areia por ela), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `minhas-rotinas.mjs` (rotinas montadas na tela), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `rede.mjs` (a casa se anuncia na rede; outro Solar acha e conecta, sem instalar), `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
 | `src/renderer/` | Telas em **React + TypeScript** (Vite gera em `src/renderer/dist`, fora do git): instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Integrações, Status, Avançado). `preload.cjs` libera canais e eventos por lista (`CANAIS`, `EVENTOS`) |
 | `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA (`homeassistant/`, blueprints, `solar/casa.yaml`), a assistente (`assistente/`, Node 22 sem dependências). `solar.json` diz o que é preservado e o que a licença liga e desliga |
 | `build/` | Ícones e o instalador do Windows (`instalador.nsh` + `solar-escolha.ps1`, a janela de Reparar/Do zero/Desinstalar) |
@@ -73,8 +73,8 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
   se está preenchido.
 - **O HA é motor, não tela**: o morador não deve precisar abrir a interface do HA. O que ele faz
   pelo HA vira tela do Solar, falando com o HA por API (REST, WebSocket, config flows).
-- **A tela Casa é o painel do mordomo, no computador**: mesmo desenho (relógio grande, saudação, tempo e
-  o que pede atenção), refeito para tela grande, mouse e teclado. Os aparelhos **não** ficam na Casa: têm a
+- **A tela Casa parte do painel do mordomo, sem copiar**: relógio, saudação, tempo e o que pede atenção, para
+  tela grande, mouse e teclado. O desenho é provisório e terá cara própria: não igualar ao mordomo. Os aparelhos **não** ficam na Casa: têm a
   tela Dispositivos, em blocos com ícone, e a pessoa troca de tela pela lateral. Ao
   trazer algo do painel para cá, trazer a ideia e adaptar a interação, não copiar o gesto do celular.
 - **Nada de clicar e segurar no computador** (a navegação fica confusa): o que no mordomo abre segurando o
@@ -83,6 +83,10 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
   Exceção pedida: o quadro das rotinas (manter, apagar, acender) arrasta, com os botões em cada cartão.
 - **Permissões no processo principal**: a tela só esconde; quem barra é o `main` (`soAdmin`,
   `nivel()` em `casa:comando`). Canal novo entra no `CANAIS`/`EVENTOS` do `preload.cjs`.
+- **Uma casa por rede**: a instalação procura um Solar na rede e, se achar, só conecta (`destino.tipo` `rede`): sem chave,
+  com o login do morador. O Solar conectado nunca mexe em contêiner nem em arquivo da casa (o `executor.mjs` recusa);
+  canal de administrador só funciona de longe se estiver em `DE_LONGE` (`main.mjs`). O anúncio
+  (`/local/solar.json`) é público: nele só entram o nome da casa e um código.
 - **Licença corta só a assistente**: a central, as luzes e a fechadura seguem funcionando.
 - **Telas sóbrias, estilo Spotify**: fundo escuro, sem emoji (só ícones desenhados ou texto). O
   Telegram pode ter emoji.

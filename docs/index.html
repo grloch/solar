@@ -57,6 +57,18 @@
     todos os contêineres antes de encerrar. Nada fica rodando por fora, nem volta sozinho quando o computador
     reinicia: a casa funciona enquanto o Solar estiver aberto.</div>
 
+  <h2 id="outro-computador">Usar a casa em outro computador</h2>
+  <p>Instale o Solar no outro computador, na mesma rede. Ele acha a casa sozinho (num computador ou num Raspberry): clique em
+    <b>Conectar</b> e entre com o seu usuário de morador. Não pede chave e não instala a casa de novo.</p>
+  <ul>
+    <li>O Solar que cuida da casa precisa estar aberto e atualizado. Se ela não aparecer, digite o endereço do aparelho.</li>
+    <li>Cada um vê e comanda o que o perfil dele permite. O administrador também mexe nas rotinas; moradores, perfis,
+      integrações e chaves ficam no Solar que cuida da casa.</li>
+    <li>Fechar o Solar do outro computador não desliga a casa.</li>
+    <li>No Windows, o firewall pode perguntar se o Solar que cuida da casa pode usar a rede: permita em redes privadas.</li>
+    <li>Pote de ração e caixa de areia, por enquanto, só aparecem no Solar que cuida da casa.</li>
+  </ul>
+
   <h2 id="requisitos">Requisitos</h2>
   <table>
     <tr><th>Onde</th><th>Precisa de</th><th>Observação</th></tr>
@@ -65,12 +77,15 @@
     <tr><td>Mac</td><td>Docker Desktop ou Colima</td><td>Funciona, mas a descoberta automática de aparelhos fica limitada (o Docker roda numa máquina virtual). Bom para testar; para a casa de verdade, prefira Linux ou Raspberry.</td></tr>
     <tr><td>Raspberry Pi 4 ou 5</td><td>Linux 64 bits, Docker e SSH</td><td>A casa roda no Raspberry; o Solar fica no seu computador e cuida dela pela rede.</td></tr>
   </table>
-  <p>Uma chave da casa (começa com <code>SOLAR-</code>), recebida de quem distribui o Solar.</p>
+  <p>Uma chave da casa (começa com <code>SOLAR-</code>), recebida de quem distribui o Solar. Só para instalar uma casa
+    nova: para <a href="#outro-computador">usar a casa em outro computador</a>, não precisa.</p>
 
   <h2 id="instalar">Instalar</h2>
   <ol>
     <li>Baixe o instalador da sua plataforma nos <a href="https://github.com/grloch/solar/releases/latest">Releases</a>:
       <code>.exe</code> (Windows), <code>.dmg</code> (Mac), <code>.AppImage</code> ou <code>.deb</code> (Linux).</li>
+    <li><b>Rede:</b> o Solar procura uma casa que já exista na sua rede. Achou: é só conectar, e os passos abaixo não são
+      necessários. Não achou: siga em <i>Instalar uma casa nova</i>.</li>
     <li><b>Chave:</b> cole a chave da casa.</li>
     <li><b>Onde:</b> este computador ou outro aparelho na rede (SSH). O Solar confere o Docker e ajuda a instalar o que faltar.
       Se a porta 8123 já estiver em uso (outro Home Assistant), escolha outra em <i>Avançado</i>.</li>
@@ -111,6 +126,8 @@
   <h2 id="permissoes">Entrar e permissões</h2>
   <p>Cada morador entra no Solar com o usuário e a senha dele (os mesmos da central da casa). O Solar confere a
     senha sem mostrar a central e mostra só o que aquele morador pode. <i>Trocar de usuário</i> fica no pé da lateral.</p>
+  <p>Em <b>Dispositivos</b>, a chave ou o botão do bloco comanda o aparelho, e clicar no bloco abre a página dele. Para o
+    administrador, ela mostra quais perfis, conjuntos de permissões e moradores têm acesso ao aparelho, e de onde vem cada um.</p>
   <p>Em <b>Dispositivos</b>, o administrador pode <i>Esconder itens</i> que não quer ver na tela (por exemplo, uma cena repetida). O
     item some para todos, as rotinas continuam usando, e o mesmo botão mostra de novo.</p>
   <p>Na aba <b>Dispositivos</b>, cada morador vê e comanda os aparelhos dele; o administrador, todos. O que cada um pode se
@@ -293,6 +310,8 @@
     <li>Aba Rotinas: as rotinas da casa (saída, chegada, anoitecer, casa vazia, horário, dormir) configuradas e ligadas pelo Solar (2026-12-20)</li>
     <li>Perfis criados pelo administrador, com conjuntos de permissões atribuídos; o Administrador tem sempre acesso total (2026-12-20)</li>
     <li>Tela Casa como painel: relógio, tempo, e o que está acontecendo na casa; em Dispositivos, os aparelhos em blocos, com brilho e cor das luzes num botão em cada bloco (2026-12-20)</li>
+    <li>Instalação procura um Solar na rede: se a casa já existe, o computador só conecta nela, sem chave e sem instalar de novo, e cada um entra com o login de morador (2026-12-20)</li>
+    <li>Página de cada aparelho, com quem tem acesso a ele; o menu mostra a subpágina aberta; fundo em movimento atrás do menu e transições entre telas (2026-12-20)</li>
     <li>Telas refeitas em React e TypeScript, com o mesmo visual (2026-12-20)</li>
     <li>Rotinas prontas com o quadro de três colunas em todas, e a chave Todos para moradores e perfis (2026-12-20)</li>
     <li>Criar rotinas com os aparelhos da casa, e aviso quando um aparelho usado numa rotina sai da casa (2026-12-20)</li>

@@ -1,7 +1,7 @@
 // Integrações: as marcas de aparelhos ligadas à central, pelo Solar. Por enquanto a Tuya; cada marca é um
 // cartão com o estado e o botão de conectar.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Msg } from './comum';
+import { Carregando, Msg } from './comum';
 import { chamar, limparErro, useEvento, useMensagem, type Resposta } from './solar';
 
 interface Conta {
@@ -111,7 +111,7 @@ function ConectarTuya({ fechar }: { fechar: (aviso?: string, tipo?: string) => v
   return (
     <section className="perfil-cartao" id="tuya-assistente">
       <h3>Conectar a Tuya</h3>
-      {passo === 'preparar' && <p className="sub">{andamento}</p>}
+      {passo === 'preparar' && !msg.texto && <Carregando texto={andamento} />}
       {passo === 'codigo' && (
         <>
           <p>No app <b>Smart Life</b> (ou Tuya Smart), toque em <b>Eu</b>, depois na engrenagem de <b>Configurações</b>, em <b>Conta e segurança</b> e em <b>Código de usuário</b>. Copie o código e cole aqui:</p>
@@ -133,14 +133,16 @@ function ConectarTuya({ fechar }: { fechar: (aviso?: string, tipo?: string) => v
   );
 }
 
-export default function Integracoes({ visivel }: { visivel: boolean }) {
+export default function Integracoes({ visivel, abriu }: { visivel: boolean; abriu: (nome: string) => void }) {
   const [contas, setContas] = useState<Conta[] | null>(null);
   const [conectando, conectar] = useState(false);
+  const noMenu = visivel && conectando ? 'Conectar Tuya' : '';
+  useEffect(() => abriu(noMenu), [noMenu, abriu]);
   const [mudancas, setMudancas] = useState<Mudancas | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [msg, avisar] = useMensagem();
   const carregar = useCallback(async () => {
-    const r = await chamar<Resposta & { tuya: { contas: Conta[] } }>('integracoes:ler');
+    const r = await chamar<Resposta & { tuya: { contas: Conta[] } }>('integracoes:ler').catch((e) => ({ ok: false, mensagem: limparErro(e), tuya: { contas: [] } }));
     if (!r.ok) return avisar(r.mensagem, 'aviso');
     setContas(r.tuya.contas);
   }, [avisar]);
@@ -176,8 +178,9 @@ export default function Integracoes({ visivel }: { visivel: boolean }) {
   const tem = Boolean(contas?.length);
   return (
     <div className="tela" data-tela="integracoes" hidden={!visivel}>
-      <h2>Integrações</h2>
-      <p className="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Dispositivos.</p>
+      {!contas && !msg.texto && <Carregando />}
+      {(contas || msg.texto) && <><h2>Integrações</h2>
+      <p className="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Dispositivos.</p></>}
       <Msg m={msg} />
       {conectando ? (
         <ConectarTuya fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />

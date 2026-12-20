@@ -82,25 +82,34 @@ summary { cursor: pointer; }
 }
 
 /* Console */
-.console { display: flex; height: 100vh; }
-.lateral { width: 210px; flex: none; background: #0d0d0d; padding: calc(var(--barra) - 8px) 10px 16px; display: flex; flex-direction: column; gap: 4px; }
+.console { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; }
+/* Manchas de cor atrás do menu e da Casa; as outras telas têm fundo liso (quem move é o Fundo.tsx). */
+.fundo { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.mancha { position: absolute; border-radius: 50%; will-change: transform; }
+.mancha.azul { top: -24vmax; left: -22vmax; width: 70vmax; height: 70vmax; background: radial-gradient(closest-side, rgba(45, 90, 190, 0.42), rgba(45, 90, 190, 0.16) 55%, transparent); }
+.mancha.violeta { top: -26vmax; left: 34vmax; width: 60vmax; height: 60vmax; background: radial-gradient(closest-side, rgba(110, 60, 180, 0.3), rgba(110, 60, 180, 0.11) 55%, transparent); }
+.mancha.verde { bottom: -32vmax; right: -20vmax; width: 80vmax; height: 80vmax; background: radial-gradient(closest-side, rgba(20, 130, 130, 0.3), rgba(20, 130, 130, 0.11) 55%, transparent); }
+.lateral { width: 210px; flex: none; background: rgba(13, 13, 13, 0.35); padding: calc(var(--barra) - 8px) 10px 16px; display: flex; flex-direction: column; gap: 4px; }
 .marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; font-weight: 600; font-size: 15px; }
 .aba { text-align: left; border: none; border-radius: 8px; background: transparent; color: var(--apagado); padding: 10px 12px; }
 .aba-grupo { display: contents; }
 .aba:hover { color: var(--texto); }
-.aba.ativa { background: var(--painel2); color: var(--texto); }
+.aba.ativa { background: rgba(255, 255, 255, 0.1); color: var(--texto); }
 /* Submenu de uma aba, na lateral, logo abaixo dela. */
-.submenu { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 16px; padding-left: 8px; border-left: 1px solid var(--borda); }
+.submenu { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.16); }
 .submenu button { text-align: left; border: none; border-radius: 8px; background: transparent; color: var(--apagado); padding: 7px 10px; font-size: 13px; }
 .submenu button:hover { color: var(--texto); }
 .submenu button.ativa { color: var(--sol); }
+/* A subpágina aberta (a rotina, o perfil): diz onde a pessoa está; quem volta é o item de cima. */
+.aqui { padding: 7px 10px; border-radius: 8px; background: rgba(245, 165, 36, 0.14); color: var(--sol); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rodape { margin-top: auto; padding: 8px; color: var(--apagado); font-size: 12px; }
-.conteudo { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: var(--barra); }
+.conteudo { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: var(--barra); background: var(--fundo); }
+.conteudo.sobre-fundo { background: transparent; }
 .faixa { padding: 10px 16px; background: var(--painel2); border-bottom: 1px solid var(--borda); }
 .faixa.erro { background: #3a1517; }
 .faixa.aviso { background: #3a2e10; }
 .faixa button { margin-left: 10px; padding: 4px 12px; }
-.tela { flex: 1; overflow: auto; padding: 24px 28px; }
+.tela { flex: 1; overflow: hidden auto; padding: 24px 28px; }
 .tela.cheia { padding: 0; display: flex; flex-direction: column; }
 .area-vista { flex: 1; }
 .tela.cheia iframe { flex: 1; border: 0; background: #fff; }
@@ -142,13 +151,7 @@ summary { cursor: pointer; }
 .entrar h2 { margin: 6px 0 0; }
 .entrar .sub { margin: 0 0 6px; }
 
-/* Casa e Dispositivos: o painel do mordomo no computador. Fundo com manchas de cor paradas (animar custa processador). */
-.conteudo:has(> .tela[data-tela="casa"]:not([hidden])) {
-  background:
-    radial-gradient(60vmax 60vmax at 10% -5%, rgba(45, 90, 190, 0.28), transparent 60%),
-    radial-gradient(45vmax 45vmax at 55% -10%, rgba(110, 60, 180, 0.2), transparent 60%),
-    radial-gradient(55vmax 55vmax at 100% 100%, rgba(20, 130, 130, 0.2), transparent 60%);
-}
+/* Casa: o painel do mordomo no computador. */
 .casa-painel { max-width: 1200px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; }
 .casa-topo { display: grid; grid-template-columns: 1fr minmax(280px, 1fr); gap: 24px 48px; align-items: start; }
 .casa-hora { font-size: clamp(64px, 11vw, 152px); font-weight: 200; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; min-height: 1em; }
@@ -177,15 +180,31 @@ summary { cursor: pointer; }
 .quem span { padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--apagado); font-size: 12px; }
 .quem span.em-casa { background: #1d3328; color: var(--ok); }
 .comodo { margin-top: 26px; }
-/* Bloco: o corpo liga e desliga; o botão à direita, sempre à vista, abre brilho e cor. */
-.blocos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.bloco { display: flex; min-width: 0; min-height: 68px; border-radius: 10px; background: rgba(38, 38, 38, 0.75); color: var(--apagado); overflow: hidden; }
+/* Bloco: o corpo abre a página do aparelho; à direita, sempre à vista, os comandos. */
+.blocos { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.bloco { align-items: stretch; display: flex; min-width: 0; min-height: 68px; border-radius: 10px; background: rgba(38, 38, 38, 0.75); color: var(--apagado); overflow: hidden; }
 .bloco-acao { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: none; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
 button.bloco-acao { cursor: pointer; }
 button.bloco-acao:hover, .bloco-ajustes:hover { background: rgba(255, 255, 255, 0.07); }
 .bloco button:focus-visible { outline: 2px solid var(--sol); outline-offset: -2px; }
 .bloco-ajustes { flex: none; width: 48px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-left: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0; background: transparent; color: inherit; }
 .bloco-esconder, .bloco-mostrar { width: auto; padding: 0 12px; font-size: 12px; }
+.bloco > .chave { align-self: center; margin: 0 14px 0 10px; }
+.bloco > [data-comando] { align-self: center; margin-right: 12px; padding: 5px 12px; font-size: 12px; }
+/* A página de um aparelho */
+.aparelho-topo { display: flex; align-items: center; gap: 16px; margin: 12px 0 4px; }
+.aparelho-topo > .icone { width: 36px; height: 36px; color: var(--apagado); }
+.aparelho-topo.ligado > .icone { color: var(--sol); }
+.aparelho-topo h2 { margin: 0 0 2px; }
+.aparelho-comandos { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+.aparelho-comandos .bloco-ajustes { height: 36px; border: 1px solid var(--borda); border-radius: 8px; }
+.acesso-linha { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.acesso-linha:last-child { border-bottom: none; }
+.acesso-linha b { font-weight: 500; }
+.acesso-linha small { display: block; margin-top: 2px; }
+.acesso-nivel { flex: none; padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--apagado); font-size: 12px; }
+.acesso-nivel.controlar { background: #1d3328; color: var(--ok); }
+.acesso-sem { margin: 10px 0 0; font-size: 13px; }
 .pet-botoes { display: flex; gap: 10px; margin-top: 12px; }
 .pet-botoes button { flex: 1; }
 #pet-corpo p { margin: 8px 0 0; }
@@ -332,3 +351,35 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 .rotina-form .checks.aparelhos { max-height: 180px; overflow-y: auto; padding: 6px 2px; }
 .rotina-form details.grupo > summary { font-weight: 600; }
 .rotina-desc p { margin: 4px 0; color: var(--apagado); }
+
+/* Casas achadas na rede, na instalação */
+.cartao-casa { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--borda); border-radius: 10px; background: var(--painel2); }
+.cartao-casa small { display: block; margin-top: 2px; }
+
+/* Carregando: o giro no meio da tela. Demora um instante para aparecer: o que carrega rápido não pisca. */
+.carregando { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: 160px; color: var(--apagado); animation: aparecer 0.2s ease-out 0.15s backwards; }
+.carregando p { margin: 0; }
+.tela > .carregando, .tela-toda > .carregando, .area-vista > .carregando { height: 100%; }
+.tela.cheia > .carregando { flex: 1; }
+.carregando ~ .msg { display: none; }
+.tela-toda { height: 100vh; }
+.giro { width: 34px; height: 34px; border: 3px solid rgba(255, 255, 255, 0.14); border-top-color: var(--sol); border-radius: 50%; animation: girar 0.8s linear infinite; }
+
+/* Transições: curtas, só opacidade e um deslize pequeno. A tela sobe um pouco ao entrar; a subpágina (uma
+   rotina, um aparelho, um perfil) vem da direita. A vista da central (.cheia) fica fora: o programa mede o
+   lugar dela na janela, e o deslize daria a medida errada. */
+@media (prefers-reduced-motion: no-preference) {
+  .tela:not(.cheia, .subpagina), .pagina, .login-tela, .passo { animation: entrar 0.22s ease-out; }
+  .subpagina { animation: entrar-lado 0.24s ease-out; }
+  .submenu, .aqui, [data-acesso] { animation: entrar-menu 0.2s ease-out; }
+  .faixa { animation: aparecer 0.2s ease-out; }
+  .luz-painel[open] { animation: abrir 0.18s ease-out; }
+  .luz-painel[open]::backdrop { animation: aparecer 0.18s ease-out; }
+  .conteudo { transition: background-color 0.3s ease; }
+  .aba, .submenu button, .bloco, .bloco-acao, .rotina-linha, .cartao { transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease; }
+}
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes entrar { from { opacity: 0; transform: translateY(10px); } }
+@keyframes entrar-lado { from { opacity: 0; transform: translateX(24px); } }
+@keyframes entrar-menu { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes abrir { from { opacity: 0; transform: scale(0.96); } }

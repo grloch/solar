@@ -1,6 +1,6 @@
 // Rotinas: o que a casa faz sozinha. A lista, a rotina aberta e o salvamento automático.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Chave, Msg } from '../comum';
+import { Carregando, Chave, Msg } from '../comum';
 import { SEM_MENSAGEM, chamar, limparErro, useMensagem, type Mensagem, type Resposta } from '../solar';
 import { aoAbrir, estadoRotina, opcaoDe, rotinaVazia, type Casa, type Definicao, type Rotina, type Valores } from './logica';
 import MinhaRotina from './MinhaRotina';
@@ -34,7 +34,7 @@ function EstadoEChave({ t, nome, esperando, ligar }: { t?: Rotina; nome: string;
   );
 }
 
-export default function Rotinas({ visivel, volta }: { visivel: boolean; volta: number }) {
+export default function Rotinas({ visivel, volta, abriu }: { visivel: boolean; volta: number; abriu: (nome: string) => void }) {
   const [casa, desenharCasa] = useState<Casa | null>(null);
   const [aberta, desenharAberta] = useState<Aberta | null>(null);
   const [esperando, esperar] = useState(''); // rotina ligando ou desligando
@@ -63,7 +63,6 @@ export default function Rotinas({ visivel, volta }: { visivel: boolean; volta: n
   const pedir = <T extends Resposta = Resposta>(canal: string, ...args: unknown[]) => chamar<T>(canal, ...args).catch((e) => ({ ok: false, mensagem: limparErro(e) }) as T);
 
   const carregar = useCallback(async () => {
-    avisarTela('Lendo as rotinas da central...');
     const r = await pedir<Resposta & Casa>('rotinas:ler');
     if (!r.ok) return avisarTela(r.mensagem, 'erro');
     avisarTela();
@@ -182,9 +181,13 @@ export default function Rotinas({ visivel, volta }: { visivel: boolean; volta: n
   });
 
   const t = casa?.rotinas.find((x) => x.id === aberta?.id);
+  const nome = t?.nome || 'Nova rotina';
+  const noMenu = visivel && aberta ? nome : '';
+  useEffect(() => abriu(noMenu), [noMenu, abriu]);
   return (
     <div className="tela" data-tela="rotinas" hidden={!visivel} ref={tela}>
-      {!aberta && (
+      {!casa && !msgTela.texto && <Carregando />}
+      {!aberta && (casa || msgTela.texto) && (
         <>
           <h2>Rotinas</h2>
           <p className="sub">O que a casa faz sozinha. Clique numa rotina para ver e alterar, ou crie uma com os aparelhos da sua casa. As que você aciona (como Dormir) aparecem em Dispositivos depois de salvas.</p>
@@ -194,17 +197,17 @@ export default function Rotinas({ visivel, volta }: { visivel: boolean; volta: n
       {!aberta && casa && (
         <>
           <button id="rotina-nova" onClick={() => abrir(NOVA)}>Nova rotina</button>
-          <div id="rotinas-lista">
+          <div id="rotinas-lista" className="pagina">
             {casa.rotinas.map((x) => <div key={x.id} className="rotina-linha" data-rotina={x.id}><button className="rotina-abrir" onClick={() => abrir(x.id)}>{x.nome}</button><EstadoEChave t={x} nome={x.nome} esperando={esperando === x.id} ligar={(sim) => ligar(x.id, sim)} /></div>)}
             {!casa.rotinas.length && <p className="vazio">Nenhuma rotina na central. A casa precisa de atualização?</p>}
           </div>
         </>
       )}
       {aberta && casa && (
-        <div id="rotina-aberta" key={aberta.vez}>
+        <div id="rotina-aberta" className="subpagina" key={aberta.vez}>
           <button id="rotina-voltar" className="link" onClick={voltar}>Voltar para Rotinas</button>
           <div data-rotina={aberta.id}>
-            <div className="rotina-topo"><h2>{t?.nome || 'Nova rotina'}</h2><EstadoEChave t={t} nome={t?.nome || 'Nova rotina'} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
+            <div className="rotina-topo"><h2>{nome}</h2><EstadoEChave t={t} nome={nome} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
             {t?.descricao && <div className="rotina-desc">{t.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
             <Msg m={msgRotina} className="rotina-msg" role="status" />
             {aberta.minha

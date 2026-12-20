@@ -2,8 +2,8 @@
 // tem um perfil. O Administrador aparece travado: o acesso total dele não se edita (o programa também não deixa).
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { textoEstado, type Comodo, type Item } from '../casa/aparelhos';
-import { Msg } from '../comum';
-import { chamar, useMensagem, type Resposta } from '../solar';
+import { Carregando, Msg } from '../comum';
+import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
 
 export type PermAba = 'perfis' | 'permissoes'; // item aberto no submenu: os perfis ou os conjuntos
 type Nivel = 'oculto' | 'ver' | 'controlar';
@@ -71,7 +71,7 @@ const Conjuntos = ({ todos, marcados, mudar }: { todos: Conjunto[]; marcados: st
   </div>
 );
 
-export default function Perfis({ aba, mudarAba, volta }: { aba: PermAba; mudarAba: (a: PermAba) => void; volta: number }) {
+export default function Perfis({ aba, mudarAba, volta, abriu }: { aba: PermAba; mudarAba: (a: PermAba) => void; volta: number; abriu: (nome: string) => void }) {
   const [disp, setDisp] = useState<Lido | null>(null);
   const [perm, setPerm] = useState<Permissoes | null>(null);
   const [erro, setErro] = useState('');
@@ -95,15 +95,23 @@ export default function Perfis({ aba, mudarAba, volta }: { aba: PermAba; mudarAb
       moradores: Object.fromEntries(r.moradores.map((m) => [m.id, structuredClone(m.proprio)])),
     });
   }, []);
-  useEffect(() => void carregar(), [carregar]);
+  useEffect(() => void carregar().catch((e) => setErro(limparErro(e))), [carregar]);
   useEffect(() => setAlvo(null), [volta]); // Perfis de novo, na lateral: fecha o editor, sem perder o que falta salvar
+  const noMenu = !alvo ? ''
+    : alvo.de === 'conjunto' ? perm?.conjuntos.find((c) => c.id === alvo.id)?.nome || ''
+      : alvo.de === 'perfil' ? `Exceções: ${perm?.perfis[alvo.id]?.nome || ''}`
+        : disp?.moradores.find((m) => m.id === alvo.id)?.nome || '';
+  useEffect(() => {
+    abriu(noMenu);
+    return () => abriu('');
+  }, [noMenu, abriu]);
   const novoPerfil = useRef('');
   useEffect(() => {
     if (novoPerfil.current) tela.current?.querySelector(`[data-perfil="${novoPerfil.current}"]`)?.scrollIntoView({ block: 'center' });
     novoPerfil.current = '';
   });
 
-  if (erro || !disp || !perm) return <div className="tela" data-tela="perfis"><Msg m={{ texto: erro, tipo: 'aviso' }} /></div>;
+  if (erro || !disp || !perm) return <div className="tela" data-tela="perfis">{erro ? <Msg m={{ texto: erro, tipo: 'aviso' }} /> : <Carregando />}</div>;
 
   // Mexe numa cópia das permissões.
   const mudar = (fn: (p: Permissoes) => void) => {
@@ -256,7 +264,7 @@ export default function Perfis({ aba, mudarAba, volta }: { aba: PermAba; mudarAb
     );
     const personalizar = () => mudar((p) => void (p.moradores[id] = structuredClone({ conjuntos: efetivas(id).conjuntos, regras: efetivas(id).regras })));
     return (
-      <div>
+      <div key={`${de}:${id}`} className="subpagina">
         <button id="perm-voltar" className="link" onClick={() => editar(null)}>{aba === 'permissoes' ? 'Voltar para Permissões' : 'Voltar para Perfis'}</button>
         <h2>{conjunto ? `Conjunto: ${conjunto.nome}` : morador ? `Permissões de ${morador.nome}` : `Exceções do perfil ${nomeDoPerfil(id)}`}</h2>
         <div className="caixa">
@@ -287,7 +295,7 @@ export default function Perfis({ aba, mudarAba, volta }: { aba: PermAba; mudarAb
   return (
     <div className="tela" data-tela="perfis" ref={tela}>
       {alvo ? editor(alvo) : aba === 'perfis' ? (
-        <div>
+        <div key="perfis" className="pagina">
           <h2>Perfis</h2>
           <p className="sub">Crie um perfil e atribua a ele conjuntos de permissões. Cada morador tem um perfil, escolhido em Moradores.</p>
           <div className="criar"><input id="perfil-nome" maxLength={60} placeholder="Nome do novo perfil" aria-label="Nome do novo perfil" value={nomePerfil} onChange={(e) => setNomePerfil(e.target.value)} /><button id="perfil-criar" onClick={criarPerfil}>Criar perfil</button></div>
@@ -300,7 +308,7 @@ export default function Perfis({ aba, mudarAba, volta }: { aba: PermAba; mudarAb
           {Object.values(perm.perfis).map(cartaoPerfil)}
         </div>
       ) : (
-        <div>
+        <div key="conjuntos" className="pagina">
           <h2>Conjuntos de permissões</h2>
           <p className="sub">Cada conjunto diz o que se vê e o que se comanda: um aparelho, um cômodo, um tipo ou a casa toda. O mesmo conjunto serve para vários perfis.</p>
           <div className="criar"><input id="conjunto-nome" maxLength={60} placeholder="Nome do novo conjunto" aria-label="Nome do novo conjunto" value={nomeConjunto} onChange={(e) => setNomeConjunto(e.target.value)} /><button id="conjunto-criar" onClick={criarConjunto}>Criar conjunto</button></div>

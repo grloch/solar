@@ -3,11 +3,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const CANAIS = [
   'estado', 'licenca:ler', 'licenca:conferir', 'ambiente:detectar', 'ambiente:preparar',
-  'env:campos', 'env:salvar', 'env:ler', 'instalar', 'pilha:status', 'pilha:acao',
-  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'casa:luz', 'casa:pet', 'casa:pets', 'casa:esconder', 'casa:tempo', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'permissoes:salvar',
+  'env:campos', 'env:salvar', 'env:ler', 'instalar', 'rede:procurar', 'rede:conectar', 'pilha:status', 'pilha:acao',
+  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'casa:luz', 'casa:pet', 'casa:pets', 'casa:esconder', 'casa:tempo', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'dispositivos:acesso', 'permissoes:salvar',
   'rotinas:ler', 'rotinas:salvar', 'rotinas:ligar', 'rotinas:salvar-minha', 'rotinas:apagar', 'integracoes:ler', 'integracoes:atualizar', 'integracoes:tuya:comecar', 'integracoes:tuya:codigo', 'integracoes:tuya:confirmar', 'integracoes:tuya:lido', 'integracoes:desconectar', 'integracoes:cancelar',
 ];
-const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'casa:item', 'casa:recarregar', 'janela:redimensionou', 'integracao:andamento'];
+const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'vista:pronta', 'casa:item', 'casa:recarregar', 'janela:redimensionou', 'integracao:andamento'];
 
 contextBridge.exposeInMainWorld('solar', {
   plataforma: process.platform,

@@ -32,6 +32,11 @@ export const Icone = ({ nome }: { nome: NomeIcone }) => (
   <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={ICONES[nome]} /></svg>
 );
 
+// Uma tela esperando os dados: o giro no meio do espaço dela. Deu erro, a tela mostra a mensagem no lugar.
+export const Carregando = ({ texto }: { texto?: string }) => (
+  <div className="carregando" role="status" aria-label={texto || 'Carregando'}><span className="giro" />{texto && <p>{texto}</p>}</div>
+);
+
 // Chave de ligar e desligar.
 export const Chave = ({ ligada, mudar, nome, travada }: { ligada: boolean; mudar: (sim: boolean) => void; nome?: string; travada?: boolean }) => (
   <input type="checkbox" role="switch" className="chave" aria-label={nome} checked={ligada} disabled={travada} onChange={(e) => mudar(e.target.checked)} />

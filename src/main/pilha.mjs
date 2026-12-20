@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { rodar, escrever, ler, aspas } from './executor.mjs';
 import { lerEnv, escreverEnv } from './env.mjs';
 import { lerMoradores, pacoteDasPessoas } from './moradores.mjs';
+import { lerConfig } from './config.mjs';
+import { anunciar } from './rede.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 export const pastaPacote = () =>
@@ -118,6 +120,8 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   etapa('preparar', 'andando');
   log('Copiando o pacote da casa...\n');
   await copiarPacote(destino, log);
+  // Sem o anúncio, a casa funciona; só não é achada pelos outros computadores.
+  await anunciar(destino, lerConfig(), app.getVersion()).catch((e) => log(`Anúncio na rede: ${e.message}\n`));
 
   log('Gravando o .env...\n');
   const env = { ...(await lerEnvDaCasa(destino)), ...valores };

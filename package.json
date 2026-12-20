@@ -14,7 +14,8 @@
     "dist:dir": "electron-builder --dir"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "electron": "^37.10.3",

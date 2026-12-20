@@ -34,14 +34,15 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    (celular na parede) e o `/status`; presença no Mac
 2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
    (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
-3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
+3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
+4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)
-4. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
+5. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
    segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
    segredos em repouso
-5. [ ] **Acabamento**
+6. [ ] **Acabamento**
    - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
    - [ ] Capturas das telas na documentação (`scripts/captura.mjs`)

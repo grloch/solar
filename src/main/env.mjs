@@ -20,11 +20,13 @@ export const GRUPOS = [
   },
   {
     nome: 'Tuya',
-    ajuda: 'Projeto de nuvem em iot.tuya.com (lâmpadas, fechadura, pote de ração).',
+    ajuda: 'Opcional: os aparelhos da Tuya conectam em Integrações só com o app. Com o projeto de nuvem (iot.tuya.com), vêm recursos extras (fechadura, pote de ração).',
     campos: [
       { chave: 'TUYA_ACCESS_ID', rotulo: 'Access ID' },
       { chave: 'TUYA_ACCESS_SECRET', rotulo: 'Access Secret', segredo: true },
       { chave: 'TUYA_ENDPOINT', rotulo: 'Endpoint', ajuda: 'Ex.: https://openapi.tuyaus.com' },
+      { chave: 'TUYA_USUARIO', rotulo: 'E-mail do app Smart Life (opcional)', ajuda: 'Com as chaves acima, libera recursos extras dos aparelhos.' },
+      { chave: 'TUYA_SENHA', rotulo: 'Senha do app Smart Life (opcional)', segredo: true },
     ],
   },
   {

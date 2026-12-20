@@ -126,6 +126,7 @@
       <button class="aba" data-aba="dispositivos">Dispositivos</button>
       <button class="aba" data-aba="moradores" data-admin>Moradores</button>
       <button class="aba" data-aba="perfis" data-admin>Perfis</button>
+      <button class="aba" data-aba="integracoes" data-admin>Integrações</button>
       <button class="aba" data-aba="status" data-admin>Status</button>
       <button class="aba" data-aba="avancado" data-admin>Avançado</button>
       <div class="rodape"><div id="quem-sou"></div><button id="trocar-usuario" class="link">Trocar de usuário</button><div id="rodape"></div></div>
@@ -165,6 +166,29 @@
         <p class="msg" id="perfis-msg"></p>
         <div id="perfis-lista"></div>
         <div class="acoes esquerda"><button id="perfis-salvar" class="primario">Salvar perfis</button></div>
+      </div>
+
+      <!-- Integrações: as marcas de aparelhos ligadas à central, pelo Solar. -->
+      <div class="tela" data-tela="integracoes" hidden>
+        <h2>Integrações</h2>
+        <p class="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Casa e em Dispositivos.</p>
+        <p class="msg" id="integ-msg"></p>
+        <div id="integ-lista"></div>
+        <section class="perfil-cartao" id="tuya-assistente" hidden>
+          <h3>Conectar a Tuya</h3>
+          <div data-tuya-passo="preparar"><p class="sub" id="tuya-andamento">Preparando a central...</p></div>
+          <div data-tuya-passo="codigo" hidden>
+            <p>No app <b>Smart Life</b> (ou Tuya Smart), toque em <b>Eu</b>, depois na engrenagem de <b>Configurações</b>, em <b>Conta e segurança</b> e em <b>Código de usuário</b>. Copie o código e cole aqui:</p>
+            <div class="checks"><input id="tuya-codigo" class="curto" placeholder="Código de usuário"><button id="tuya-enviar-codigo" class="primario">Continuar</button></div>
+          </div>
+          <div data-tuya-passo="qr" hidden>
+            <p>No app, toque no <b>+</b> (ou no ícone de leitura, no alto da tela Eu), leia o QR code abaixo e confirme o login no app. Depois clique em <b>Já confirmei no app</b>.</p>
+            <img id="tuya-qr" class="qr" alt="QR code da Tuya">
+            <div class="checks"><button id="tuya-confirmar" class="primario">Já confirmei no app</button></div>
+          </div>
+          <p class="msg" id="tuya-msg"></p>
+          <div class="acoes esquerda"><button id="tuya-cancelar">Cancelar</button></div>
+        </section>
       </div>
 
       <!-- A interface da central (Home Assistant), para quem precisa de mais. -->

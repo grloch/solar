@@ -16,6 +16,7 @@ import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha, comWebSocket } fro
 import { lerPermissoes, salvarPermissoes, nivel, TIPOS, PERFIS_COM_PADRAO } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, PERFIS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
+import * as integ from './integracoes.mjs';
 
 const { autoUpdater } = updater;
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -350,6 +351,65 @@ ipcMain.handle('dispositivos:ler', async () => {
     return { ok: false, mensagem: e.message };
   }
 });
+// ---------- Integrações: ligar os aparelhos de cada marca à central, pelo Solar ----------
+async function acessoAdmin() {
+  const c = lerConfig();
+  const r = await renovarCasa(c, lerSegredos().refresh_token);
+  return { c, url: c.haUrl, token: r.tokens.access_token };
+}
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const comErro = (fn) => async (...a) => {
+  try {
+    return await fn(...a);
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+};
+soAdmin('integracoes:ler', comErro(async () => {
+  const { url, token } = await acessoAdmin();
+  const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);
+  return { ok: true, tuya: { contas: tuya.map((e) => ({ nome: e.title, estado: e.state })) } };
+}));
+// Começar a Tuya: instala o componente (a central reinicia na primeira vez) e abre o fluxo.
+soAdmin('integracoes:tuya:comecar', comErro(async () => {
+  const { c } = await acessoAdmin();
+  const mudou = await integ.garantirComponente(c.destino, 'xtend_tuya', (t) => enviar('integracao:andamento', t.trim()));
+  if (mudou) {
+    enviar('integracao:andamento', 'Reiniciando a central para carregar a Tuya (cerca de 1 minuto)...');
+    central.desconectar();
+    await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
+  }
+  // Até a central voltar e conhecer a integração nova.
+  let ultimo = null;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const { url, token } = await acessoAdmin();
+      return { ok: true, ...(await integ.tuyaComecar(url, token)) };
+    } catch (e) {
+      ultimo = e;
+      if (/já está conectada/.test(e.message)) throw e;
+      await espera(5000);
+    }
+  }
+  throw ultimo || new Error('A central não respondeu.');
+}));
+soAdmin('integracoes:tuya:codigo', comErro(async (_e, fluxo, codigo) => {
+  const { url, token } = await acessoAdmin();
+  return integ.tuyaCodigo(url, token, fluxo, codigo);
+}));
+soAdmin('integracoes:tuya:confirmar', comErro(async (_e, fluxo) => {
+  const { c, url, token } = await acessoAdmin();
+  const env = await pilha.lerEnvDaCasa(c.destino);
+  const r = await integ.tuyaConfirmar(url, token, fluxo, env, env.TZ);
+  if (r.ok) central.desconectar(); // a tela Casa relê os aparelhos novos
+  return r;
+}));
+soAdmin('integracoes:cancelar', comErro(async (_e, fluxo) => {
+  const { url, token } = await acessoAdmin();
+  await integ.cancelarFluxo(url, token, fluxo);
+  return { ok: true };
+}));
+
 soAdmin('permissoes:salvar', async (_e, novas) => {
   try {
     permissoesCache = await salvarPermissoes(lerConfig().destino, novas);

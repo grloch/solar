@@ -9,6 +9,7 @@
   "main": "src/main/main.mjs",
   "scripts": {
     "start": "electron .",
+    "dev": "node scripts/dev.mjs",
     "check": "node scripts/checar.mjs",
     "dist": "electron-builder",
     "dist:dir": "electron-builder --dir"

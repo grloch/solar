@@ -19,6 +19,10 @@ import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 import * as integ from './integracoes.mjs';
 
 const { autoUpdater } = updater;
+// Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
+// casa ao sair (ele fecha e abre a cada arquivo salvo de src/main).
+const DEV = process.env.SOLAR_DEV === '1';
+const ICONE = DEV ? 'icone-dev.png' : 'icone.png'; // no dev, um eclipse: dá para ver qual Solar é qual
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // Rodando do código (npm start, scripts de teste): a versão é a do package.json, não a do Electron (com a
 // do Electron, abrir o Solar de teste "atualizava" a casa para 37.x).
@@ -54,7 +58,7 @@ function criarJanela() {
     minHeight: 600,
     title: 'Solar',
     backgroundColor: '#121212',
-    icon: renderer('icone.png'),
+    icon: renderer(ICONE),
     autoHideMenuBar: true,
     // Sem barra do sistema (como o Spotify): a tela vai até o topo e os botões de minimizar, maximizar e
     // fechar ficam por cima, na cor do fundo (--fundo); no Mac, as bolinhas sobre a lateral.
@@ -68,10 +72,12 @@ function criarJanela() {
   // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
+  if (DEV) janela.on('page-title-updated', (e, t) => { e.preventDefault(); janela.setTitle(t + ' (dev)'); });
+  if (DEV) janela.webContents.on('did-finish-load', () => janela?.webContents.executeJavaScript(`document.querySelectorAll('img.logo').forEach((i) => (i.src = 'icone-dev.png'))`).catch(() => {}));
 }
 
 function criarBandeja() {
-  const icone = nativeImage.createFromPath(renderer('icone.png')).resize({ width: 18, height: 18 });
+  const icone = nativeImage.createFromPath(renderer(ICONE)).resize({ width: 18, height: 18 });
   bandeja = new Tray(icone);
   bandeja.setToolTip('Solar');
   bandeja.setContextMenu(
@@ -616,6 +622,7 @@ app.whenReady().then(async () => {
 
 // Sair (pela janela, pela bandeja ou pelo sistema): para a casa antes de fechar.
 app.on('before-quit', (e) => {
+  if (DEV) return central.desconectar(); // a casa continua ligada
   if (desligada) return;
   e.preventDefault();
   desligarCasa().finally(() => app.exit(0));

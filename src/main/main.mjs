@@ -591,6 +591,7 @@ app.whenReady().then(async () => {
       if (n !== 'oculto') enviar('casa:item', { ...item, nivel: n });
     },
     precisaEntrar: () => pedirEntrada(),
+    reconectou: () => enviar('casa:recarregar'),
   });
   criarBandeja();
   criarJanela();

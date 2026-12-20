@@ -17,22 +17,67 @@ let id = 0;
 const pendentes = new Map();
 const estados = new Map();
 const comodoDe = new Map(); // entity_id -> área (para as permissões por cômodo)
-let avisos = { mudou: () => {}, precisaEntrar: () => {} };
+let avisos = { mudou: () => {}, precisaEntrar: () => {}, reconectou: () => {} };
+let jaConectou = false; // a primeira conexão não é "reconexão"
+let recusado = false; // a central pediu a senha: o vigia espera o morador entrar de novo
+let vigia = null;
+let conferindo = false;
+
+// Vigia da conexão. Os estados chegam na hora pelos eventos da central; o vigia é a rede de segurança:
+// a cada 15 s pede todos os estados (local, leve) e repassa à tela o que mudou sem evento. Se a
+// central não responde em 10 s, a conexão está meio morta (notebook dormiu, central reiniciou): fecha
+// e abre outra, que assina os eventos de novo.
+const VIGIA_MS = 15000;
+function vigiar() {
+  if (!vigia) vigia = setInterval(conferir, VIGIA_MS);
+}
+async function conferir() {
+  if (conferindo || recusado) return;
+  conferindo = true;
+  try {
+    await conectar();
+    const lista = await chamar({ type: 'get_states' }, 10000);
+    for (const e of lista) {
+      const antes = estados.get(e.entity_id);
+      estados.set(e.entity_id, e);
+      if (antes && antes.state === e.state && antes.last_updated === e.last_updated) continue;
+      repassar(e);
+    }
+  } catch {
+    ws?.close(); // a próxima rodada reconecta
+    ws = null;
+  } finally {
+    conferindo = false;
+  }
+}
+function repassar(e) {
+  if (MOSTRAR.includes(dominio(e.entity_id)) || dominio(e.entity_id) === 'person') avisos.mudou({ ...resumo(e), comodo: comodoDe.get(e.entity_id) || '' });
+}
 
 export function iniciarCentral(callbacks) {
   avisos = { ...avisos, ...callbacks };
 }
 
+// Fecha a conexão (as integrações mudaram); o vigia abre outra logo em seguida.
 export function desconectar() {
-  ws?.close();
+  const s = ws;
   ws = null;
   conectando = null;
+  s?.close();
+  for (const p of pendentes.values()) p.erro(new Error('A conexão com a central caiu.'));
+  pendentes.clear();
+  setTimeout(conferir, 3000);
 }
 
-function chamar(msg) {
+function chamar(msg, prazo = 30000) {
   return new Promise((ok, erro) => {
+    if (!ws) return erro(new Error('Sem conexão com a central da casa.'));
     const i = ++id;
-    pendentes.set(i, { ok, erro });
+    const t = setTimeout(() => {
+      pendentes.delete(i);
+      erro(new Error('A central da casa não respondeu.'));
+    }, prazo);
+    pendentes.set(i, { ok: (r) => (clearTimeout(t), ok(r)), erro: (e) => (clearTimeout(t), erro(e)) });
     ws.send(JSON.stringify({ id: i, ...msg }));
   });
 }
@@ -52,6 +97,7 @@ async function conectar() {
       });
     }
     if (!acesso) {
+      recusado = true;
       avisos.precisaEntrar();
       throw new Error('Sem acesso à central da casa.');
     }
@@ -71,9 +117,11 @@ function abrir(url, token) {
     const timer = setTimeout(() => { s.close(); reject(new Error('A central da casa não respondeu.')); }, 20000);
     s.onerror = () => { clearTimeout(timer); reject(new Error('Sem conexão com a central da casa.')); };
     s.onclose = () => {
-      if (ws === s) ws = null;
+      if (ws !== s) return;
+      ws = null;
       for (const p of pendentes.values()) p.erro(new Error('A conexão com a central caiu.'));
       pendentes.clear();
+      setTimeout(conferir, 3000); // reconecta logo, sem esperar a rodada do vigia
     };
     s.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
@@ -81,20 +129,26 @@ function abrir(url, token) {
       if (m.type === 'auth_invalid') {
         clearTimeout(timer);
         s.close();
-        avisos.precisaEntrar();
+        recusado = true;
+      avisos.precisaEntrar();
         return reject(new Error('A central recusou o acesso.'));
       }
       if (m.type === 'auth_ok') {
         clearTimeout(timer);
         ws = s;
-        chamar({ type: 'subscribe_events', event_type: 'state_changed' }).catch(() => {});
+        recusado = false;
+        // Sem a assinatura, a tela não fica sabendo de nada: se falhar, fecha e o vigia tenta de novo.
+        chamar({ type: 'subscribe_events', event_type: 'state_changed' }, 10000).catch(() => s.close());
+        vigiar();
+        if (jaConectou) avisos.reconectou(); // a tela recarrega: nomes e cômodos podem ter mudado
+        jaConectou = true;
         return resolve();
       }
       if (m.type === 'event' && m.event?.event_type === 'state_changed') {
         const novo = m.event.data.new_state;
         if (!novo) return;
         estados.set(novo.entity_id, novo);
-        if (MOSTRAR.includes(dominio(novo.entity_id)) || dominio(novo.entity_id) === 'person') avisos.mudou({ ...resumo(novo), comodo: comodoDe.get(novo.entity_id) || '' });
+        repassar(novo);
         return;
       }
       const p = pendentes.get(m.id);

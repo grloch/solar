@@ -7,7 +7,7 @@ const CANAIS = [
   'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'permissoes:salvar',
   'integracoes:ler', 'integracoes:tuya:comecar', 'integracoes:tuya:codigo', 'integracoes:tuya:confirmar', 'integracoes:tuya:lido', 'integracoes:desconectar', 'integracoes:cancelar',
 ];
-const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'casa:item', 'janela:redimensionou', 'integracao:andamento'];
+const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'casa:item', 'casa:recarregar', 'janela:redimensionou', 'integracao:andamento'];
 
 contextBridge.exposeInMainWorld('solar', {
   plataforma: process.platform,

@@ -381,6 +381,12 @@ function aparelhoNovo(id) {
   clearTimeout(recarga);
   recarga = setTimeout(carregarCasa, 1500);
 }
+// A conexão com a central caiu e voltou: redesenha a casa inteira.
+window.solar.ouvir('casa:recarregar', () => {
+  if (abaAtual !== 'casa' || precisaEntrar) return;
+  clearTimeout(recarga);
+  recarga = setTimeout(carregarCasa, 500);
+});
 window.solar.ouvir('casa:item', (i) => {
   if (i.dominio === 'person') {
     const el = document.querySelector(`[data-pessoa="${CSS.escape(i.id)}"]`);

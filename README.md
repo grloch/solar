@@ -10,8 +10,12 @@ Avançado › Documentação, no programa). Instaladores nos [Releases](https://
 
 ## Desenvolvimento
 
+Regras, o que não fazer e armadilhas: [CLAUDE.md](CLAUDE.md). Visão, arquitetura e o mordomo como
+referência: [docs/PROJETO.md](docs/PROJETO.md).
+
 ```sh
 npm install
+npm run dev               # abre o Solar do código e recarrega sozinho ao salvar (dados em Solar-dev, ícone de eclipse)
 npm start                 # abre o Solar
 npm run check             # sintaxe e testes sem Electron (o CI roda antes de gerar os instaladores)
 npx electron scripts/captura.mjs <pasta>     # capturas das telas

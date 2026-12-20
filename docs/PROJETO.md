@@ -1,0 +1,106 @@
+# O projeto Solar
+
+Documento para quem desenvolve o Solar: o que estamos fazendo, como as peças se encaixam e por que
+as decisões foram tomadas. As regras do dia a dia ficam no [CLAUDE.md](../CLAUDE.md); o que falta,
+no [ROADMAP.md](../ROADMAP.md); o guia de quem instala, em [index.html](index.html).
+
+## O que estamos fazendo
+
+Uma casa inteligente que qualquer pessoa instala e usa sem saber o que é Docker ou Home Assistant.
+O Solar é **um programa só**: instala a casa, liga e desliga junto com ela, mostra os aparelhos,
+cadastra os moradores com o que cada um pode fazer, conecta as integrações (Tuya, ...) e se
+atualiza sozinho. Por baixo, o Home Assistant faz o trabalho pesado (aparelhos, automações,
+histórico), mas a interface dele é só o "modo avançado".
+
+Origem: o **mordomo**, um projeto pessoal que cuida de uma casa só (painel num celular na parede,
+bot do Telegram, câmeras, fechadura, presença, rotinas). Tudo o que funcionou lá é o desenho
+inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
+
+### Princípios
+
+1. **O morador só vê o Solar.** O HA é motor: tudo o que se faz por ele vira tela do Solar falando
+   com a API. A interface do HA fica em Avançado, para o administrador.
+2. **Nada fixo.** Nenhum aparelho, pessoa, IP ou cômodo no código. O Solar descobre (integrações,
+   rede) ou pergunta (instalador, telas).
+3. **Só usa o que está configurado.** Sem chave do Telegram, não há bot; sem Tuya, a aba fica vazia.
+   Nada quebra por falta de integração.
+4. **Cada um com o seu.** Moradores com perfil (Administrador, Morador, Criança, Visita) e permissões
+   por aparelho, cômodo e tipo. Segredos pessoais (e-mail, agenda, bot próprio) só o dono vê.
+5. **A casa existe com o Solar aberto.** Abrir liga os contêineres; sair para tudo. Sem serviços
+   escondidos rodando no computador.
+6. **Licença por casa**, cortando só a assistente: a central, as luzes e a fechadura nunca param.
+
+## Como funciona
+
+```
+ Solar (Electron)                                  destino: este computador, WSL ou Raspberry (SSH)
+ ┌──────────────────────────┐                      ┌──────────────────────────────────────────┐
+ │ telas (src/renderer)     │                      │ ~/solar (pacote/)                        │
+ │   ▲  IPC por lista       │   executor.mjs       │  ├ solar-homeassistant  (a central, 8123)│
+ │ main (src/main)  ────────┼──── docker compose ─►│  ├ solar-assistente     (presença, bot,  │
+ │   central.mjs ───────────┼──── WebSocket/REST ─►│  │                       avisos :8126)   │
+ │   config + segredos      │                      │  ├ .env (chaves da casa)                 │
+ │   (safeStorage)          │                      │  └ moradores, permissões, segredos/<id>  │
+ └──────────────────────────┘                      └──────────────────────────────────────────┘
+```
+
+- **Instalação** (`fluxo.mjs`): chave da licença → destino → nome da casa → chaves dos serviços →
+  copia o `pacote/`, sobe os contêineres e configura o HA pela API (usuário, nome, fuso, idioma)
+  sem abrir as telas dele.
+- **Acesso à central** (`ha.mjs`, `central.mjs`): o Solar guarda o *refresh token* do HA cifrado e
+  entra sozinho. A tela Casa vem de uma conexão WebSocket viva: estados chegam por evento, e um
+  vigia confere tudo a cada 15 s e reconecta se a central reiniciar.
+- **Moradores e permissões** (`moradores.mjs`, `permissoes.mjs`): cada morador tem login (o do HA,
+  no grupo do perfil) e uma Pessoa no HA. Permissão = `oculto | ver | controlar`, por entidade >
+  cômodo > tipo > casa, com conjuntos reutilizáveis e o padrão de cada perfil (tela Perfis).
+- **Integrações** (`integracoes.mjs`): o Solar instala o componente (ex.: Xtend Tuya), conduz o
+  *config flow* do HA com telas próprias (código de usuário, QR code conferido a cada 5 s) e depois
+  arruma os nomes dos aparelhos.
+- **Assistente** (`pacote/assistente`): presença (ARP + ping → `device_tracker.see`), bot do
+  Telegram (`/casa`, `/ajuda`; quem não é da casa recebe um código e os administradores são
+  avisados) e avisos (`script.solar_avisar` → porta 8126).
+- **Licença** (`licenca.mjs`, repositório privado `solar-chaves`): chave `SOLAR-...` assinada com
+  Ed25519 e uma lista pública assinada das casas cortadas, conferida a cada 6 h.
+- **Atualização**: tag `v*` → Action gera os instaladores → o Solar baixa sozinho, e ao abrir uma
+  versão nova atualiza a casa (pacote e contêineres), preservando o que é da casa (`solar.json`).
+
+## Decisões e porquês
+
+| Decisão | Por quê |
+|---|---|
+| Electron, telas em JS puro | Um programa para os três sistemas, sem etapa de build nas telas; o modo dev recarrega na hora |
+| HA em contêiner com `network_mode: host` | Descoberta de aparelhos (mDNS) e presença por ARP precisam da rede da casa |
+| Sem `restart` nos contêineres | A casa é do Solar: fechar o programa desliga tudo, sem nada escondido rodando |
+| Segredos cifrados pelo sistema (`safeStorage`) | O token da central não fica legível no disco |
+| Permissões barradas no processo principal | A tela pode ser alterada; o `main` não |
+| Integrações pelo config flow da API | O morador não vê o HA, e o Solar reaproveita todas as integrações dele |
+| Instaladores só pela Action | Build local trava no Windows; a Action gera os três sistemas iguais |
+| Nomes pelo aparelho, não pela conta | A Tuya cria identificadores com o e-mail da conta quando o aparelho chega sem nome |
+
+## O mordomo como referência
+
+O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir os princípios acima.
+
+| No mordomo | No Solar | Observação |
+|---|---|---|
+| Home Assistant como hub, Docker no WSL | Feito | A central da casa, instalada e ligada pelo Solar |
+| Presença por ARP + ping, "fora" só depois de alguns minutos | Feito (assistente) | Celular de cada morador cadastrado nas telas, não no código |
+| Avisos (`script.mordomo_avisar`: painel em casa, Telegram fora) | Parcial | `script.solar_avisar`; falta o painel |
+| Bot do Telegram com fila de envio | Parcial | `/casa`, `/ajuda`; faltam luzes, cenas, porta, visitas, tarefas, `/status` |
+| Painel num celular na parede (React) | A fazer | Refazer as telas junto com as do Solar |
+| Blueprints (luzes, presença) | Feito | No pacote; todo aparelho é campo, toda integração opcional |
+| Tuya (luzes, fechadura, câmeras, pote de ração) | Parcial | Conexão pelo Solar feita; câmeras e pote a fazer |
+| Fechadura: estado, bateria, histórico, senha temporária para visitas | Parcial | Cartão com bateria; histórico e senha a fazer |
+| Visitas e hóspedes (bot limitado, Wi-Fi de visita) | Parcial | Perfil Visita feito; bot e Wi-Fi a fazer |
+| Câmera H.265 → MJPEG | A fazer | |
+| Bambu Lab (impressora, timelapse) | A fazer | Só com as chaves |
+| Xiaomi (aspirador, luminária) | A fazer | Login na janela da Xiaomi |
+| Agente no Windows (CPU, mídia, Bluetooth) | A fazer | Avaliar o que é útil para outras casas |
+| Extras (previsão de 30 dias, séries, cinema, eventos, Duolingo, Todoist, agendas) | A fazer | Por morador, com os segredos dele (link pessoal) |
+
+## Aprendizados herdados
+
+As armadilhas do mordomo que continuam valendo estão no [CLAUDE.md](../CLAUDE.md#armadilhas-conhecidas).
+As principais: Docker sempre pelo WSL, presença por ARP mente, lâmpada Tuya desligada no
+interruptor não é defeito, comandos de rotina sem checar o estado da nuvem, e fechaduras que não
+abrem à distância.

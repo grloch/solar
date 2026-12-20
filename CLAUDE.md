@@ -1,0 +1,135 @@
+# Solar: a casa num programa só
+
+O Solar é um programa Electron (Windows, Mac, Linux) que instala e cuida da casa inteira: o
+**Home Assistant** roda por baixo como "a central da casa" (contêineres neste computador, no WSL ou
+num Raspberry por SSH), e a **assistente** (presença, bot do Telegram, avisos) roda ao lado. O
+morador só vê as telas do Solar; a interface do HA fica escondida em "Avançado".
+
+Leia antes de mexer: [docs/PROJETO.md](docs/PROJETO.md) (visão, arquitetura, decisões e o mordomo
+como referência), [ROADMAP.md](ROADMAP.md) (o que falta) e [README.md](README.md) (para quem instala).
+
+## De onde veio: o mordomo
+
+O Solar é o **mordomo** (projeto pessoal de origem, uma casa só, com painel num celular na parede)
+virando produto para qualquer casa. O mordomo é o **desenho inicial**: as regras de trabalho, as
+armadilhas já aprendidas e cada recurso dele (avisos, presença, bot, painel, rotinas) são o ponto
+de partida do Solar. Na máquina de desenvolvimento ele fica em `../mobile-dashboard` (privado; o
+`CLAUDE.md` e o `docs/INFRA.md` de lá contam o porquê de muita coisa).
+
+Ao trazer algo do mordomo: **tirar tudo o que é da casa dele** (IPs, MACs, nomes, entidades,
+tokens) e tornar a peça genérica e opcional. Ver o mapa em [docs/PROJETO.md](docs/PROJETO.md).
+
+## Peças
+
+| Pasta | O que é |
+|---|---|
+| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
+| `src/renderer/` | Telas (HTML + JS puro + CSS, sem framework): instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Integrações, Status, Avançado). `preload.cjs` libera canais e eventos por lista (`CANAIS`, `EVENTOS`) |
+| `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA (`homeassistant/`, blueprints, `solar/casa.yaml`), a assistente (`assistente/`, Node 22 sem dependências). `solar.json` diz o que é preservado e o que a licença liga e desliga |
+| `build/` | Ícones e o instalador do Windows (`instalador.nsh` + `solar-escolha.ps1`, a janela de Reparar/Do zero/Desinstalar) |
+| `scripts/` | `dev.mjs` (modo dev), `checar.mjs` (CI), `captura.mjs` (telas), `teste-instalar.mjs` (ponta a ponta) |
+| `docs/` | Documentação do usuário (GitHub Pages e a aba do programa) e `PROJETO.md` |
+| `../solar-chaves` | Repositório **privado** das licenças: emite chaves, corta e publica a lista assinada. A chave privada fica só em `segredo/` |
+
+## Comandos
+
+```sh
+npm install
+npm run dev        # Solar do código, recarrega sozinho ao salvar (ver abaixo)
+npm start          # Solar do código, sem recarregar
+npm run check      # sintaxe e testes sem Electron (o CI roda antes de gerar os instaladores)
+npx electron scripts/captura.mjs <pasta>                              # capturas das telas
+SOLAR_TESTE_CHAVE=<chave> npx electron scripts/teste-instalar.mjs     # instalação de ponta a ponta (HA na 8124)
+
+# Docker da casa: SEMPRE pelo WSL no Windows (o docker do Windows aponta para o Docker Desktop, que não é usado)
+wsl docker ps                                  # solar-homeassistant e solar-assistente
+wsl docker logs --since 10m solar-homeassistant
+```
+
+**Modo dev (`npm run dev`)**: salvar algo em `src/renderer` recarrega a janela; em `src/main`, o
+Solar fecha e abre em ~2 s. Usa dados próprios (`%APPDATA%/Solar-dev`, copiados do Solar instalado
+na primeira vez), então roda junto com o instalado. O título ganha "(dev)" e o ícone vira um
+eclipse. **Nunca desliga a casa** ao sair (o instalado desliga). Mudou o `pacote/`? Ele só chega à
+casa quando a versão do `package.json` passa da instalada (o Solar atualiza a casa ao abrir).
+
+**Versão nova**: subir `version` no `package.json`, commit, `git tag vX.Y.Z`, `git push` e
+`git push origin vX.Y.Z`. A Action gera os instaladores dos três sistemas e publica nos Releases;
+o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver Armadilhas).
+
+## Regras
+
+- **Tudo em português**: código, comentários, nomes, telas, docs e commits. Commits curtos no formato
+  `Área: o que mudou` (ex.: `Casa: ...`, `Integrações: ...`, `Instalador: ...`).
+- **Nada da casa de ninguém neste repositório** (ele é público): sem IPs, MACs, nomes de pessoas,
+  e-mails, entidades fixas, tokens. Tudo vem do instalador, das chaves da casa ou do que o Solar
+  descobre sozinho. Exemplos e testes usam dados inventados.
+- **Segredos nunca no git nem em saídas**: `.env` da casa, `segredos.bin`, segredos dos moradores,
+  chave privada das licenças. Não imprimir valores (nem o primeiro caractere) em logs ou respostas.
+- **Só usa o que está configurado**: integração sem chave fica de fora, sem erro e sem aviso
+  assustador. Nos blueprints, todo aparelho é um campo e toda integração é opcional (mesmas
+  diretrizes do `homeassistant/CLAUDE.md` do mordomo).
+- **Segredos são de cada morador**: o administrador não vê nem muda senha ou token de outro; só sabe
+  se está preenchido.
+- **O HA é motor, não tela**: o morador não deve precisar abrir a interface do HA. O que ele faz
+  pelo HA vira tela do Solar, falando com o HA por API (REST, WebSocket, config flows).
+- **Permissões no processo principal**: a tela só esconde; quem barra é o `main` (`soAdmin`,
+  `nivel()` em `casa:comando`). Canal novo entra no `CANAIS`/`EVENTOS` do `preload.cjs`.
+- **Licença corta só a assistente**: a central, as luzes e a fechadura seguem funcionando.
+- **Telas sóbrias, estilo Spotify**: fundo escuro, sem emoji (só ícones desenhados ou texto). O
+  Telegram pode ter emoji.
+- **Instalação para quem não é técnico**: sem console, sem termos de Docker/HA na frente; detalhes
+  técnicos escondidos (etapas com barra de progresso, "Detalhes" recolhido).
+- **Comandos sem checar o estado da nuvem**: rotina que apaga ou acende manda o comando para todos
+  os aparelhos-alvo (`continue_on_error`), sem filtrar pelo estado que a nuvem diz.
+- **Datas absolutas** nas docs (`2026-12-20`), nunca "ontem".
+- **Roadmap em dois lugares**: `ROADMAP.md` e a seção Roadmap de `docs/index.html`, iguais. Ao
+  concluir, marcar `[x]` com a data e passar para "Feito".
+- Arquivos `.sh`, `Dockerfile` e o `solar-escolha.ps1` com **LF**.
+
+## O que não fazer
+
+- Não colocar nada da casa do desenvolvedor no código, nos testes ou nas docs (ver Regras).
+- Não parar processos ou contêineres que você não abriu; não desligar a casa do usuário para testar.
+  Para testar, use o modo dev ou uma cópia dos dados (com o `Local State`, senão os segredos não abrem).
+- **Não gravar estados falsos no HA** (`POST /api/states/<entidade>`) de entidade de integração:
+  se a central reinicia nesse meio tempo, a integração recusa o aparelho ("unique ID already
+  exists"). Se precisar, apagar com `DELETE /api/states/<entidade>` e recarregar a integração.
+- Não mandar comando a aparelho físico do usuário (porta, portão) sem ele autorizar na hora.
+- Não capturar a tela inteira nem copiar pixels da tela: só a janela-alvo (`capturePage` do
+  Electron ou `PrintWindow`). Se a imagem vier com outra coisa, apagar sem descrever.
+- Não pôr "restart" nos contêineres: a casa existe com o Solar aberto (abrir liga, sair para).
+- Não chamar o bot do Telegram de dois lugares com o mesmo token (o long-poll de um derruba o outro).
+- Não emitir licenças nem mexer na chave privada sem o dono pedir; ela nunca vai ao GitHub.
+- Não fazer commit ou push sem pedido (versões e releases fazem parte do pedido de "publicar").
+
+## Armadilhas conhecidas
+
+- **Docker no Windows**: sempre `wsl docker ...`. A casa fica em `~/solar` no WSL; a porta do HA é
+  a 8123 (configurável). O HA do mordomo também usa a 8123: não ligar os dois juntos.
+- **Login no HA enquanto ele liga**: rede fora ou 5xx não é "acesso recusado" (`renovarCasa` lança
+  `foraDoAr`); só 4xx manda para a tela de senha. Sem isso, o Solar pedia senha a cada boot.
+- **Conexão com a central cai** quando o HA reinicia (atualização da casa, integração nova). O
+  `central.mjs` reconecta sozinho e confere todos os estados a cada 15 s; a tela recarrega no
+  evento `casa:recarregar`.
+- **Versão no dev**: sem `app.setVersion` do `package.json`, o Solar do código achava que era a
+  versão do Electron (37.x) e "atualizava" a casa para ela.
+- **electron-builder local** falha com EBUSY em `default_app.asar` (o Windows trava o arquivo):
+  instaladores só pela Action; para testar, baixar do Release (`gh release download`).
+- **Instalador (NSIS)**: a janela do PowerShell roda por `nsExec` (sem console) e precisa de
+  `ShowWindow` no evento `Shown`, senão nasce escondida.
+- **Tuya (Xtend Tuya)**:
+  - Lâmpada desligada no interruptor fica "Sem resposta" só quando a nuvem desiste dela (minutos).
+    Não é defeito; não investigar.
+  - O aparelho só ganha nome quando está ligado; fechadura e câmeras só no segundo carregamento da
+    integração. Por isso o Solar recarrega a integração e renomeia os identificadores pelo nome do
+    aparelho (`renomearPeloAparelho`), nunca pelo e-mail da conta.
+  - O QR code é conferido direto na API da Tuya, sem tocar no fluxo: enviar o passo antes de o app
+    confirmar faz a central gerar outro QR.
+  - O app da Tuya mostra "Home Assistant" ao autorizar (é o cadastro do cliente; falta um do Solar).
+  - Algumas fechaduras não abrem à distância (só quando alguém pede na própria porta): o Solar
+    descobre na primeira tentativa (o estado não muda em 20 s) e o cartão vira só informação.
+- **Presença por ARP mente** (o roteador responde pelo celular que saiu): confirmar com ping e só
+  dar "fora" depois de alguns minutos. Automações de "saiu de casa" não rodam de madrugada.
+- **Xiaomi só pela nuvem**; **Alexa** não é usada.
+- **Segredos do dev**: `segredos.bin` é cifrado pelo `safeStorage` com a chave do `Local State` da
+  mesma pasta de dados; copiar um sem o outro dá "Sem acesso à central".

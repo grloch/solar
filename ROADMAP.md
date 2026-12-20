@@ -23,6 +23,10 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/tipo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
 - [x] Tela Perfis: o padrão de cada perfil (conjuntos e regras); morador segue o perfil até ser personalizado em Dispositivos; perfil Visita (só rede de casa, conta como alguém em casa) (2026-12-19)
 - [x] Avançado reúne o que é técnico: a central (HA), Chaves, Licença e versão e Documentação, em sub-abas (2026-12-19)
+- [x] Tela Casa acompanha a central sozinha: reconecta quando a conexão cai e confere os estados a cada 15 s (2026-12-20)
+- [x] Fechadura que não abre à distância é descoberta na primeira tentativa e vira só informação: nome do aparelho, bateria e outros sensores (2026-12-20)
+- [x] Modo de desenvolvimento (`npm run dev`): recarrega ao salvar, dados próprios, ícone de eclipse, nunca desliga a casa (2026-12-20)
+- [x] Documentação do projeto para quem desenvolve: `CLAUDE.md` e `docs/PROJETO.md`, com o mordomo como referência (2026-12-20)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rodar, escrever, ler, aspas } from './executor.mjs';
 import { lerEnv, escreverEnv } from './env.mjs';
+import { lerMoradores, pacoteDasPessoas } from './moradores.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 export const pastaPacote = () =>
@@ -53,6 +54,10 @@ export async function copiarPacote(destino, log) {
     const conteudo = fs.readFileSync(path.join(pastaPacote(), rel), 'utf8');
     await escrever(destino, rel, conteudo);
     log?.(`  ${rel}\n`);
+  }
+  // Casa de antes do grupo das visitas: gera a partir dos moradores (depois, salvar moradores regera).
+  if (!existentes.has('homeassistant/solar/pessoas.yaml')) {
+    await escrever(destino, 'homeassistant/solar/pessoas.yaml', pacoteDasPessoas(await lerMoradores(destino)));
   }
   await escrever(destino, 'solar.json', JSON.stringify({ ...manifesto(), versaoPrograma: app.getVersion() }, null, 2));
 }

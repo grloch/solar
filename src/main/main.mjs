@@ -375,7 +375,9 @@ const comErro = (fn) => async (...a) => {
 // ---------- Rotinas (blueprints do pacote, configurados pela tela) ----------
 soAdmin('rotinas:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
-  return { ok: true, ...(await lerRotinas(url, token)) };
+  // As visitas entram nas rotinas pelo "Contar as visitas" (o grupo delas), não uma a uma.
+  const visitas = (await lerMoradores(lerConfig().destino)).filter((m) => m.perfil === 'visita').map((m) => `person.${m.pessoa}`);
+  return { ok: true, ...(await lerRotinas(url, token, visitas)) };
 }));
 soAdmin('rotinas:salvar', comErro(async (_e, dados) => {
   const { url, token } = await acessoAdmin();

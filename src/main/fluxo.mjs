@@ -84,11 +84,13 @@ export async function salvarMoradoresCasa(daTela) {
   const problema = conferir(moradores);
   if (problema) return { ok: false, mensagem: problema };
   let aviso = '';
+  let t = null;
   const { refresh_token } = lerSegredos();
   if (refresh_token && c.haUrl) {
     try {
-      const { tokens: t, clientId } = await renovarCasa(c, refresh_token);
-      if (clientId !== c.haClientId) salvarConfig({ haClientId: clientId });
+      const r = await renovarCasa(c, refresh_token);
+      if (r.clientId !== c.haClientId) salvarConfig({ haClientId: r.clientId });
+      t = r.tokens;
       moradores = await comWebSocket(c.haUrl, t.access_token, (ws) => sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId }));
     } catch (e) {
       aviso = ` (não deu para criar as Pessoas no HA: ${e.message})`;
@@ -97,6 +99,8 @@ export async function salvarMoradoresCasa(daTela) {
     aviso = ' (crie as Pessoas no HA em Configurações > Pessoas)';
   }
   await salvarMoradores(c.destino, moradores);
+  // O grupo das visitas (pessoas.yaml) mudou: a central relê os grupos sem reiniciar.
+  if (t) await comWebSocket(c.haUrl, t.access_token, (ws) => ws({ type: 'call_service', domain: 'group', service: 'reload' })).catch(() => {});
   await pilha.reiniciarMordomo(c.destino).catch(() => {});
   return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId) };
 }

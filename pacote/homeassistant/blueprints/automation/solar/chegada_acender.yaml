@@ -16,13 +16,11 @@ blueprint:
         entity:
           filter: { domain: person }
           multiple: true
-    visita:
-      name: Sensor de visita (opcional)
-      description: Com visita em casa, a casa não estava vazia e nada acende.
-      default: ""
-      selector:
-        entity:
-          filter: { domain: [binary_sensor, input_boolean] }
+    visitas:
+      name: Contar as visitas
+      description: Com alguém de perfil Visita em casa, a casa não estava vazia e nada acende.
+      default: true
+      selector: { boolean: {} }
     luzes:
       name: Luzes para acender
       description: Quantas quiser, ou nenhuma (aí só as cenas).
@@ -59,13 +57,13 @@ triggers:
     value_template: "{{ moradores | select('is_state', 'home') | list | count > 0 }}"
 
 variables:
-  visita: !input visita
+  visitas: !input visitas
   luzes: !input luzes
   cenas_reserva: !input cenas_reserva
   so_a_noite: !input so_a_noite
 
 conditions:
-  - "{{ visita == '' or not is_state(visita, 'on') }}"
+  - "{{ not visitas or not is_state('group.solar_visitas', 'home') }}"
   - "{{ not so_a_noite or is_state('sun.sun', 'below_horizon') }}"
   - condition: time
     before: !input limite

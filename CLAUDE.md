@@ -104,6 +104,10 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 
 ## Armadilhas conhecidas
 
+- **Grupos no HA**: `group.reload` só existe se algum grupo foi carregado na partida da central. Por
+  isso o `homeassistant/solar/pessoas.yaml` (grupo das visitas, gerado ao salvar moradores) existe
+  desde a instalação ou a atualização, mesmo vazio.
+
 - **Docker no Windows**: sempre `wsl docker ...`. A casa fica em `~/solar` no WSL; a porta do HA é
   a 8123 (configurável). O HA do mordomo também usa a 8123: não ligar os dois juntos.
 - **Login no HA enquanto ele liga**: rede fora ou 5xx não é "acesso recusado" (`renovarCasa` lança

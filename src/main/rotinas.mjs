@@ -13,7 +13,7 @@ const nomeDe = (b) => {
   return n.charAt(0).toUpperCase() + n.slice(1);
 };
 // Aparelhos que as telas oferecem nos campos (os internos da central ficam de fora).
-const FORA = ['sun', 'zone', 'update', 'event', 'conversation', 'tts', 'stt', 'wake_word', 'todo', 'weather', 'automation', 'script', 'image', 'button'];
+const FORA = ['sun', 'zone', 'update', 'event', 'conversation', 'tts', 'stt', 'wake_word', 'todo', 'weather', 'automation', 'script', 'image', 'button', 'group'];
 
 async function configDe(url, token, dominio, id) {
   try {
@@ -24,7 +24,7 @@ async function configDe(url, token, dominio, id) {
   }
 }
 
-export async function lerRotinas(url, token) {
+export async function lerRotinas(url, token, ocultas = []) {
   const { blueprints, estados } = await comWebSocket(url, token, async (ws) => ({
     estados: await ws({ type: 'get_states' }),
     blueprints: Object.fromEntries(await Promise.all(DOMINIOS.map(async (d) => [d, await ws({ type: 'blueprint/list', domain: d })]))),
@@ -55,7 +55,7 @@ export async function lerRotinas(url, token) {
   }
   rotinas.sort((a, b) => (a.dominio === b.dominio ? a.nome.localeCompare(b.nome, 'pt-BR') : a.dominio === 'script' ? 1 : -1));
   const opcoes = estados
-    .filter((e) => !FORA.includes(e.entity_id.split('.')[0]))
+    .filter((e) => !FORA.includes(e.entity_id.split('.')[0]) && !ocultas.includes(e.entity_id))
     .map((e) => ({ id: e.entity_id, nome: e.attributes?.friendly_name || e.entity_id }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return { rotinas, opcoes };

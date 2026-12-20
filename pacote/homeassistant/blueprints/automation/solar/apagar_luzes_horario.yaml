@@ -34,12 +34,11 @@ blueprint:
         entity:
           filter: { domain: person }
           multiple: true
-    visita:
-      name: Sensor de visita (opcional)
-      default: ""
-      selector:
-        entity:
-          filter: { domain: [binary_sensor, input_boolean] }
+    visitas:
+      name: Contar as visitas
+      description: Quem tem o perfil Visita no Solar e está em casa conta como alguém em casa.
+      default: true
+      selector: { boolean: {} }
 
 mode: single
 
@@ -51,11 +50,11 @@ variables:
   excecoes: !input excecoes
   luzes_casa_vazia: !input luzes_casa_vazia
   moradores: !input moradores
-  visita: !input visita
+  visitas: !input visitas
   casa_vazia: >-
     {{ moradores | count > 0
        and moradores | select('is_state', 'home') | list | count == 0
-       and (visita == '' or not is_state(visita, 'on')) }}
+       and (not visitas or not is_state('group.solar_visitas', 'home')) }}
   manter: "{{ excecoes + (luzes_casa_vazia if casa_vazia else []) }}"
 
 actions:

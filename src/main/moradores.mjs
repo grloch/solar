@@ -95,8 +95,24 @@ export async function lerMoradores(destino) {
   return moradores;
 }
 
+// Grupo das visitas na central (group.solar_visitas): as Pessoas de perfil Visita. As rotinas usam
+// para "tem visita em casa" sem que ninguém escolha visita por visita.
+export function pacoteDasPessoas(moradores) {
+  const visitas = moradores.filter((m) => m.perfil === 'visita' && m.pessoa).map((m) => `person.${m.pessoa}`);
+  return [
+    '# Gerado pelo Solar a cada vez que os moradores são salvos: não edite.',
+    'group:',
+    '  solar_visitas:',
+    '    name: Visitas',
+    '    icon: mdi:account-clock',
+    `    entities: ${JSON.stringify(visitas)}`,
+    '',
+  ].join('\n');
+}
+
 export async function salvarMoradores(destino, moradores) {
   const limpos = paraGuardar(moradores).map((m) => ({ ...m, celular_mac: (m.celular_mac || '').trim().toLowerCase() }));
+  await escrever(destino, 'homeassistant/solar/pessoas.yaml', pacoteDasPessoas(limpos));
   const publicos = limpos.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !SEGREDOS.includes(k))));
   await escrever(destino, 'moradores.json', JSON.stringify({ moradores: publicos }, null, 2) + '\n', { privado: true });
   for (const m of limpos) {

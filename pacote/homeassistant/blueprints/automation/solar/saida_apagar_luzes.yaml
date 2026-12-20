@@ -24,14 +24,11 @@ blueprint:
             entity:
               filter: { domain: person }
               multiple: true
-        visita:
-          name: Sensor de visita (opcional)
-          description: >-
-            Ligado = tem visita em casa, e a casa não está vazia.
-          default: ""
-          selector:
-            entity:
-              filter: { domain: [binary_sensor, input_boolean] }
+        visitas:
+          name: Contar as visitas
+          description: Quem tem o perfil Visita no Solar e está em casa conta como alguém em casa.
+          default: true
+          selector: { boolean: {} }
         sinal_rede:
           name: Sinal de vida da varredura (opcional)
           description: >-
@@ -114,14 +111,14 @@ mode: single
 
 trigger_variables:
   moradores: !input moradores
-  visita: !input visita
+  visitas: !input visitas
 
 triggers:
   - trigger: template
     value_template: >-
       {{ moradores | count > 0
          and moradores | select('is_state', 'home') | list | count == 0
-         and (visita == '' or not is_state(visita, 'on')) }}
+         and (not visitas or not is_state('group.solar_visitas', 'home')) }}
     for: !input espera
 
 variables:
@@ -140,7 +137,7 @@ conditions:
   # Alguém voltou (ou a visita chegou) durante a espera.
   - >-
     {{ moradores | select('is_state', 'home') | list | count == 0
-       and (visita == '' or not is_state(visita, 'on')) }}
+       and (not visitas or not is_state('group.solar_visitas', 'home')) }}
 
 actions:
   # Repete até 3 vezes: a nuvem às vezes perde o comando.

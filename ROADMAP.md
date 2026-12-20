@@ -26,6 +26,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Tela Casa acompanha a central sozinha: reconecta quando a conexão cai e confere os estados a cada 15 s (2026-12-20)
 - [x] Fechadura que não abre à distância é descoberta na primeira tentativa e vira só informação: nome do aparelho, bateria e outros sensores (2026-12-20)
 - [x] Aba Rotinas: formulário gerado dos blueprints do pacote (seções, aparelhos, horários, números, aviso pela assistente), salva e liga pela API da central; sinal "Varredura da rede" na presença (2026-12-20)
+- [x] Visitas nas rotinas pelo perfil: grupo `group.solar_visitas` gerado dos moradores de perfil Visita (`homeassistant/solar/pessoas.yaml`) e "Contar as visitas" em cada rotina, no lugar do sensor de visita (2026-12-20)
 - [x] Modo de desenvolvimento (`npm run dev`): recarrega ao salvar, dados próprios, ícone de eclipse, nunca desliga a casa (2026-12-20)
 - [x] Documentação do projeto para quem desenvolve: `CLAUDE.md` e `docs/PROJETO.md`, com o mordomo como referência (2026-12-20)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)

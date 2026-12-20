@@ -125,10 +125,8 @@
       <button class="aba" data-aba="casa">Casa</button>
       <button class="aba" data-aba="dispositivos">Dispositivos</button>
       <button class="aba" data-aba="moradores" data-admin>Moradores</button>
+      <button class="aba" data-aba="perfis" data-admin>Perfis</button>
       <button class="aba" data-aba="status" data-admin>Status</button>
-      <button class="aba" data-aba="chaves" data-admin>Chaves</button>
-      <button class="aba" data-aba="docs">Documentação</button>
-      <button class="aba" data-aba="sobre" data-admin>Licença e versão</button>
       <button class="aba" data-aba="avancado" data-admin>Avançado</button>
       <div class="rodape"><div id="quem-sou"></div><button id="trocar-usuario" class="link">Trocar de usuário</button><div id="rodape"></div></div>
     </nav>
@@ -158,6 +156,15 @@
         <p class="msg" id="disp-msg"></p>
         <div id="disp-lista"></div>
         <div class="acoes esquerda" id="disp-acoes" hidden><button id="disp-salvar" class="primario">Salvar permissões</button></div>
+      </div>
+
+      <!-- Perfis: o que cada perfil vê e comanda por padrão (quem não tem regras próprias segue). -->
+      <div class="tela" data-tela="perfis" hidden>
+        <h2>Perfis</h2>
+        <p class="sub">O que cada perfil vê e comanda por padrão. Um morador segue o padrão do perfil dele, a não ser que você personalize as permissões só dele em Dispositivos. O administrador sempre controla tudo.</p>
+        <p class="msg" id="perfis-msg"></p>
+        <div id="perfis-lista"></div>
+        <div class="acoes esquerda"><button id="perfis-salvar" class="primario">Salvar perfis</button></div>
       </div>
 
       <!-- A interface da central (Home Assistant), para quem precisa de mais. -->

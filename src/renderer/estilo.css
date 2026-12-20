@@ -95,7 +95,7 @@ summary { cursor: pointer; }
 .faixa.aviso { background: #3a2e10; }
 .faixa button { margin-left: 10px; padding: 4px 12px; }
 .tela { flex: 1; overflow: auto; padding: 24px 28px; }
-.tela.cheia { padding: 0; display: flex; }
+.tela.cheia { padding: 0; display: flex; flex-direction: column; }
 .area-vista { flex: 1; }
 .tela.cheia iframe { flex: 1; border: 0; background: #fff; }
 .tabela { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -191,3 +191,17 @@ button.link:hover { color: var(--texto); }
 .agrupar .sub { margin-right: 4px; font-size: 12px; }
 .agrupar button { padding: 4px 14px; font-size: 12px; }
 .agrupar button.ativo { background: var(--texto); color: #111; border-color: var(--texto); }
+
+/* Avançado: a central, as chaves, a licença e a documentação, numa barra de sub-abas. */
+.subabas { display: flex; gap: 4px; padding: 0 0 14px; flex: none; }
+.tela.cheia .subabas { padding: 12px 16px; border-bottom: 1px solid var(--borda); }
+.subabas button { border: none; border-radius: 999px; background: transparent; color: var(--apagado); padding: 6px 14px; font-size: 13px; }
+.subabas button:hover { color: var(--texto); }
+.subabas button.ativa { background: var(--painel2); color: var(--texto); }
+
+/* Perfis: um cartão por perfil, com os conjuntos e quem segue. */
+.perfil-cartao { margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--painel); border: 1px solid var(--borda); }
+.perfil-cartao h3 { margin: 0 0 4px; font-size: 15px; }
+.perfil-cartao p { margin: 4px 0; }
+.perfil-cartao .acoes { margin-top: 10px; }
+.disp-linha select:disabled { opacity: .6; }

@@ -5,8 +5,8 @@ A casa num programa só. O Solar instala e cuida do **Home Assistant** e da **as
 chaves dos serviços, cadastra os moradores (cada um com o seu mordomo e o seu perfil) e se atualiza
 sozinho.
 
-Windows, Mac e Linux. Documentação: [docs/index.html](docs/index.html) (também na aba
-"Documentação" do programa). Instaladores nos [Releases](https://github.com/grloch/solar/releases).
+Windows, Mac e Linux. Documentação: [docs/index.html](docs/index.html) (também em
+Avançado › Documentação, no programa). Instaladores nos [Releases](https://github.com/grloch/solar/releases).
 
 ## Desenvolvimento
 
@@ -26,7 +26,7 @@ O Electron 37 é o mais novo que ainda instala com o Node 20; ele traz o Node 22
 | Pasta | O que é |
 |---|---|
 | `src/main/` | Processo principal: `main.mjs` (janela, bandeja, IPC), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial do HA), `licenca.mjs`, `moradores.mjs` (perfis), `env.mjs`, `config.mjs` (segredos com `safeStorage`) |
-| `src/renderer/` | Telas: instalação passo a passo e o console (Casa, Status, Moradores, Chaves, Documentação, Licença) |
+| `src/renderer/` | Telas: instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Status e Avançado: central, Chaves, Licença e versão, Documentação) |
 | `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA e os blueprints. `solar.json` diz o que é da casa (preservado) e o que é da assistente (parado quando a licença é cortada) |
 | `docs/` | Documentação (GitHub Pages e a aba do programa) |
 

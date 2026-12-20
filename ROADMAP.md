@@ -8,7 +8,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Instalação passo a passo: chave, destino (este computador/WSL ou SSH), casa, serviços, instalar
 - [x] Configuração inicial do HA sem as telas dele (usuário, nome, fuso, idioma) e entrada automática na janela
 - [x] Porta do HA configurável (outro HA no mesmo aparelho)
-- [x] Moradores com perfis (Administrador, Morador, Criança), login no HA no grupo do perfil e Pessoa
+- [x] Moradores com perfis (Administrador, Morador, Criança, Visita), login no HA no grupo do perfil e Pessoa
 - [x] Chaves da casa (`.env`), com colar o `.env` de outra instalação (o pessoal vai para o morador)
 - [x] Licença por casa (chave assinada + lista pública assinada, corte só da assistente)
 - [x] Lista de licenças renovada sozinha todo dia (Action do `solar-chaves`, 2026-12-19)
@@ -21,6 +21,8 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] A tela de login do HA nunca aparece: o Solar entra sozinho com o acesso guardado (cifrado, preso ao client_id da instalação); se ele for revogado, o Solar pede a senha da instalação na tela dele e entra por baixo dos panos (2026-12-19)
 - [x] Tela Casa própria (a central pela API WebSocket, `central.mjs`): moradores em casa/fora, cômodos com cartões que ligam e desligam ao vivo; a interface do HA foi para "Avançado" (2026-12-19)
 - [x] Login no Solar por morador (o da central, conferido pela API) e permissões por aparelho/cômodo/tipo/casa (Controla, Só vê, Não vê) com conjuntos; o main barra canais de admin e comandos sem permissão (`permissoes.mjs`) (2026-12-19)
+- [x] Tela Perfis: o padrão de cada perfil (conjuntos e regras); morador segue o perfil até ser personalizado em Dispositivos; perfil Visita (só rede de casa, conta como alguém em casa) (2026-12-19)
+- [x] Avançado reúne o que é técnico: a central (HA), Chaves, Licença e versão e Documentação, em sub-abas (2026-12-19)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

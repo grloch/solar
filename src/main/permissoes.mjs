@@ -30,8 +30,16 @@ const ARQUIVO = 'permissoes.json';
 const CONJUNTOS_INICIAIS = [
   { id: 'casa-toda', nome: 'Casa toda', regras: { '*': 'controlar' } },
   { id: 'so-ver', nome: 'Só ver a casa', regras: { '*': 'ver' } },
+  { id: 'visita', nome: 'Visita: luzes e cenas', regras: { 'tipo:luzes': 'controlar', 'tipo:cenas': 'controlar' } },
 ];
-const PADRAO_DO_PERFIL = { morador: ['casa-toda'], crianca: ['so-ver'] };
+// O padrão de cada perfil (o administrador muda na tela Perfis). Morador sem regras próprias segue o
+// do perfil dele; o administrador sempre controla tudo.
+const PERFIS_INICIAIS = {
+  morador: { conjuntos: ['casa-toda'], regras: {} },
+  crianca: { conjuntos: ['so-ver'], regras: {} },
+  visita: { conjuntos: ['visita'], regras: {} },
+};
+export const PERFIS_COM_PADRAO = Object.keys(PERFIS_INICIAIS);
 
 const limparRegras = (r) =>
   Object.fromEntries(Object.entries(r || {}).filter(([k, v]) => typeof k === 'string' && k && NIVEIS.includes(v)));
@@ -44,6 +52,7 @@ export async function lerPermissoes(destino) {
   return {
     conjuntos: Array.isArray(p?.conjuntos) ? p.conjuntos : CONJUNTOS_INICIAIS,
     moradores: p?.moradores && typeof p.moradores === 'object' ? p.moradores : {},
+    perfis: Object.fromEntries(PERFIS_COM_PADRAO.map((id) => [id, p?.perfis?.[id] || structuredClone(PERFIS_INICIAIS[id])])),
   };
 }
 
@@ -53,20 +62,22 @@ export async function salvarPermissoes(destino, p) {
     .filter((c) => c && String(c.nome || '').trim())
     .map((c) => ({ id: String(c.id).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'conjunto', nome: String(c.nome).trim().slice(0, 60), regras: limparRegras(c.regras) }));
   const ids = new Set(conjuntos.map((c) => c.id));
+  const limparEntrada = (m) => ({ conjuntos: (m.conjuntos || []).filter((c) => ids.has(c)), regras: limparRegras(m.regras) });
+  // Morador sem entrada (null) segue o padrão do perfil.
   const moradores = Object.fromEntries(
-    Object.entries(p.moradores || {}).map(([id, m]) => [
-      id,
-      { conjuntos: (m.conjuntos || []).filter((c) => ids.has(c)), regras: limparRegras(m.regras) },
-    ]),
+    Object.entries(p.moradores || {})
+      .filter(([, m]) => m && typeof m === 'object')
+      .map(([id, m]) => [id, limparEntrada(m)]),
   );
-  const limpo = { conjuntos, moradores };
+  const perfis = Object.fromEntries(PERFIS_COM_PADRAO.map((id) => [id, limparEntrada(p.perfis?.[id] || PERFIS_INICIAIS[id])]));
+  const limpo = { conjuntos, moradores, perfis };
   await escrever(destino, ARQUIVO, JSON.stringify(limpo, null, 2) + '\n', { privado: true });
   return limpo;
 }
 
-// As regras de um morador: as que o administrador deu ou, sem nada salvo, o padrão do perfil.
+// As regras de um morador: as próprias dele ou, sem nada salvo, o padrão do perfil.
 export function regrasDe(p, morador) {
-  return p.moradores[morador.id] || { conjuntos: PADRAO_DO_PERFIL[morador.perfil] || [], regras: {} };
+  return p.moradores[morador.id] || p.perfis?.[morador.perfil] || { conjuntos: [], regras: {} };
 }
 
 const maior = (niveis) => niveis.reduce((a, b) => (NIVEIS.indexOf(b) > NIVEIS.indexOf(a) ? b : a), 'oculto');

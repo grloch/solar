@@ -280,9 +280,30 @@ $('#instalar-abrir').addEventListener('click', () => iniciar());
 
 // ---------- Console ----------
 let abaAtual = 'casa';
+// Avançado agrupa a central (avancado), as chaves, a licença (sobre) e a documentação, em sub-abas.
+const SUBABAS = [
+  ['avancado', 'Central da casa'],
+  ['chaves', 'Chaves'],
+  ['sobre', 'Licença e versão'],
+  ['docs', 'Documentação'],
+];
+let ultimaSubaba = 'avancado';
+for (const [tela] of SUBABAS) {
+  const nav = document.createElement('nav');
+  nav.className = 'subabas';
+  nav.innerHTML = SUBABAS.map(([id, nome]) => `<button data-subaba="${id}" class="${id === tela ? 'ativa' : ''}">${nome}</button>`).join('');
+  document.querySelector(`.tela[data-tela="${tela}"]`).prepend(nav);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-subaba]');
+  if (b) abrirAba(b.dataset.subaba);
+});
+
 async function abrirAba(aba) {
   abaAtual = aba;
-  $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === aba));
+  const sub = SUBABAS.some(([id]) => id === aba);
+  if (sub) ultimaSubaba = aba;
+  $$('.aba').forEach((b) => b.classList.toggle('ativa', b.dataset.aba === (sub ? 'avancado' : aba)));
   $$('.tela').forEach((t) => (t.hidden = t.dataset.tela !== aba));
   await posicionarVista();
   if (aba === 'status') carregarStatus();
@@ -292,8 +313,10 @@ async function abrirAba(aba) {
   if (aba === 'sobre') desenharSobre();
   if (aba === 'casa' && !precisaEntrar) carregarCasa();
   if (aba === 'dispositivos') carregarDispositivos();
+  if (aba === 'perfis') carregarPerfis();
 }
-$$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba)));
+// Avançado na lateral volta para a última sub-aba aberta.
+$$('.aba').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.aba === 'avancado' ? ultimaSubaba : b.dataset.aba)));
 
 // ---------- Casa (pelo Solar) ----------
 // Textos de estado em linguagem de gente, por tipo de aparelho.
@@ -373,17 +396,23 @@ $('#comodos').addEventListener('click', async (e) => {
 const NIVEL_ROTULO = { oculto: 'Não vê', ver: 'Só vê', controlar: 'Controla' };
 const NIVEIS = ['oculto', 'ver', 'controlar'];
 let disp = null; // o que veio do programa
-let perm = null; // cópia em edição: { conjuntos, moradores: { id: { conjuntos, regras } } }
-let alvo = '';   // '' (só a lista), 'm:<id>' (morador) ou 'c:<id>' (conjunto)
+let perm = null; // cópia em edição: { conjuntos, perfis: { id: {...} }, moradores: { id: { conjuntos, regras } | null } }
+let alvo = '';   // '' (só a lista), 'm:<id>' (morador), 'p:<perfil>' ou 'c:<id>' (conjunto)
+const moradorDe = (id) => disp.moradores.find((m) => m.id === id);
+const perfilDe = (id) => disp.perfis.find((p) => p.id === id);
+// Morador sem regras próprias (null) segue o padrão do perfil.
+const seguePerfil = (id) => !perm.moradores[id];
+const regrasEfetivas = (id) => perm.moradores[id] || perm.perfis[moradorDe(id)?.perfil] || { conjuntos: [], regras: {} };
 let agrupar = 'tipo'; // 'tipo' (luzes por último) ou 'comodo'
 const tipoDe = (dominio) => disp.tipos.find((t) => t.dominios.includes(dominio))?.id || 'outros';
 
 // Mesma conta do programa (permissoes.mjs), só para mostrar na tela o que fica valendo.
 function nivelEfetivo(moradorId, item) {
-  const m = perm.moradores[moradorId];
+  const m = regrasEfetivas(moradorId);
+  const deQuem = seguePerfil(moradorId) ? `perfil ${perfilDe(moradorDe(moradorId)?.perfil)?.nome || ''}` : 'deste morador';
   const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(item.dominio)}`, '*'].filter(Boolean);
   for (const k of chaves) {
-    if (m.regras[k]) return { nivel: m.regras[k], de: 'deste morador' };
+    if (m.regras[k]) return { nivel: m.regras[k], de: deQuem };
     const achados = m.conjuntos.map((id) => perm.conjuntos.find((c) => c.id === id)).filter((c) => c?.regras?.[k]);
     if (achados.length) {
       const c = achados.reduce((a, b) => (NIVEIS.indexOf(b.regras[k]) > NIVEIS.indexOf(a.regras[k]) ? b : a));
@@ -393,13 +422,15 @@ function nivelEfetivo(moradorId, item) {
   return { nivel: 'oculto', de: '' };
 }
 function regrasDoAlvo() {
-  if (alvo.startsWith('m:')) return perm.moradores[alvo.slice(2)].regras;
+  if (alvo.startsWith('m:')) return regrasEfetivas(alvo.slice(2)).regras;
+  if (alvo.startsWith('p:')) return perm.perfis[alvo.slice(2)]?.regras;
   if (alvo.startsWith('c:')) return perm.conjuntos.find((c) => c.id === alvo.slice(2))?.regras;
   return null;
 }
 function seletor(chave) {
   const atual = regrasDoAlvo()[chave] || '';
-  return `<select data-regra="${esc(chave)}"><option value="">Herdar</option>${NIVEIS.map((n) => `<option value="${n}" ${atual === n ? 'selected' : ''}>${NIVEL_ROTULO[n]}</option>`).join('')}</select>`;
+  const travado = alvo.startsWith('m:') && seguePerfil(alvo.slice(2)) ? 'disabled' : '';
+  return `<select data-regra="${esc(chave)}" ${travado}><option value="">Herdar</option>${NIVEIS.map((n) => `<option value="${n}" ${atual === n ? 'selected' : ''}>${NIVEL_ROTULO[n]}</option>`).join('')}</select>`;
 }
 function fica(item) {
   if (!alvo.startsWith('m:')) return '';
@@ -465,23 +496,48 @@ $('#disp-agrupar').addEventListener('click', (e) => {
 function desenharAlvos() {
   const opcoes = ['<option value="">Ninguém (só ver a lista)</option>'];
   if (disp.moradores.length) opcoes.push(`<optgroup label="Moradores">${disp.moradores.map((m) => `<option value="m:${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</optgroup>`);
+  opcoes.push(`<optgroup label="Perfis (padrão)">${disp.perfis.map((p) => `<option value="p:${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</optgroup>`);
   if (perm.conjuntos.length) opcoes.push(`<optgroup label="Conjuntos">${perm.conjuntos.map((c) => `<option value="c:${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</optgroup>`);
   $('#disp-alvo').innerHTML = opcoes.join('');
   $('#disp-alvo').value = alvo;
   const caixa = $('#disp-conjuntos');
-  if (alvo.startsWith('m:')) {
+  const checks = (lista) =>
+    `<div class="checks">${perm.conjuntos.map((c) => `<label><input type="checkbox" data-conjunto="${esc(c.id)}" ${lista.includes(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('') || '<span class="sub">Nenhum conjunto criado.</span>'}</div>`;
+  if (alvo.startsWith('m:') && seguePerfil(alvo.slice(2))) {
+    const p = perfilDe(moradorDe(alvo.slice(2))?.perfil);
+    caixa.hidden = false;
+    caixa.innerHTML = `<b>Segue o padrão do perfil ${esc(p?.nome || '')}</b> <small>Mudou o perfil em Perfis, muda para ele também.</small>
+      <div class="checks"><button id="morador-personalizar">Personalizar só para este morador</button></div>`;
+  } else if (alvo.startsWith('p:')) {
+    const p = perfilDe(alvo.slice(2));
+    const quem = disp.moradores.filter((m) => m.perfil === p.id && seguePerfil(m.id)).map((m) => m.nome);
+    caixa.hidden = false;
+    caixa.innerHTML = `<b>Padrão do perfil ${esc(p.nome)}</b> <small>Quem segue: ${quem.length ? esc(quem.join(', ')) : 'ninguém ainda'}.</small>${checks(perm.perfis[p.id].conjuntos)}`;
+  } else if (alvo.startsWith('m:')) {
     const m = perm.moradores[alvo.slice(2)];
     caixa.hidden = false;
-    caixa.innerHTML = `<b>Conjuntos deste morador</b> <small>O nível mais alto entre os conjuntos vale; as regras abaixo são exceções só dele.</small>
+    caixa.innerHTML = `<div class="checks"><button id="morador-padrao">Voltar ao padrão do perfil</button></div><b>Conjuntos deste morador</b> <small>O nível mais alto entre os conjuntos vale; as regras abaixo são exceções só dele.</small>
       <div class="checks">${perm.conjuntos.map((c) => `<label><input type="checkbox" data-conjunto="${esc(c.id)}" ${m.conjuntos.includes(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('') || '<span class="sub">Nenhum conjunto criado.</span>'}</div>`;
   } else if (alvo.startsWith('c:')) {
     const c = perm.conjuntos.find((x) => x.id === alvo.slice(2));
-    const quem = disp.moradores.filter((m) => perm.moradores[m.id].conjuntos.includes(c.id)).map((m) => m.nome);
+    const quem = [
+      ...disp.moradores.filter((m) => regrasEfetivas(m.id).conjuntos.includes(c.id)).map((m) => m.nome),
+      ...disp.perfis.filter((p) => perm.perfis[p.id].conjuntos.includes(c.id)).map((p) => `perfil ${p.nome}`),
+    ];
     caixa.hidden = false;
     caixa.innerHTML = `<div class="checks"><label>Nome<input id="conjunto-renomear" class="curto" value="${esc(c.nome)}"></label>
       <button id="conjunto-apagar">Apagar conjunto</button></div>
       <small>Quem tem este conjunto: ${quem.length ? esc(quem.join(', ')) : 'ninguém ainda'}.</small>`;
   } else caixa.hidden = true;
+}
+function guardarPermissoes(r) {
+  disp = r;
+  if (!r.admin) return;
+  perm = {
+    conjuntos: structuredClone(r.conjuntos),
+    perfis: Object.fromEntries(r.perfis.map((p) => [p.id, { conjuntos: [...p.conjuntos], regras: { ...p.regras } }])),
+    moradores: Object.fromEntries(r.moradores.map((m) => [m.id, m.proprio ? structuredClone(m.proprio) : null])),
+  };
 }
 async function carregarDispositivos() {
   msg($('#disp-msg'), '');
@@ -490,17 +546,14 @@ async function carregarDispositivos() {
     $('#disp-lista').innerHTML = '';
     return msg($('#disp-msg'), r.mensagem, 'aviso');
   }
-  disp = r;
+  guardarPermissoes(r);
   $('#disp-editor').hidden = !r.admin;
   $('#disp-sub').textContent = r.admin
     ? 'Você vê todos os aparelhos. Escolha um morador ou um conjunto para dizer o que cada um vê e comanda.'
     : 'Os aparelhos que você pode ver. "Controla": você liga e desliga; "Só vê": você acompanha o estado.';
   if (r.admin) {
-    perm = {
-      conjuntos: structuredClone(r.conjuntos),
-      moradores: Object.fromEntries(r.moradores.map((m) => [m.id, { conjuntos: [...m.conjuntos], regras: { ...m.regras } }])),
-    };
-    if (alvo && !(alvo.startsWith('m:') ? perm.moradores[alvo.slice(2)] : perm.conjuntos.some((c) => c.id === alvo.slice(2)))) alvo = '';
+    const existe = { m: (id) => id in perm.moradores, p: (id) => id in perm.perfis, c: (id) => perm.conjuntos.some((c) => c.id === id) };
+    if (alvo && !existe[alvo[0]]?.(alvo.slice(2))) alvo = '';
     desenharAlvos();
   } else alvo = '';
   desenharDispositivos();
@@ -520,8 +573,9 @@ $('#disp-lista').addEventListener('change', (e) => {
 });
 $('#disp-conjuntos').addEventListener('change', (e) => {
   const cb = e.target.closest('[data-conjunto]');
-  if (cb && alvo.startsWith('m:')) {
-    const m = perm.moradores[alvo.slice(2)];
+  const dono = alvo.startsWith('m:') ? perm.moradores[alvo.slice(2)] : alvo.startsWith('p:') ? perm.perfis[alvo.slice(2)] : null;
+  if (cb && dono) {
+    const m = dono;
     m.conjuntos = cb.checked ? [...new Set([...m.conjuntos, cb.dataset.conjunto])] : m.conjuntos.filter((x) => x !== cb.dataset.conjunto);
     desenharDispositivos();
   }
@@ -532,10 +586,17 @@ $('#disp-conjuntos').addEventListener('change', (e) => {
   }
 });
 $('#disp-conjuntos').addEventListener('click', (e) => {
+  if (e.target.id === 'morador-personalizar' || e.target.id === 'morador-padrao') {
+    const id = alvo.slice(2);
+    perm.moradores[id] = e.target.id === 'morador-padrao' ? null : structuredClone(regrasEfetivas(id));
+    desenharAlvos();
+    desenharDispositivos();
+    return msg($('#disp-msg'), 'Clique em Salvar permissões para valer.', 'aviso');
+  }
   if (e.target.id !== 'conjunto-apagar') return;
   const id = alvo.slice(2);
   perm.conjuntos = perm.conjuntos.filter((c) => c.id !== id);
-  for (const m of Object.values(perm.moradores)) m.conjuntos = m.conjuntos.filter((x) => x !== id);
+  for (const m of [...Object.values(perm.moradores), ...Object.values(perm.perfis)].filter(Boolean)) m.conjuntos = m.conjuntos.filter((x) => x !== id);
   alvo = '';
   desenharAlvos();
   desenharDispositivos();
@@ -556,6 +617,55 @@ $('#disp-salvar').addEventListener('click', async () => {
   const r = await chamar('permissoes:salvar', perm);
   msg($('#disp-msg'), r.mensagem, r.ok ? 'ok' : 'erro');
   if (r.ok) carregarDispositivos();
+});
+
+// ---------- Perfis: o padrão de cada perfil ----------
+async function carregarPerfis() {
+  msg($('#perfis-msg'), '');
+  const r = await chamar('dispositivos:ler');
+  if (!r.ok || !r.admin) return msg($('#perfis-msg'), r.mensagem || 'Só um administrador mexe nos perfis.', 'aviso');
+  guardarPermissoes(r);
+  desenharPerfis();
+}
+function desenharPerfis() {
+  $('#perfis-lista').innerHTML = disp.perfis
+    .map((p) => {
+      const meu = perm.perfis[p.id];
+      const seguem = disp.moradores.filter((m) => m.perfil === p.id);
+      const quem = seguem.map((m) => esc(m.nome) + (seguePerfil(m.id) ? '' : ' <small>(personalizado)</small>'));
+      const excecoes = Object.keys(meu.regras).length;
+      return `<section class="perfil-cartao" data-perfil="${esc(p.id)}">
+        <h3>${esc(p.nome)}</h3>
+        <p class="sub">${esc(p.descricao)}</p>
+        <p><b>Conjuntos</b> <small>O nível mais alto entre os conjuntos vale.</small></p>
+        <div class="checks">${perm.conjuntos.map((c) => `<label><input type="checkbox" data-perfil-conjunto="${esc(c.id)}" ${meu.conjuntos.includes(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('') || '<span class="sub">Nenhum conjunto criado.</span>'}</div>
+        <p class="sub">${excecoes ? `${excecoes} regra(s) aparelho por aparelho.` : 'Sem regras aparelho por aparelho.'} Moradores com este perfil: ${quem.length ? quem.join(', ') : 'nenhum'}.</p>
+        <div class="acoes esquerda"><button data-perfil-ajustar="${esc(p.id)}">Ajustar aparelho por aparelho</button></div>
+      </section>`;
+    })
+    .join('');
+}
+$('#perfis-lista').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-perfil-conjunto]');
+  if (!cb) return;
+  const p = perm.perfis[cb.closest('[data-perfil]').dataset.perfil];
+  const id = cb.dataset.perfilConjunto;
+  p.conjuntos = cb.checked ? [...new Set([...p.conjuntos, id])] : p.conjuntos.filter((x) => x !== id);
+});
+$('#perfis-lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-perfil-ajustar]');
+  if (!b) return;
+  // Guarda o que já foi marcado aqui antes de trocar de tela (Dispositivos recarrega do programa).
+  const r = await chamar('permissoes:salvar', perm);
+  if (!r.ok) return msg($('#perfis-msg'), r.mensagem, 'erro');
+  alvo = `p:${b.dataset.perfilAjustar}`;
+  abrirAba('dispositivos');
+});
+$('#perfis-salvar').addEventListener('click', async () => {
+  msg($('#perfis-msg'), 'Salvando...');
+  const r = await chamar('permissoes:salvar', perm);
+  msg($('#perfis-msg'), r.ok ? 'Perfis salvos.' : r.mensagem, r.ok ? 'ok' : 'erro');
+  if (r.ok) carregarPerfis();
 });
 
 // ---------- Entrar no Solar ----------

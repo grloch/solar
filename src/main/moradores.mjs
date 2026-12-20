@@ -29,6 +29,13 @@ export const PERFIS = {
     pode: ['luzes', 'cenas'],
     avisarAdmins: ['chegou', 'saiu'],
   },
+  visita: {
+    rotulo: 'Visita',
+    descricao: 'Hóspede ou visita que fica um tempo: entra só pela rede de casa e vê só o que o administrador liberar em Dispositivos (começa com luzes e cenas). Conta como alguém em casa.',
+    grupoHa: 'system-users',
+    soRedeDeCasa: true,
+    pode: ['luzes', 'cenas'],
+  },
 };
 
 // Campos de cada morador. "segredo": a tela não mostra o valor, só se está preenchido.

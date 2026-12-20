@@ -19,6 +19,9 @@ import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 
 const { autoUpdater } = updater;
 const aqui = path.dirname(fileURLToPath(import.meta.url));
+// Rodando do código (npm start, scripts de teste): a versão é a do package.json, não a do Electron (com a
+// do Electron, abrir o Solar de teste "atualizava" a casa para 37.x).
+if (!app.isPackaged) app.setVersion(JSON.parse(fs.readFileSync(path.join(aqui, '..', '..', 'package.json'), 'utf8')).version);
 const renderer = (f) => path.join(aqui, '..', 'renderer', f);
 const pastaDocs = () => (app.isPackaged ? path.join(process.resourcesPath, 'docs') : path.join(aqui, '..', '..', 'docs'));
 
@@ -120,7 +123,9 @@ async function entrarSozinho() {
     );
     if (!naTelaDeLogin && refresh_token && guardado === refresh_token) return; // já é o nosso acesso
     if (refresh_token) {
-      const r = await renovarCasa(config, refresh_token).catch(() => null);
+      let foraDoAr = false;
+      const r = await renovarCasa(config, refresh_token).catch((e) => ((foraDoAr = !!e.foraDoAr), null));
+      if (foraDoAr) return; // central ainda ligando: tenta de novo na próxima vez que a página carregar
       if (r) {
         if (r.clientId !== config.haClientId) salvarConfig({ haClientId: r.clientId });
         await vista.webContents.executeJavaScript(scriptEntrar(config.haUrl, { ...r.tokens, refresh_token }, r.clientId));

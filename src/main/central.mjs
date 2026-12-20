@@ -45,7 +45,12 @@ async function conectar() {
     if (!c?.instalado || !c.haUrl) throw new Error('A casa ainda não foi instalada.');
     const { refresh_token } = lerSegredos();
     let acesso = null;
-    if (refresh_token) acesso = await renovarCasa(c, refresh_token).catch(() => null);
+    if (refresh_token) {
+      acesso = await renovarCasa(c, refresh_token).catch((e) => {
+        if (e.foraDoAr) throw new Error('A casa ainda está ligando.'); // não é caso de pedir a senha
+        return null;
+      });
+    }
     if (!acesso) {
       avisos.precisaEntrar();
       throw new Error('Sem acesso à central da casa.');

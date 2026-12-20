@@ -51,7 +51,7 @@ async function trocarCodigo(url, corpo) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: `${url}/`, ...corpo }), // corpo.client_id, se vier, vence
   });
-  if (!r.ok) throw new Error(`O HA recusou o login (${r.status}).`);
+  if (!r.ok) throw Object.assign(new Error(`O HA recusou o login (${r.status}).`), { status: r.status });
   return r.json();
 }
 
@@ -122,12 +122,21 @@ export async function renovar(url, refresh_token, clientId = `${url}/`) {
 
 // Renova o acesso guardado. Casa antiga sem haClientId: tenta os endereços possíveis e devolve o que
 // serviu (quem chama guarda).
+// Erro com foraDoAr: a central não respondeu (ainda ligando, rede): o acesso pode estar bom, não é
+// caso de pedir a senha. Só uma recusa de verdade (4xx) quer dizer que o acesso não vale mais.
 export async function renovarCasa(config, refresh_token) {
   const ids = [config.haClientId, `${config.haUrl}/`, ...candidatos(config.destino).map((u) => `${u}/`)].filter(Boolean);
+  let semResposta = false;
   for (const clientId of [...new Set(ids)]) {
-    const tokens = await renovar(config.haUrl, refresh_token, clientId).catch(() => null);
-    if (tokens) return { tokens, clientId };
+    try {
+      return { tokens: await renovar(config.haUrl, refresh_token, clientId), clientId };
+    } catch (e) {
+      if (!e.status || e.status >= 500) semResposta = true; // sem resposta ou central com erro
+    }
   }
+  // Basta uma tentativa sem resposta: a central pode ter subido no meio, e as outras são de endereços
+  // que não são o da instalação (recusados mesmo com o acesso bom).
+  if (semResposta) throw Object.assign(new Error('A central da casa ainda não respondeu (ligando?).'), { foraDoAr: true });
   throw new Error('O acesso guardado não vale mais.');
 }
 

@@ -369,6 +369,17 @@ async function carregarCasa() {
       }).join('')
     : '<p class="vazio">Ainda não há aparelhos na casa. Eles aparecem aqui assim que forem adicionados.</p>';
 }
+// Aparelho que não está na tela mudou: a central acabou de ligar e ainda carregava os aparelhos, ou
+// um aparelho foi adicionado. Recarrega a tela (uma vez por aparelho: o que a tela não mostra, como
+// os internos da central, não recarrega de novo).
+const semCartao = new Set();
+let recarga = null;
+function aparelhoNovo(id) {
+  if (abaAtual !== 'casa' || precisaEntrar || semCartao.has(id)) return;
+  semCartao.add(id);
+  clearTimeout(recarga);
+  recarga = setTimeout(carregarCasa, 1500);
+}
 window.solar.ouvir('casa:item', (i) => {
   if (i.dominio === 'person') {
     const el = document.querySelector(`[data-pessoa="${CSS.escape(i.id)}"]`);
@@ -376,7 +387,7 @@ window.solar.ouvir('casa:item', (i) => {
     return;
   }
   const el = document.querySelector(`.cartao[data-id="${CSS.escape(i.id)}"]`);
-  if (!el) return;
+  if (!el) return aparelhoNovo(i.id);
   i.nome = itensCasa.get(i.id)?.nome || i.nome;
   itensCasa.set(i.id, i);
   el.outerHTML = cartao(i);

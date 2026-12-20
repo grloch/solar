@@ -184,6 +184,21 @@ function infoDe(lockId) {
   });
 }
 
+// O que dá para regular numa luz (brilho, tom de branco, cor) e como está agora.
+const MODOS_DE_COR = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
+function luzDe(a) {
+  const modos = a.supported_color_modes || [];
+  return {
+    regula: modos.some((m) => !['onoff', 'unknown'].includes(m)),
+    temp: modos.includes('color_temp'),
+    cor: modos.some((m) => MODOS_DE_COR.includes(m)),
+    min: a.min_color_temp_kelvin || 2000,
+    max: a.max_color_temp_kelvin || 6500,
+    brilho: a.brightness ? Math.max(1, Math.round((a.brightness / 255) * 100)) : 0,
+    valorTemp: a.color_temp_kelvin || 0,
+  };
+}
+
 function resumo(e, registro) {
   const a = e.attributes || {};
   return {
@@ -193,7 +208,9 @@ function resumo(e, registro) {
     estado: e.state,
     unidade: a.unit_of_measurement || '',
     classe: a.device_class || '',
-    disponivel: e.state !== 'unavailable' && e.state !== 'unknown',
+    // Cena que ninguém acionou ainda fica "unknown" na central, mas funciona.
+    disponivel: e.state !== 'unavailable' && (e.state !== 'unknown' || dominio(e.entity_id) === 'scene'),
+    luz: dominio(e.entity_id) === 'light' ? luzDe(a) : null,
     naPorta: dominio(e.entity_id) === 'lock' && soNaPorta().has(e.entity_id),
     info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : [],
   };
@@ -223,6 +240,7 @@ export async function painel() {
     for (const s of sensores) donoDe.set(s, r.entity_id);
   }
 
+  const escondidos = []; // o que o administrador escondeu (hidden_by: user na central)
   const comodos = new Map(areas.map((a) => [a.area_id, { id: a.area_id, nome: a.name, itens: [] }]));
   const outros = { id: '', nome: 'Outros', itens: [] };
   const moradores = [];
@@ -234,8 +252,12 @@ export async function painel() {
     }
     if (!MOSTRAR.includes(dom)) continue;
     const r = porEntidade.get(e.entity_id);
-    if (r && (r.hidden_by || r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
+    if (r && (r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
     if (r && (INTERNAS.includes(r.platform) || r.unique_id === 'solar_casa_vazia')) continue; // coisas da própria central
+    if (r?.hidden_by) {
+      if (r.hidden_by === 'user') escondidos.push({ id: e.entity_id, nome: resumo(e, r).nome, dominio: dom });
+      continue;
+    }
     const area = r?.area_id || (r?.device_id && areaDoAparelho.get(r.device_id)) || '';
     comodoDe.set(e.entity_id, comodos.has(area) ? area : '');
     const item = { ...resumo(e, r), comodo: comodos.has(area) ? area : '' };
@@ -246,21 +268,64 @@ export async function painel() {
   const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
   const lista2 = [...comodos.values(), outros].filter((c) => c.itens.length).sort((a, b) => (a.id === '') - (b.id === '') || ordenar(a, b));
   for (const c of lista2) c.itens.sort((a, b) => ordem(a) - ordem(b) || ordenar(a, b));
-  return { moradores: moradores.sort(ordenar), comodos: lista2 };
+  // Aparelhos da Tuya, para os que a central não traz inteiros (pets.mjs).
+  const daTuya = aparelhos.flatMap((d) => {
+    const ref = (d.identifiers || []).find(([marca]) => marca === 'xtend_tuya')?.[1];
+    const c = comodos.get(d.area_id);
+    return ref && !d.disabled_by && d.entry_type !== 'service' ? [{ ref: String(ref), nome: nomeDoAparelho.get(d.id).trim(), comodo: c?.id || '', comodoNome: c?.nome || '' }] : [];
+  });
+  return { moradores: moradores.sort(ordenar), comodos: lista2, escondidos: escondidos.sort(ordenar), daTuya };
+}
+
+// Esconde (ou mostra de novo) um item em Dispositivos. Fica na central: vale em todo Solar da casa e
+// continua valendo se o identificador mudar. As rotinas que usam o item pelo nome seguem funcionando.
+export async function esconder(entityId, sim) {
+  if (!MOSTRAR.includes(dominio(String(entityId)))) throw new Error('Este item não pode ser escondido.');
+  await conectar();
+  await chamar({ type: 'config/entity_registry/update', entity_id: entityId, hidden_by: sim ? 'user' : null });
 }
 
 // Na tela, primeiro o que se aciona, depois o que só se lê.
 const ordem = (i) => (['scene', 'script'].includes(i.dominio) ? 0 : ['sensor', 'binary_sensor'].includes(i.dominio) ? 2 : 1);
 
+// Brilho (1 a 100), tom de branco (kelvin) ou cor ([matiz, saturação]) de uma luz.
+export async function ajustarLuz(entityId, ajuste = {}) {
+  if (dominio(entityId) !== 'light') throw new Error('Só luzes têm brilho e cor.');
+  const entre = (n, min, max) => Math.min(max, Math.max(min, Math.round(Number(n) || 0)));
+  const dados =
+    'brilho' in ajuste ? { brightness_pct: entre(ajuste.brilho, 1, 100) }
+    : 'temp' in ajuste ? { color_temp_kelvin: entre(ajuste.temp, 1000, 12000) }
+    : Array.isArray(ajuste.cor) ? { hs_color: [entre(ajuste.cor[0], 0, 360), entre(ajuste.cor[1], 0, 100)] }
+    : null;
+  if (!dados) throw new Error('Ajuste desconhecido.');
+  await conectar();
+  await chamar({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: dados, target: { entity_id: entityId } });
+}
+
+// O tempo lá fora, se a central tiver uma previsão (weather.*): agora e as próximas horas.
+let previsao = { id: '', em: 0, horas: [] };
+export async function tempo() {
+  await conectar();
+  const e = (estados.size ? [...estados.values()] : await chamar({ type: 'get_states' })).find((x) => dominio(x.entity_id) === 'weather' && !['unavailable', 'unknown'].includes(x.state));
+  if (!e) return null;
+  if (previsao.id !== e.entity_id || Date.now() - previsao.em > 10 * 60e3) {
+    const r = await chamar({ type: 'call_service', domain: 'weather', service: 'get_forecasts', service_data: { type: 'hourly' }, target: { entity_id: e.entity_id }, return_response: true }).catch(() => null);
+    const horas = r?.response?.[e.entity_id]?.forecast || [];
+    previsao = { id: e.entity_id, em: Date.now(), horas: horas.slice(0, 24).map((h) => ({ quando: h.datetime, condicao: h.condition, temperatura: h.temperature, chuva: h.precipitation || 0 })) };
+  }
+  return { condicao: e.state, temperatura: e.attributes?.temperature, horas: previsao.horas };
+}
+
 // Toque num aparelho: o comando certo para cada tipo.
 export const comodoDoAparelho = (entityId) => comodoDe.get(entityId) || '';
 
-export async function comando(entityId) {
+// quer: true liga, false desliga (o que a tela pediu); sem ele, inverte.
+export async function comando(entityId, quer) {
   await conectar();
   const dom = dominio(entityId);
   const estado = estados.get(entityId)?.state;
   const servico =
-    LIGA_DESLIGA.includes(dom) ? 'toggle'
+    LIGA_DESLIGA.includes(dom) ? (quer === true ? 'turn_on' : quer === false ? 'turn_off' : 'toggle')
     : ['scene', 'script'].includes(dom) ? 'turn_on'
     : dom === 'cover' ? 'toggle'
     : dom === 'lock' ? (estado === 'locked' ? 'unlock' : 'lock')

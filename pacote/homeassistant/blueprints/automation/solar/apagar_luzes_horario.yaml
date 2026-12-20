@@ -2,7 +2,7 @@ blueprint:
   name: "Solar: apagar as luzes num horário"
   author: Solar
   description: >-
-    No horário escolhido, apaga as luzes que ficaram acesas (menos as exceções). Com a casa
+    No horário escolhido, apaga as luzes escolhidas (e liga ou desliga o que mais você quiser). Com a casa
     vazia, as luzes de "casa habitada" continuam acesas. Repete até 3 vezes, porque a nuvem às
     vezes perde o comando.
   domain: automation
@@ -11,6 +11,46 @@ blueprint:
       name: Horário
       default: "01:00:00"
       selector: { time: {} }
+    apagar_todas:
+      name: Apagar todas as luzes
+      description: Ligado, apaga todas (menos as de "Nunca apagar"). Desligado, só as da lista abaixo.
+      default: true
+      selector: { boolean: {} }
+    apagar:
+      name: Luzes para apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    luzes:
+      name: Luzes para acender (opcional)
+      description: Acendem nesse horário.
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    brilho:
+      name: Brilho
+      default: 10
+      selector:
+        number: { min: 1, max: 100, unit_of_measurement: "%" }
+    aparelhos_desligar:
+      name: Outros aparelhos para desligar (opcional)
+      description: "Ex.: a TV, o ventilador, uma tomada."
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
+    aparelhos_ligar:
+      name: Outros aparelhos para ligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
     excecoes:
       name: Nunca apagar (opcional)
       default: []
@@ -47,6 +87,12 @@ triggers:
     at: !input horario
 
 variables:
+  apagar_todas: !input apagar_todas
+  luzes: !input luzes
+  brilho: !input brilho
+  apagar: !input apagar
+  aparelhos_desligar: !input aparelhos_desligar
+  aparelhos_ligar: !input aparelhos_ligar
   excecoes: !input excecoes
   luzes_casa_vazia: !input luzes_casa_vazia
   moradores: !input moradores
@@ -55,16 +101,47 @@ variables:
     {{ moradores | count > 0
        and moradores | select('is_state', 'home') | list | count == 0
        and (not visitas or not is_state('group.solar_visitas', 'home')) }}
-  manter: "{{ excecoes + (luzes_casa_vazia if casa_vazia else []) }}"
+  manter: "{{ excecoes + luzes + (luzes_casa_vazia if casa_vazia else []) }}"
+  apagar_lista: "{{ apagar | reject('in', manter) | list }}"
 
 actions:
+  - if: "{{ aparelhos_desligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ aparelhos_desligar }}"
+        continue_on_error: true
+  - if: "{{ luzes | count > 0 }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ luzes }}"
+        data:
+          brightness_pct: "{{ brilho }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_ligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ aparelhos_ligar }}"
+        continue_on_error: true
+  # As escolhidas recebem o comando sem olhar o estado: a nuvem às vezes guarda um estado velho.
+  - if: "{{ apagar_lista | count > 0 }}"
+    then:
+      - action: light.turn_off
+        target:
+          entity_id: "{{ apagar_lista }}"
+        continue_on_error: true
+  # Repete até 3 vezes o que ficou aceso.
   - repeat:
       sequence:
         - repeat:
             for_each: >-
-              {{ states.light | selectattr('state', 'eq', 'on')
-                 | rejectattr('attributes.entity_id', 'defined')
-                 | map(attribute='entity_id') | reject('in', manter) | list }}
+              {% set acesas = states.light | selectattr('state', 'eq', 'on')
+                   | rejectattr('attributes.entity_id', 'defined')
+                   | map(attribute='entity_id') | list %}
+              {{ (acesas if apagar_todas else acesas | select('in', apagar) | list)
+                 | reject('in', manter) | list }}
             sequence:
               - action: light.turn_off
                 target:
@@ -73,6 +150,8 @@ actions:
         - delay: { seconds: 15 }
       until:
         - >-
-          {{ repeat.index >= 3 or states.light | selectattr('state', 'eq', 'on')
-             | rejectattr('attributes.entity_id', 'defined')
-             | map(attribute='entity_id') | reject('in', manter) | list | count == 0 }}
+          {% set acesas = states.light | selectattr('state', 'eq', 'on')
+               | rejectattr('attributes.entity_id', 'defined')
+               | map(attribute='entity_id') | list %}
+          {{ repeat.index >= 3 or (acesas if apagar_todas else acesas | select('in', apagar) | list)
+             | reject('in', manter) | list | count == 0 }}

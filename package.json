@@ -8,18 +8,27 @@
   "type": "module",
   "main": "src/main/main.mjs",
   "scripts": {
+    "telas": "vite build",
+    "prestart": "npm run telas",
     "start": "electron .",
     "dev": "node scripts/dev.mjs",
-    "check": "node scripts/checar.mjs",
-    "dist": "electron-builder",
-    "dist:dir": "electron-builder --dir"
+    "check": "tsc && node scripts/checar.mjs",
+    "dist": "npm run telas && electron-builder",
+    "dist:dir": "npm run telas && electron-builder --dir"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
     "electron": "^37.10.3",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
   }
 }

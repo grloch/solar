@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { ler, escrever, rodar } from './executor.mjs';
 
 // Perfis: o que cada morador pode no Home Assistant, no bot e nos avisos. "pode" é a lista que a
-// assistente consulta antes de atender um pedido (no bot e no painel).
+// assistente consulta antes de atender um pedido (no bot e no painel). Estes são os de fábrica; os que
+// o administrador cria ficam nas permissões (perfisDaCasa, em permissoes.mjs).
 export const PERFIS = {
   admin: {
     rotulo: 'Administrador',
@@ -31,12 +32,16 @@ export const PERFIS = {
   },
   visita: {
     rotulo: 'Visita',
-    descricao: 'Hóspede ou visita que fica um tempo: entra só pela rede de casa e vê só o que o administrador liberar em Dispositivos (começa com luzes e cenas). Conta como alguém em casa.',
+    descricao: 'Hóspede ou visita que fica um tempo: entra só pela rede de casa e vê só o que o administrador liberar em Perfis (começa com luzes e cenas). Conta como alguém em casa.',
     grupoHa: 'system-users',
     soRedeDeCasa: true,
     pode: ['luzes', 'cenas'],
   },
 };
+
+function opcoesDePerfil(perfis) {
+  return Object.entries(perfis).map(([valor, p]) => ({ valor, rotulo: p.rotulo, descricao: p.descricao }));
+}
 
 // Campos de cada morador. "segredo": a tela não mostra o valor, só se está preenchido.
 // "env": a chave do .env antigo (de uma casa de um morador só) que vira esse campo.
@@ -46,7 +51,7 @@ export const CAMPOS_MORADOR = [
   {
     chave: 'perfil',
     rotulo: 'Perfil',
-    opcoes: Object.entries(PERFIS).map(([valor, p]) => ({ valor, rotulo: p.rotulo, descricao: p.descricao })),
+    opcoes: opcoesDePerfil(PERFIS),
   },
   { chave: 'usuario_ha', rotulo: 'Login no Home Assistant (opcional)', ajuda: 'Para ele entrar pelo app ou navegador. Em branco, sem login.' },
   { chave: 'senha_ha', rotulo: 'Senha do login', ajuda: 'Só para criar o login (mínimo 8 caracteres); não fica guardada no Solar.', segredo: true, uso_unico: true },
@@ -95,19 +100,39 @@ export async function lerMoradores(destino) {
   return moradores;
 }
 
-// Grupo das visitas na central (group.solar_visitas): as Pessoas de perfil Visita. As rotinas usam
-// para "tem visita em casa" sem que ninguém escolha visita por visita.
+// Um grupo na central para cada perfil, com as Pessoas dele (group.solar_perfil_<id>; o da Visita é
+// group.solar_visitas). As rotinas usam para "ninguém do perfil em casa" sem escolher pessoa por pessoa:
+// mudou o perfil de alguém, o grupo acompanha.
+export const grupoDoPerfil = (id) => (id === 'visita' ? 'solar_visitas' : `solar_perfil_${String(id).toLowerCase().replace(/[^a-z0-9]/g, '_')}`);
+// Todos os moradores e visitas: quem for cadastrado depois entra sozinho nas rotinas que usam.
+export const GRUPO_TODOS = 'solar_todos';
 export function pacoteDasPessoas(moradores) {
-  const visitas = moradores.filter((m) => m.perfil === 'visita' && m.pessoa).map((m) => `person.${m.pessoa}`);
+  const perfis = [...new Set([...Object.keys(PERFIS), ...moradores.map((m) => m.perfil).filter(Boolean)])];
+  const pessoas = (id) => JSON.stringify(moradores.filter((m) => m.perfil === id && m.pessoa).map((m) => `person.${m.pessoa}`));
   return [
     '# Gerado pelo Solar a cada vez que os moradores são salvos: não edite.',
     'group:',
-    '  solar_visitas:',
-    '    name: Visitas',
-    '    icon: mdi:account-clock',
-    `    entities: ${JSON.stringify(visitas)}`,
+    `  ${GRUPO_TODOS}:`,
+    '    name: "Todos da casa"',
+    '    icon: mdi:home-account',
+    `    entities: ${JSON.stringify(moradores.filter((m) => m.pessoa).map((m) => `person.${m.pessoa}`))}`,
+    ...perfis.flatMap((id) => [
+      `  ${grupoDoPerfil(id)}:`,
+      `    name: ${JSON.stringify(id === 'visita' ? 'Visitas' : `Perfil ${PERFIS[id]?.rotulo || id}`)}`,
+      `    icon: ${id === 'visita' ? 'mdi:account-clock' : 'mdi:account-group'}`,
+      `    entities: ${pessoas(id)}`,
+    ]),
     '',
   ].join('\n');
+}
+
+// Casa de antes dos grupos por perfil: regrava o arquivo. Devolve se mudou (a central precisa reler os grupos).
+export async function garantirGrupos(destino, moradores) {
+  const arq = 'homeassistant/solar/pessoas.yaml';
+  const novo = pacoteDasPessoas(moradores);
+  if (String(await ler(destino, arq).catch(() => '')).trim() === novo.trim()) return false;
+  await escrever(destino, arq, novo);
+  return true;
 }
 
 export async function salvarMoradores(destino, moradores) {
@@ -140,7 +165,7 @@ export function primeiroMorador(nome, envColado = {}, usuario = '') {
 // moradores (senha do e-mail, tokens, agendas) quem preenche é o próprio morador, e aqui chegam
 // sempre como estavam. A senha do login novo no HA é a exceção: é só a inicial, e ele troca no HA.
 export const ehEu = (m, euUserId) => Boolean(euUserId) && m.ha_user_id === euUserId;
-export function mesclar(antigos, daTela, euUserId) {
+export function mesclar(antigos, daTela, euUserId, perfis = PERFIS) {
   return daTela.map((t) => {
     const antigo = antigos.find((a) => a.id === t.id) || {};
     const m = { ...antigo, id: t.id || novoId() };
@@ -153,7 +178,8 @@ export function mesclar(antigos, daTela, euUserId) {
       m[c.chave] = v;
     }
     m.pessoa = antigo.pessoa || slug(m.nome);
-    if (!PERFIS[m.perfil]) m.perfil = 'morador';
+    // Perfil que não existe: fica o que já estava (nunca vira Morador sozinho, que controla a casa toda).
+    if (!perfis[m.perfil]) m.perfil = antigo.perfil || 'morador';
     m.usuario_ha = (m.usuario_ha || '').toLowerCase();
     return m;
   });
@@ -176,9 +202,9 @@ export const paraGuardar = (moradores) =>
   moradores.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !CAMPOS_MORADOR.find((c) => c.chave === k)?.uso_unico)));
 
 // Para a tela: segredos só dizem se estão preenchidos.
-export function moradoresParaTela(moradores, euUserId) {
+export function moradoresParaTela(moradores, euUserId, perfis = PERFIS) {
   return {
-    campos: CAMPOS_MORADOR,
+    campos: CAMPOS_MORADOR.map((c) => (c.chave === 'perfil' ? { ...c, opcoes: opcoesDePerfil(perfis) } : c)),
     moradores: moradores.map((m) =>
       Object.fromEntries([
         ['id', m.id],
@@ -196,10 +222,10 @@ export function moradoresParaTela(moradores, euUserId) {
 // Pessoa ligada ao login e ao rastreador do celular (device_tracker.<pessoa>, que a presença da
 // casa cria a partir do MAC). Quem já existe é atualizado (perfil, nome, celular).
 // donoUserId: o usuário que fez a instalação, ligado ao primeiro administrador.
-export async function sincronizarPessoas(chamarWs, moradores, { donoUserId } = {}) {
+export async function sincronizarPessoas(chamarWs, moradores, { donoUserId, perfis = PERFIS } = {}) {
   const usuarios = await chamarWs({ type: 'config/auth/list' });
   for (const m of moradores) {
-    const perfil = PERFIS[m.perfil] || PERFIS.morador;
+    const perfil = perfis[m.perfil] || PERFIS.visita; // desconhecido: o mais restrito
     if (!m.ha_user_id && donoUserId && m.perfil === 'admin' && !moradores.some((o) => o.ha_user_id === donoUserId)) {
       m.ha_user_id = donoUserId;
     }

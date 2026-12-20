@@ -23,8 +23,8 @@ tokens) e tornar a peça genérica e opcional. Ver o mapa em [docs/PROJETO.md](d
 
 | Pasta | O que é |
 |---|---|
-| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
-| `src/renderer/` | Telas (HTML + JS puro + CSS, sem framework): instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Integrações, Status, Avançado). `preload.cjs` libera canais e eventos por lista (`CANAIS`, `EVENTOS`) |
+| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `tuya.mjs` (nuvem da Tuya) e `pets.mjs` (pote de ração e caixa de areia por ela), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `minhas-rotinas.mjs` (rotinas montadas na tela), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
+| `src/renderer/` | Telas em **React + TypeScript** (Vite gera em `src/renderer/dist`, fora do git): instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Integrações, Status, Avançado). `preload.cjs` libera canais e eventos por lista (`CANAIS`, `EVENTOS`) |
 | `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA (`homeassistant/`, blueprints, `solar/casa.yaml`), a assistente (`assistente/`, Node 22 sem dependências). `solar.json` diz o que é preservado e o que a licença liga e desliga |
 | `build/` | Ícones e o instalador do Windows (`instalador.nsh` + `solar-escolha.ps1`, a janela de Reparar/Do zero/Desinstalar) |
 | `scripts/` | `dev.mjs` (modo dev), `checar.mjs` (CI), `captura.mjs` (telas), `teste-instalar.mjs` (ponta a ponta) |
@@ -37,7 +37,8 @@ tokens) e tornar a peça genérica e opcional. Ver o mapa em [docs/PROJETO.md](d
 npm install
 npm run dev        # Solar do código, recarrega sozinho ao salvar (ver abaixo)
 npm start          # Solar do código, sem recarregar
-npm run check      # sintaxe e testes sem Electron (o CI roda antes de gerar os instaladores)
+npm run telas      # gera as telas (o start, o dev e a Action já fazem)
+npm run check      # tipos, sintaxe e testes sem Electron (o CI roda antes de gerar os instaladores)
 npx electron scripts/captura.mjs <pasta>                              # capturas das telas
 SOLAR_TESTE_CHAVE=<chave> npx electron scripts/teste-instalar.mjs     # instalação de ponta a ponta (HA na 8124)
 
@@ -46,7 +47,7 @@ wsl docker ps                                  # solar-homeassistant e solar-ass
 wsl docker logs --since 10m solar-homeassistant
 ```
 
-**Modo dev (`npm run dev`)**: salvar algo em `src/renderer` recarrega a janela; em `src/main`, o
+**Modo dev (`npm run dev`)**: salvar algo em `src/renderer` gera as telas e recarrega a janela; em `src/main`, o
 Solar fecha e abre em ~2 s. Usa dados próprios (`%APPDATA%/Solar-dev`, copiados do Solar instalado
 na primeira vez), então roda junto com o instalado. O título ganha "(dev)" e o ícone vira um
 eclipse. **Nunca desliga a casa** ao sair (o instalado desliga). Mudou o `pacote/`? Ele só chega à
@@ -72,6 +73,14 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
   se está preenchido.
 - **O HA é motor, não tela**: o morador não deve precisar abrir a interface do HA. O que ele faz
   pelo HA vira tela do Solar, falando com o HA por API (REST, WebSocket, config flows).
+- **A tela Casa é o painel do mordomo, no computador**: mesmo desenho (relógio grande, saudação, tempo e
+  o que pede atenção), refeito para tela grande, mouse e teclado. Os aparelhos **não** ficam na Casa: têm a
+  tela Dispositivos, em blocos com ícone, e a pessoa troca de tela pela lateral. Ao
+  trazer algo do painel para cá, trazer a ideia e adaptar a interação, não copiar o gesto do celular.
+- **Nada de clicar e segurar no computador** (a navegação fica confusa): o que no mordomo abre segurando o
+  bloco vira um botão próprio, sempre à vista (ex.: brilho e cor da luz). Também não esconder ação em clique
+  duplo, botão direito, arrastar ou só ao passar o mouse. Tudo funciona pelo teclado.
+  Exceção pedida: o quadro das rotinas (manter, apagar, acender) arrasta, com os botões em cada cartão.
 - **Permissões no processo principal**: a tela só esconde; quem barra é o `main` (`soAdmin`,
   `nivel()` em `casa:comando`). Canal novo entra no `CANAIS`/`EVENTOS` do `preload.cjs`.
 - **Licença corta só a assistente**: a central, as luzes e a fechadura seguem funcionando.
@@ -105,7 +114,7 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 ## Armadilhas conhecidas
 
 - **Grupos no HA**: `group.reload` só existe se algum grupo foi carregado na partida da central. Por
-  isso o `homeassistant/solar/pessoas.yaml` (grupo das visitas, gerado ao salvar moradores) existe
+  isso o `homeassistant/solar/pessoas.yaml` (um grupo por perfil, gerado ao salvar moradores) existe
   desde a instalação ou a atualização, mesmo vazio.
 
 - **Docker no Windows**: sempre `wsl docker ...`. A casa fica em `~/solar` no WSL; a porta do HA é
@@ -129,6 +138,8 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
     aparelho (`renomearPeloAparelho`), nunca pelo e-mail da conta.
   - O QR code é conferido direto na API da Tuya, sem tocar no fluxo: enviar o passo antes de o app
     confirmar faz a central gerar outro QR.
+  - Pote e caixa de areia só obedecem pela nuvem (API "shadow"), e não pela integração. Testar com a
+    nuvem de mentira do `checar.mjs`: servir ração ou limpar de verdade, só com o dono autorizando.
   - O app da Tuya mostra "Home Assistant" ao autorizar (é o cadastro do cliente; falta um do Solar).
   - Algumas fechaduras não abrem à distância (só quando alguém pede na própria porta): o Solar
     descobre na primeira tentativa (o estado não muda em 20 s) e o cartão vira só informação.

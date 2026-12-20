@@ -2,7 +2,7 @@ blueprint:
   name: "Solar: dormir"
   author: Solar
   description: >-
-    Apaga todas as luzes (menos as exceções) e desliga os aparelhos escolhidos (TV, som). A luz
+    Apaga as luzes e desliga os aparelhos escolhidos (TV, som); o que você quiser fica aceso. A luz
     de cabeceira fica acesa alguns minutos para chegar na cama. Rodar de novo recomeça a contagem.
     Manda os comandos sem olhar o estado, porque a nuvem às vezes guarda um estado velho.
   domain: script
@@ -19,12 +19,44 @@ blueprint:
       default: 10
       selector:
         number: { min: 1, max: 60, unit_of_measurement: min }
+    apagar_todas:
+      name: Apagar todas as luzes
+      description: Ligado, apaga todas (menos as de "Nunca apagar"). Desligado, só as da lista abaixo.
+      default: true
+      selector: { boolean: {} }
+    apagar:
+      name: Luzes para apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    luzes:
+      name: Luzes para acender (opcional)
+      description: Acendem e ficam acesas.
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    brilho:
+      name: Brilho
+      default: 10
+      selector:
+        number: { min: 1, max: 100, unit_of_measurement: "%" }
     aparelhos:
       name: Aparelhos para desligar (opcional)
       default: []
       selector:
         entity:
-          filter: { domain: media_player }
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
+    aparelhos_ligar:
+      name: Outros aparelhos para ligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
           multiple: true
     excecoes:
       name: Nunca apagar (opcional)
@@ -41,6 +73,11 @@ variables:
   cabeceira: !input cabeceira
   minutos: !input minutos
   aparelhos: !input aparelhos
+  apagar_todas: !input apagar_todas
+  apagar: !input apagar
+  luzes: !input luzes
+  brilho: !input brilho
+  aparelhos_ligar: !input aparelhos_ligar
   excecoes: !input excecoes
 
 sequence:
@@ -52,22 +89,37 @@ sequence:
         continue_on_error: true
   - if: "{{ aparelhos | count > 0 }}"
     then:
-      - action: media_player.turn_off
+      - action: homeassistant.turn_off
         target:
           entity_id: "{{ aparelhos }}"
+        continue_on_error: true
+  - if: "{{ luzes | count > 0 }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ luzes }}"
+        data:
+          brightness_pct: "{{ brilho }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_ligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ aparelhos_ligar }}"
         continue_on_error: true
   # Grupos ficam de fora: as lâmpadas deles já recebem o comando.
   - repeat:
       for_each: >-
-        {{ states.light | rejectattr('attributes.entity_id', 'defined')
-           | map(attribute='entity_id')
-           | reject('in', excecoes + [cabeceira]) | list }}
+        {% set todas = states.light | rejectattr('attributes.entity_id', 'defined')
+             | map(attribute='entity_id') | list %}
+        {{ (todas if apagar_todas else apagar)
+           | reject('in', excecoes + luzes + [cabeceira]) | list }}
       sequence:
         - action: light.turn_off
           target:
             entity_id: "{{ repeat.item }}"
           continue_on_error: true
-  - if: "{{ cabeceira != '' }}"
+  - if: "{{ cabeceira != '' and cabeceira not in luzes }}"
     then:
       - delay: { minutes: "{{ minutos }}" }
       - action: light.turn_off

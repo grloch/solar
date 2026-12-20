@@ -6,6 +6,7 @@ import { lerEnv } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } from './ha.mjs';
 import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, CHAVES_PESSOAIS } from './moradores.mjs';
+import { lerPermissoes, perfisDaCasa } from './permissoes.mjs';
 
 export const limpos = (v = {}) => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && String(x).trim() !== ''));
 
@@ -80,7 +81,8 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
 export async function salvarMoradoresCasa(daTela) {
   const c = lerConfig();
   if (daTela.some((m) => !String(m.nome || '').trim())) return { ok: false, mensagem: 'Todo morador precisa de um nome.' };
-  let moradores = mesclar(await lerMoradores(c.destino), daTela, c.haDonoId);
+  const perfis = perfisDaCasa(await lerPermissoes(c.destino));
+  let moradores = mesclar(await lerMoradores(c.destino), daTela, c.haDonoId, perfis);
   const problema = conferir(moradores);
   if (problema) return { ok: false, mensagem: problema };
   let aviso = '';
@@ -91,7 +93,7 @@ export async function salvarMoradoresCasa(daTela) {
       const r = await renovarCasa(c, refresh_token);
       if (r.clientId !== c.haClientId) salvarConfig({ haClientId: r.clientId });
       t = r.tokens;
-      moradores = await comWebSocket(c.haUrl, t.access_token, (ws) => sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId }));
+      moradores = await comWebSocket(c.haUrl, t.access_token, (ws) => sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId, perfis }));
     } catch (e) {
       aviso = ` (não deu para criar as Pessoas no HA: ${e.message})`;
     }
@@ -102,5 +104,5 @@ export async function salvarMoradoresCasa(daTela) {
   // O grupo das visitas (pessoas.yaml) mudou: a central relê os grupos sem reiniciar.
   if (t) await comWebSocket(c.haUrl, t.access_token, (ws) => ws({ type: 'call_service', domain: 'group', service: 'reload' })).catch(() => {});
   await pilha.reiniciarMordomo(c.destino).catch(() => {});
-  return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId) };
+  return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfis) };
 }

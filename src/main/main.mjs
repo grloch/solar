@@ -12,12 +12,13 @@ import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
+import { criarPets } from './pets.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, entrarComSenha, comWebSocket } from './ha.mjs';
-import { lerPermissoes, salvarPermissoes, nivel, TIPOS, PERFIS_COM_PADRAO } from './permissoes.mjs';
-import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, PERFIS } from './moradores.mjs';
+import { lerPermissoes, salvarPermissoes, nivel, TIPOS, perfisDaCasa } from './permissoes.mjs';
+import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
 import * as integ from './integracoes.mjs';
-import { lerRotinas, salvarRotina, ligarRotina } from './rotinas.mjs';
+import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 
 const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
@@ -69,12 +70,11 @@ function criarJanela() {
       : { titleBarOverlay: { color: '#121212', symbolColor: '#bdbdbd', height: ALTURA_BARRA } }),
     webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
-  janela.loadFile(renderer('index.html'));
+  janela.loadFile(renderer('dist/index.html')); // gerado do React por "npm run telas"
   // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
   if (DEV) janela.on('page-title-updated', (e, t) => { e.preventDefault(); janela.setTitle(t + ' (dev)'); });
-  if (DEV) janela.webContents.on('did-finish-load', () => janela?.webContents.executeJavaScript(`document.querySelectorAll('img.logo').forEach((i) => (i.src = 'icone-dev.png'))`).catch(() => {}));
 }
 
 function criarBandeja() {
@@ -243,6 +243,7 @@ ipcMain.handle('estado', () => ({
   config: semSegredos(lerConfig()),
   versao: app.getVersion(),
   plataforma: process.platform,
+  dev: DEV, // a tela troca o ícone
 }));
 
 ipcMain.handle('licenca:ler', (_e, chave) => {
@@ -311,7 +312,8 @@ soAdmin('pilha:atualizar', async () => {
 
 soAdmin('moradores:ler', async () => {
   const c = lerConfig();
-  return moradoresParaTela(c?.instalado ? await lerMoradores(c.destino) : [], c?.haDonoId);
+  if (!c?.instalado) return moradoresParaTela([], c?.haDonoId);
+  return moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfisDaCasa(await lerPermissoes(c.destino)));
 });
 soAdmin('moradores:salvar', async (_e, daTela) => {
   const r = await salvarMoradoresCasa(daTela);
@@ -319,23 +321,72 @@ soAdmin('moradores:salvar', async (_e, daTela) => {
   return r;
 });
 
+// Um aparelho mudou: avisa a tela, com o nível de quem está usando.
+async function itemMudou(item) {
+  const { p, eu } = await contexto();
+  const n = item.dominio === 'person' ? 'ver' : nivel(p, eu, item);
+  if (n !== 'oculto') enviar('casa:item', { ...item, nivel: n });
+}
+// Pote de ração e caixa de areia (pela nuvem da Tuya), junto dos aparelhos da central.
+const pets = criarPets({
+  chaves: () => pilha.lerEnvDaCasa(lerConfig().destino),
+  tipos: () => lerConfig()?.tuyaTipos || {},
+  guardarTipos: (tuyaTipos) => salvarConfig({ tuyaTipos }),
+  mudou: itemMudou,
+  novos: () => enviar('casa:recarregar'),
+});
+// Sem a nuvem da Tuya, a casa aparece do mesmo jeito, só sem o pote e a caixa.
+async function painelDaCasa() {
+  const painel = await central.painel();
+  return { ...painel, comodos: await pets.juntar(painel.comodos, painel.daTuya).catch(() => painel.comodos) };
+}
+
 // Tela Casa do Solar: a central (HA) pela API, sem a interface dela.
 ipcMain.handle('casa:painel', async () => {
   try {
-    const painel = await central.painel();
+    const painel = await painelDaCasa();
     const { p, eu } = await contexto();
-    return { ok: true, moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu) };
+    const admin = eu?.perfil === 'admin';
+    return { ok: true, admin, moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu), escondidos: admin ? painel.escondidos : [] };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
 });
-ipcMain.handle('casa:comando', async (_e, entityId) => {
+// Comandos de aparelho: só quem controla (a tela também esconde, mas quem barra é aqui).
+function comandoDeAparelho(canal, fn) {
+  ipcMain.handle(canal, async (_e, entityId, ...resto) => {
+    try {
+      const { p, eu } = await contexto();
+      if (nivel(p, eu, { id: entityId, comodo: pets.comodo(entityId) ?? central.comodoDoAparelho(entityId) }) !== 'controlar')
+        return { ok: false, mensagem: 'Você não tem permissão para comandar este aparelho.' };
+      await fn(entityId, ...resto);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, mensagem: e.message };
+    }
+  });
+}
+comandoDeAparelho('casa:comando', (id, quer) => central.comando(id, quer));
+comandoDeAparelho('casa:luz', (id, ajuste) => central.ajustarLuz(id, ajuste));
+comandoDeAparelho('casa:pet', (id, acao, valor) => {
+  if (acao === 'alimentar') return pets.alimentar(id, valor);
+  if (acao === 'limpar') return pets.limpar(id, valor);
+  if (acao === 'pesar') return pets.pesar(id);
+  throw new Error('Pedido desconhecido.');
+});
+// A tela pede de tempos em tempos: a nuvem da Tuya não avisa quando algo muda.
+ipcMain.handle('casa:pets', () => pets.reler().catch(() => {}));
+soAdmin('casa:esconder', async (_e, id, sim) => {
   try {
-    const { p, eu } = await contexto();
-    if (nivel(p, eu, { id: entityId, comodo: central.comodoDoAparelho(entityId) }) !== 'controlar')
-      return { ok: false, mensagem: 'Você não tem permissão para comandar este aparelho.' };
-    await central.comando(entityId);
+    await central.esconder(id, Boolean(sim));
     return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('casa:tempo', async () => {
+  try {
+    return { ok: true, tempo: await central.tempo() };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -343,7 +394,7 @@ ipcMain.handle('casa:comando', async (_e, entityId) => {
 // Página Dispositivos: o morador vê os dele com o nível; o administrador vê todos e as permissões.
 ipcMain.handle('dispositivos:ler', async () => {
   try {
-    const painel = await central.painel();
+    const painel = await painelDaCasa();
     const { p, eu } = await contexto();
     const admin = eu?.perfil === 'admin';
     const comodos = comNivel(painel.comodos, p, eu, { todos: admin });
@@ -352,8 +403,11 @@ ipcMain.handle('dispositivos:ler', async () => {
     const moradores = moradoresCache
       .filter((m) => m.perfil !== 'admin')
       .map((m) => ({ id: m.id, nome: m.nome, perfil: m.perfil, proprio: p.moradores[m.id] || null }));
-    const perfis = PERFIS_COM_PADRAO.map((id) => ({ id, nome: PERFIS[id]?.rotulo || id, descricao: PERFIS[id]?.descricao || '', ...p.perfis[id] }));
-    return { ok: true, admin: true, comodos, moradores, perfis, conjuntos: p.conjuntos, tipos: TIPOS };
+    const perfis = Object.entries(perfisDaCasa(p))
+      .filter(([id]) => id !== 'admin')
+      .map(([id, x]) => ({ id, nome: x.rotulo, descricao: x.descricao, soRedeDeCasa: x.soRedeDeCasa, criado: Boolean(x.criado), conjuntos: p.perfis[id].conjuntos, regras: p.perfis[id].regras }));
+    const administradores = moradoresCache.filter((m) => m.perfil === 'admin').map((m) => m.nome);
+    return { ok: true, admin: true, comodos, moradores, administradores, perfis, conjuntos: p.conjuntos, tipos: TIPOS };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -369,20 +423,35 @@ const comErro = (fn) => async (...a) => {
   try {
     return await fn(...a);
   } catch (e) {
-    return { ok: false, mensagem: e.message };
+    return { ok: false, mensagem: e.message, incompleta: e.incompleta };
   }
 };
 // ---------- Rotinas (blueprints do pacote, configurados pela tela) ----------
 soAdmin('rotinas:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
-  // As visitas entram nas rotinas pelo "Contar as visitas" (o grupo delas), não uma a uma.
-  const visitas = (await lerMoradores(lerConfig().destino)).filter((m) => m.perfil === 'visita').map((m) => `person.${m.pessoa}`);
-  return { ok: true, ...(await lerRotinas(url, token, visitas)) };
+  const { destino } = lerConfig();
+  const casa = await lerMoradores(destino);
+  if (await garantirGrupos(destino, casa)) await integ.api(url, token, 'services/group/reload', {}).catch(() => {});
+  // Perfis com alguém dentro, para escolher "ninguém do perfil em casa".
+  const perfis = Object.entries(perfisDaCasa(await lerPermissoes(destino))).map(([id, x]) => ({
+    id: `group.${grupoDoPerfil(id)}`,
+    nome: x.rotulo,
+    vazio: !casa.some((m) => m.perfil === id && m.pessoa),
+  }));
+  return { ok: true, ...(await lerRotinas(url, token, perfis, `group.${GRUPO_TODOS}`)) };
 }));
 soAdmin('rotinas:salvar', comErro(async (_e, dados) => {
   const { url, token } = await acessoAdmin();
-  await salvarRotina(url, token, dados);
-  return { ok: true, mensagem: dados.ligada === false ? 'Rotina salva, desligada.' : 'Rotina salva e ligada.' };
+  return { ok: true, ...(await salvarRotina(url, token, dados)) };
+}));
+soAdmin('rotinas:salvar-minha', comErro(async (_e, dados) => {
+  const { url, token } = await acessoAdmin();
+  return { ok: true, ...(await salvarMinha(url, token, dados)) };
+}));
+soAdmin('rotinas:apagar', comErro(async (_e, id) => {
+  const { url, token } = await acessoAdmin();
+  await apagarMinha(url, token, id);
+  return { ok: true };
 }));
 soAdmin('rotinas:ligar', comErro(async (_e, entidade, ligada) => {
   const { url, token } = await acessoAdmin();
@@ -395,6 +464,23 @@ soAdmin('integracoes:ler', comErro(async () => {
   const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);
   if (tuya.length) integ.renomearPeloAparelho(url, token).catch(() => {});
   return { ok: true, tuya: { contas: tuya.map((e) => ({ id: e.entry_id, nome: e.title, estado: e.state })) } };
+}));
+// Procurar mudanças: relê os aparelhos na marca e diz o que entrou, mudou de nome ou saiu desde a última busca.
+let procurando = false;
+soAdmin('integracoes:atualizar', comErro(async () => {
+  if (procurando) return { ok: false, mensagem: 'Já estou procurando. Espere terminar.' };
+  procurando = true;
+  try {
+    const { c, url, token } = await acessoAdmin();
+    const vista = c.integracoesVistas;
+    const { foto, ...mudancas } = await integ.procurarMudancas(url, token, 'xtend_tuya', vista?.contas);
+    salvarConfig({ integracoesVistas: { em: new Date().toISOString(), contas: foto } });
+    await integ.renomearPeloAparelho(url, token).catch(() => {});
+    central.desconectar(); // a tela Casa relê os aparelhos
+    return { ok: true, desde: vista?.em || '', ...mudancas };
+  } finally {
+    procurando = false;
+  }
 }));
 // Começar a Tuya: instala o componente (a central reinicia na primeira vez) e abre o fluxo.
 soAdmin('integracoes:tuya:comecar', comErro(async () => {
@@ -468,7 +554,17 @@ soAdmin('integracoes:cancelar', comErro(async (_e, fluxo) => {
 
 soAdmin('permissoes:salvar', async (_e, novas) => {
   try {
-    permissoesCache = await salvarPermissoes(lerConfig().destino, novas);
+    const { destino } = lerConfig();
+    const casa = await lerMoradores(destino);
+    const antes = perfisDaCasa(await lerPermissoes(destino));
+    permissoesCache = await salvarPermissoes(destino, novas, casa);
+    // "Só pela rede de casa" mudou num perfil em uso: os logins na central acompanham.
+    const depois = perfisDaCasa(permissoesCache);
+    if (casa.some((m) => antes[m.perfil]?.soRedeDeCasa !== depois[m.perfil]?.soRedeDeCasa)) {
+      const r = await salvarMoradoresCasa(casa.map((m) => ({ id: m.id, nome: m.nome })));
+      moradoresCache = null;
+      return { ok: r.ok, mensagem: `Permissões salvas. ${r.mensagem}` };
+    }
     return { ok: true, mensagem: 'Permissões salvas.' };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -610,11 +706,7 @@ if (APAGAR_CASA) {
 app.whenReady().then(async () => {
   if (APAGAR_CASA) return;
   central.iniciarCentral({
-    mudou: async (item) => {
-      const { p, eu } = await contexto();
-      const n = item.dominio === 'person' ? 'ver' : nivel(p, eu, item);
-      if (n !== 'oculto') enviar('casa:item', { ...item, nivel: n });
-    },
+    mudou: itemMudou,
     precisaEntrar: () => pedirEntrada(),
     reconectou: () => enviar('casa:recarregar'),
   });

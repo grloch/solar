@@ -20,7 +20,7 @@ export const GRUPOS = [
   },
   {
     nome: 'Tuya',
-    ajuda: 'Opcional: os aparelhos da Tuya conectam em Integrações só com o app. Com o projeto de nuvem (iot.tuya.com), vêm recursos extras (fechadura, pote de ração).',
+    ajuda: 'Opcional: os aparelhos da Tuya conectam em Integrações só com o app. Com o Access ID e o Access Secret do projeto de nuvem (iot.tuya.com), o pote de ração e a caixa de areia aparecem em Dispositivos.',
     campos: [
       { chave: 'TUYA_ACCESS_ID', rotulo: 'Access ID' },
       { chave: 'TUYA_ACCESS_SECRET', rotulo: 'Access Secret', segredo: true },

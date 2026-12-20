@@ -3,11 +3,12 @@ blueprint:
   author: Solar
   description: >-
     No pôr do sol, se alguma das pessoas escolhidas (ou uma visita) está em casa, acende as luzes escolhidas
+    e apaga ou desliga o que você quiser.
   domain: automation
   input:
     pessoas:
       name: Pessoas
-      description: Basta uma delas estar em casa. Nenhuma escolhida e sem contar as visitas = acende sempre.
+      description: Basta uma delas estar em casa. Nenhuma escolhida = acende sempre.
       default: []
       selector:
         entity:
@@ -18,8 +19,17 @@ blueprint:
       description: Acende também se alguém de perfil Visita no Solar está em casa.
       default: true
       selector: { boolean: {} }
+    apagar:
+      name: Luzes para apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
     luzes:
-      name: Luzes
+      name: Luzes para acender
+      description: Acendem no pôr do sol.
+      default: []
       selector:
         entity:
           filter: { domain: light }
@@ -29,6 +39,21 @@ blueprint:
       default: 100
       selector:
         number: { min: 1, max: 100, unit_of_measurement: "%" }
+    aparelhos_desligar:
+      name: Outros aparelhos para desligar (opcional)
+      description: "Ex.: a TV, o ventilador, uma tomada."
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
+    aparelhos_ligar:
+      name: Outros aparelhos para ligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
 
 mode: single
 
@@ -41,18 +66,40 @@ variables:
   visitas: !input visitas
   luzes: !input luzes
   brilho: !input brilho
+  apagar: !input apagar
+  aparelhos_desligar: !input aparelhos_desligar
+  aparelhos_ligar: !input aparelhos_ligar
 
 conditions:
   - >-
-    {{ luzes | count > 0
-       and ((pessoas | count == 0 and not visitas)
-            or pessoas | select('is_state', 'home') | list | count > 0
-            or (visitas and is_state('group.solar_visitas', 'home'))) }}
+    {{ (pessoas | count == 0 and not visitas)
+       or pessoas | select('is_state', 'home') | list | count > 0
+       or (visitas and is_state('group.solar_visitas', 'home')) }}
 
 actions:
-  - action: light.turn_on
-    target:
-      entity_id: "{{ luzes }}"
-    data:
-      brightness_pct: "{{ brilho }}"
-    continue_on_error: true
+  - if: "{{ apagar | count > 0 }}"
+    then:
+      - action: light.turn_off
+        target:
+          entity_id: "{{ apagar }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_desligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ aparelhos_desligar }}"
+        continue_on_error: true
+  - if: "{{ luzes | count > 0 }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ luzes }}"
+        data:
+          brightness_pct: "{{ brilho }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_ligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ aparelhos_ligar }}"
+        continue_on_error: true

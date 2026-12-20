@@ -7,6 +7,7 @@
 // toda (*). A regra mais específica vale (aparelho, cômodo, tipo, casa); na mesma especificidade, a do
 // morador vence a dos conjuntos, e entre conjuntos vale o nível mais alto.
 import { ler, escrever } from './executor.mjs';
+import { PERFIS } from './moradores.mjs';
 
 export const NIVEIS = ['oculto', 'ver', 'controlar'];
 
@@ -19,6 +20,7 @@ export const TIPOS = [
   { id: 'tomadas', nome: 'Tomadas e interruptores', dominios: ['switch', 'input_boolean'] },
   { id: 'midia', nome: 'Som e TV', dominios: ['media_player'] },
   { id: 'aspiradores', nome: 'Aspiradores', dominios: ['vacuum'] },
+  { id: 'pets', nome: 'Pets (pote de ração e caixa de areia)', dominios: ['pote', 'caixa'] },
   { id: 'sensores', nome: 'Sensores', dominios: ['sensor', 'binary_sensor'] },
   { id: 'cenas', nome: 'Cenas e rotinas', dominios: ['scene', 'script'] },
   { id: 'luzes', nome: 'Luzes', dominios: ['light'] },
@@ -32,14 +34,29 @@ const CONJUNTOS_INICIAIS = [
   { id: 'so-ver', nome: 'Só ver a casa', regras: { '*': 'ver' } },
   { id: 'visita', nome: 'Visita: luzes e cenas', regras: { 'tipo:luzes': 'controlar', 'tipo:cenas': 'controlar' } },
 ];
-// O padrão de cada perfil (o administrador muda na tela Perfis). Morador sem regras próprias segue o
-// do perfil dele; o administrador sempre controla tudo.
+// O que cada perfil de fábrica recebe (o administrador muda na tela Perfis). Morador sem regras próprias
+// segue o perfil dele. O Administrador não entra aqui: tem sempre acesso total, e nada gravado muda isso.
 const PERFIS_INICIAIS = {
   morador: { conjuntos: ['casa-toda'], regras: {} },
   crianca: { conjuntos: ['so-ver'], regras: {} },
   visita: { conjuntos: ['visita'], regras: {} },
 };
-export const PERFIS_COM_PADRAO = Object.keys(PERFIS_INICIAIS);
+const DE_FABRICA = Object.keys(PERFIS_INICIAIS);
+
+// Perfis que o administrador criou: além dos conjuntos e das regras, guardam o nome, a descrição e se o
+// login só entra pela rede de casa.
+const ehCriado = (id) => id !== 'admin' && !DE_FABRICA.includes(id);
+const limparTexto = (t, max) => String(t || '').trim().slice(0, max);
+const limparId = (id) => String(id).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+
+// Todos os perfis da casa (os de fábrica e os criados), no formato do PERFIS de moradores.mjs.
+export function perfisDaCasa(p) {
+  const criados = Object.entries(p.perfis).filter(([id]) => ehCriado(id));
+  return {
+    ...PERFIS,
+    ...Object.fromEntries(criados.map(([id, c]) => [id, { rotulo: c.nome, descricao: c.descricao, grupoHa: 'system-users', soRedeDeCasa: c.soRedeDeCasa, criado: true }])),
+  };
+}
 
 const limparRegras = (r) =>
   Object.fromEntries(Object.entries(r || {}).filter(([k, v]) => typeof k === 'string' && k && NIVEIS.includes(v)));
@@ -52,12 +69,15 @@ export async function lerPermissoes(destino) {
   return {
     conjuntos: Array.isArray(p?.conjuntos) ? p.conjuntos : CONJUNTOS_INICIAIS,
     moradores: p?.moradores && typeof p.moradores === 'object' ? p.moradores : {},
-    perfis: Object.fromEntries(PERFIS_COM_PADRAO.map((id) => [id, p?.perfis?.[id] || structuredClone(PERFIS_INICIAIS[id])])),
+    perfis: {
+      ...Object.fromEntries(DE_FABRICA.map((id) => [id, p?.perfis?.[id] || structuredClone(PERFIS_INICIAIS[id])])),
+      ...Object.fromEntries(Object.entries(p?.perfis || {}).filter(([id, c]) => ehCriado(id) && c?.nome)),
+    },
   };
 }
 
-// Só o administrador chama (o main confere). Limpa o que vier da tela antes de gravar.
-export async function salvarPermissoes(destino, p) {
+// Limpa o que vier da tela. Confere os nomes dos perfis e não deixa sumir um perfil em uso.
+export function limparPermissoes(p, moradoresDaCasa = []) {
   const conjuntos = (p.conjuntos || [])
     .filter((c) => c && String(c.nome || '').trim())
     .map((c) => ({ id: String(c.id).replace(/[^a-z0-9-]/gi, '').slice(0, 40) || 'conjunto', nome: String(c.nome).trim().slice(0, 60), regras: limparRegras(c.regras) }));
@@ -69,8 +89,25 @@ export async function salvarPermissoes(destino, p) {
       .filter(([, m]) => m && typeof m === 'object')
       .map(([id, m]) => [id, limparEntrada(m)]),
   );
-  const perfis = Object.fromEntries(PERFIS_COM_PADRAO.map((id) => [id, limparEntrada(p.perfis?.[id] || PERFIS_INICIAIS[id])]));
-  const limpo = { conjuntos, moradores, perfis };
+  const perfis = Object.fromEntries(DE_FABRICA.map((id) => [id, limparEntrada(p.perfis?.[id] || PERFIS_INICIAIS[id])]));
+  const nomes = new Set(Object.values(PERFIS).map((x) => x.rotulo.toLowerCase()));
+  for (const [bruto, c] of Object.entries(p.perfis || {})) {
+    const id = limparId(bruto);
+    if (!id || !ehCriado(id) || !c || typeof c !== 'object') continue;
+    const nome = limparTexto(c.nome, 60);
+    if (!nome) throw new Error('Todo perfil precisa de um nome.');
+    if (nomes.has(nome.toLowerCase())) throw new Error(`Já existe um perfil com o nome ${nome}.`);
+    nomes.add(nome.toLowerCase());
+    perfis[id] = { nome, descricao: limparTexto(c.descricao, 200), soRedeDeCasa: c.soRedeDeCasa !== false, ...limparEntrada(c) };
+  }
+  const orfaos = moradoresDaCasa.filter((m) => m.perfil && m.perfil !== 'admin' && !perfis[m.perfil]);
+  if (orfaos.length) throw new Error(`Este perfil ainda está em uso por ${orfaos.map((m) => m.nome).join(', ')}. Troque o perfil em Moradores antes de apagar.`);
+  return { conjuntos, moradores, perfis };
+}
+
+// Só o administrador chama (o main confere).
+export async function salvarPermissoes(destino, p, moradoresDaCasa) {
+  const limpo = limparPermissoes(p, moradoresDaCasa);
   await escrever(destino, ARQUIVO, JSON.stringify(limpo, null, 2) + '\n', { privado: true });
   return limpo;
 }
@@ -85,7 +122,7 @@ const maior = (niveis) => niveis.reduce((a, b) => (NIVEIS.indexOf(b) > NIVEIS.in
 // Nível de um morador num aparelho. item: { id, comodo, dominio }.
 export function nivel(p, morador, item) {
   if (!morador) return 'oculto';
-  if (morador.perfil === 'admin') return 'controlar';
+  if (morador.perfil === 'admin') return 'controlar'; // sempre, antes de olhar qualquer regra
   const { conjuntos, regras } = regrasDe(p, morador);
   const dominio = item.dominio || String(item.id).split('.')[0];
   const chaves = [item.id, item.comodo ? `area:${item.comodo}` : null, `tipo:${tipoDe(dominio)}`, '*'].filter(Boolean);

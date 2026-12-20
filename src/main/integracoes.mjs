@@ -60,6 +60,70 @@ export async function recarregarEntradas(url, token, dominio) {
 // Desconectar: tira a integração da central (os aparelhos dela somem; nada muda no app da marca).
 export const removerEntrada = (url, token, id) => api(url, token, `config/config_entries/entry/${encodeURIComponent(id)}`, null, 'DELETE');
 
+// ---------- Procurar mudanças: o que entrou, mudou de nome ou saiu ----------
+// Foto do que cada conta traz: { conta: { aparelho: { nome, cena } } }. A chave é o id do aparelho na marca
+// (o da central muda quando ela recria o registro).
+export function montarFoto(contas, entidades, aparelhos, estados, dominio) {
+  const estadoDe = new Map(estados.map((e) => [e.entity_id, e]));
+  const foto = {};
+  for (const conta of contas) {
+    const daConta = (foto[conta.entry_id] = {});
+    for (const a of aparelhos) {
+      const suas = entidades.filter((e) => e.config_entry_id === conta.entry_id && e.device_id === a.id);
+      if (!suas.length) continue;
+      // "restored": a central lembra da entidade, mas a marca não a manda mais. Aparelho só desligado não é isso.
+      const ativas = suas.filter((e) => !e.disabled_by);
+      if (ativas.length && ativas.every((e) => !estadoDe.has(e.entity_id) || estadoDe.get(e.entity_id).attributes?.restored)) continue;
+      const chave = (a.identifiers || []).find((i) => i[0] === dominio)?.[1] || a.id;
+      daConta[chave] = { nome: a.name || 'Sem nome', cena: suas.every((e) => e.entity_id.startsWith('scene.')) };
+    }
+  }
+  return foto;
+}
+export function compararFotos(antes, agora) {
+  const r = { novos: [], mudados: [], sairam: [] };
+  for (const [conta, itens] of Object.entries(agora)) {
+    const velhos = antes[conta] || {};
+    for (const [k, i] of Object.entries(itens)) {
+      if (!velhos[k]) r.novos.push(i);
+      else if (velhos[k].nome !== i.nome) r.mudados.push({ ...i, antes: velhos[k].nome });
+    }
+    for (const [k, i] of Object.entries(velhos)) if (!itens[k]) r.sairam.push(i);
+  }
+  for (const l of Object.values(r)) l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return r;
+}
+export const fotografar = (url, token, dominio) =>
+  comWebSocket(url, token, async (ws) => {
+    const [contas, entidades, aparelhos, estados] = await Promise.all([
+      ws({ type: 'config_entries/get', domain: dominio }),
+      ws({ type: 'config/entity_registry/list' }),
+      ws({ type: 'config/device_registry/list' }),
+      ws({ type: 'get_states' }),
+    ]);
+    return montarFoto(contas, entidades, aparelhos, estados, dominio);
+  });
+
+// Relê as contas na marca e compara com a última busca (vista) ou, conta ainda sem busca, com agora há pouco.
+export async function procurarMudancas(url, token, dominio, vista = {}) {
+  const antes = { ...(await fotografar(url, token, dominio)), ...vista };
+  await recarregarEntradas(url, token, dominio);
+  // Os aparelhos entram aos poucos depois da carga: espera a lista parar de mudar.
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  await espera(5000);
+  let foto = await fotografar(url, token, dominio);
+  for (let i = 0; i < 8; i++) {
+    await espera(4000);
+    const nova = await fotografar(url, token, dominio);
+    const parou = JSON.stringify(nova) === JSON.stringify(foto);
+    foto = nova;
+    if (parou) break;
+  }
+  // Conta que não carregou pareceria vazia, como se tudo tivesse saído.
+  if ((await entradas(url, token, dominio)).some((e) => e.state !== 'loaded')) throw new Error('A Tuya não respondeu agora. Tente de novo em alguns minutos.');
+  return { foto, ...compararFotos(antes, foto) };
+}
+
 // ---------- Tuya (Xtend Tuya) ----------
 // Passos: código de usuário (do app Smart Life) -> QR code lido pelo app -> chaves da nuvem (Chaves).
 // Sem as chaves da nuvem, conecta só com o app (no_openapi); com elas, libera os recursos extras.

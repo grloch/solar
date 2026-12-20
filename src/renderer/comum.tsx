@@ -1,0 +1,54 @@
+// Peças usadas em várias telas.
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Mensagem } from './solar';
+
+export const Msg = ({ m, className = '', ...resto }: { m: Mensagem; className?: string; id?: string; role?: string }) => (
+  <p className={`msg ${className} ${m.tipo}`} {...resto}>{m.texto}</p>
+);
+
+// Ícones: traço do Material Icons (Apache 2.0), na cor do texto.
+const ICONES = {
+  lampada: 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z',
+  cadeado: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
+  tomada: 'M16 7V3h-2v4h-4V3H8v4c-1.1 0-2 .9-2 2v5.5L9.5 18v3h5v-3l3.5-3.5V9c0-1.1-.9-2-2-2z',
+  vento: 'M14.5 17c0 1.65-1.35 3-3 3s-3-1.35-3-3h2c0 .55.45 1 1 1s1-.45 1-1-.45-1-1-1H2v-2h9.5c1.65 0 3 1.35 3 3zM19 6.5C19 4.57 17.43 3 15.5 3S12 4.57 12 6.5h2c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S16.33 8 15.5 8H2v2h13.5c1.93 0 3.5-1.57 3.5-3.5zm-.5 4.5H2v2h16.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5v2c1.93 0 3.5-1.57 3.5-3.5S20.43 11 18.5 11z',
+  porta: 'M19 19V5c0-1.1-.9-2-2-2H7c-1.1 0-2 .9-2 2v14H3v2h18v-2h-2zm-4-6h-2v-2h2v2z',
+  som: 'M17 2H7c-1.1 0-2 .9-2 2v16c0 1.1.9 1.99 2 1.99L17 22c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-5 2c1.1 0 2 .9 2 2s-.9 2-2 2c-1.11 0-2-.9-2-2s.89-2 2-2zm0 16c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  robo: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z',
+  play: 'M8 5v14l11-7z',
+  sensor: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  bateria: 'M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z',
+  ajustes: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  comida: 'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z',
+  pata: 'M4.5 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM15 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM19.5 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 11c-3 0-6.5 4-6.5 7 0 1.8 1.3 3 3 3 1.3 0 2.2-.6 3.5-.6s2.2.6 3.5.6c1.7 0 3-1.2 3-3 0-3-3.5-7-6.5-7z',
+  sol: 'M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z',
+  lua: 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z',
+  nuvem: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
+  chuva: 'M17.51 5.03C17 2.44 14.73 0.5 12 0.5 9.83 0.5 7.95 1.73 7.01 3.53 4.75 3.77 3 5.68 3 8c0 2.48 2.02 4.5 4.5 4.5h9.75c2.07 0 3.75 -1.68 3.75 -3.75 0 -1.98 -1.54 -3.58 -3.49 -3.72zM8 14.5h1.6l-1.3 4.8H6.7zM12.5 14.5h1.6l-1.3 4.8H11.2zM17 14.5h1.6l-1.3 4.8H15.7z',
+  tempestade: 'M17.51 5.03C17 2.44 14.73 0.5 12 0.5 9.83 0.5 7.95 1.73 7.01 3.53 4.75 3.77 3 5.68 3 8c0 2.48 2.02 4.5 4.5 4.5h9.75c2.07 0 3.75 -1.68 3.75 -3.75 0 -1.98 -1.54 -3.58 -3.49 -3.72zM13 13.5l-3.5 5.5h2.6l-1.1 4 4.5-6.2h-2.7l1.2-3.3z',
+};
+export type NomeIcone = keyof typeof ICONES;
+export const Icone = ({ nome }: { nome: NomeIcone }) => (
+  <svg className="icone" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d={ICONES[nome]} /></svg>
+);
+
+// Chave de ligar e desligar.
+export const Chave = ({ ligada, mudar, nome, travada }: { ligada: boolean; mudar: (sim: boolean) => void; nome?: string; travada?: boolean }) => (
+  <input type="checkbox" role="switch" className="chave" aria-label={nome} checked={ligada} disabled={travada} onChange={(e) => mudar(e.target.checked)} />
+);
+
+// Janelinha sobre a tela: fecha no Esc, no botão ou clicando fora.
+export function Dialogo({ id, titulo, fechar, children }: { id: string; titulo: string; fechar: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => ref.current?.showModal(), []);
+  const sair = () => {
+    ref.current?.close(); // devolve o foco a quem abriu
+    fechar();
+  };
+  return (
+    <dialog id={id} ref={ref} className="luz-painel" aria-label={titulo} onClose={fechar} onClick={(e) => e.target === ref.current && sair()}>
+      <div className="luz-topo"><h2>{titulo}</h2><button data-fechar onClick={sair}>Fechar</button></div>
+      {children}
+    </dialog>
+  );
+}

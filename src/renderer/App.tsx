@@ -1,0 +1,172 @@
+// O Solar inteiro: a instalação (casa ainda não instalada), a entrada e o console com as telas da casa.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
+import Casa from './casa/Casa';
+import Dispositivos from './casa/Dispositivos';
+import { casa } from './casa/loja';
+import { Msg } from './comum';
+import iconeDev from './icone-dev.png';
+import iconeSolar from './icone.png';
+import Instalador from './Instalador';
+import Integracoes from './Integracoes';
+import Moradores from './Moradores';
+import Perfis, { type PermAba } from './perfis/Perfis';
+import Rotinas from './rotinas/Rotinas';
+import { chamar, useEvento, useMensagem, type Config, type Estado } from './solar';
+
+// Cada morador entra com o login dele (o mesmo da central).
+function Login({ nomeCasa, icone, aviso, usuario: sugerido, entrou }: { nomeCasa?: string; icone: string; aviso: string; usuario: string; entrou: () => void }) {
+  const [usuario, setUsuario] = useState(sugerido);
+  const [senha, setSenha] = useState('');
+  const [msg, avisar] = useMensagem();
+  useEffect(() => avisar(aviso, aviso && 'aviso'), [aviso, avisar]);
+  const entrar = async () => {
+    avisar('Entrando...');
+    const r = await chamar('sessao:entrar', { usuario, senha });
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    entrou();
+  };
+  return (
+    <main className="login-tela">
+      <form className="entrar" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
+        <img src={icone} alt="" className="logo" />
+        <h2>Entrar · {nomeCasa || 'Solar'}</h2>
+        <p className="sub">Use o seu usuário e a sua senha da casa.</p>
+        <label>Usuário<input id="entrar-usuario" autoComplete="username" spellCheck={false} autoFocus={!sugerido} value={usuario} onChange={(e) => setUsuario(e.target.value)} /></label>
+        <label>Senha<input id="entrar-senha" type="password" autoComplete="current-password" autoFocus={Boolean(sugerido)} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+        <Msg m={msg} />
+        <div className="acoes"><button className="primario">Entrar</button></div>
+      </form>
+    </main>
+  );
+}
+
+const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administrador
+  ['casa', 'Casa', false], ['dispositivos', 'Dispositivos', false], ['rotinas', 'Rotinas', true], ['moradores', 'Moradores', true],
+  ['perfis', 'Perfis', true], ['integracoes', 'Integrações', true], ['status', 'Status', true], ['avancado', 'Avançado', true],
+];
+// Avançado agrupa a central, as chaves, a licença e a documentação, num submenu na lateral.
+const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['sobre', 'Licença e versão'], ['docs', 'Documentação']];
+const ehSubaba = (aba: string) => SUBABAS.some(([id]) => id === aba);
+
+interface Faixa {
+  texto: string;
+  tipo: string;
+  botao?: { rotulo: string; acao: () => void };
+}
+
+// visivel: falso quando a tela de entrar está por cima (as telas guardam o que a pessoa estava fazendo).
+function Console({ config, versao, icone, faixa, visivel, sair }: { config: Config; versao: string; icone: string; faixa: Faixa | null; visivel: boolean; sair: () => void }) {
+  const sessao = config.sessao!;
+  const admin = sessao.perfil === 'admin';
+  const [aba, setAba] = useState('casa');
+  const [volta, setVolta] = useState(0); // clicou de novo na aba aberta: a tela volta para o começo dela
+  const [ultimaSubaba, setUltima] = useState('avancado');
+  const [permAba, setPermAba] = useState<PermAba>('perfis');
+  const [abertas, setAbertas] = useState<string[]>([]); // telas que continuam vivas depois de abertas
+  const sub = ehSubaba(aba);
+  const daCasa = aba === 'casa' || aba === 'dispositivos';
+
+  const abrir = (id: string) => {
+    const nova = id === 'avancado' && !ehSubaba(aba) ? ultimaSubaba : id;
+    if (nova === aba) return setVolta((v) => v + 1);
+    if (ehSubaba(nova)) setUltima(nova);
+    setAbertas((l) => (l.includes(nova) ? l : [...l, nova]));
+    setAba(nova);
+  };
+  useEffect(() => casa.ligar(), []);
+  useEffect(() => {
+    casa.ativa = visivel && daCasa;
+    if (casa.ativa) casa.carregar();
+  }, [aba, visivel, daCasa]);
+  useEvento<{ erro?: string }>('casa:ligada', (a) => void (!a.erro && casa.ativa && casa.carregar()));
+
+  // Rotinas e Integrações seguem vivas ao trocar de tela: uma mudança por salvar, uma conexão em andamento.
+  const viva = (id: string) => aba === id || abertas.includes(id);
+  return (
+    <div className="console" hidden={!visivel}>
+      <nav className="lateral">
+        <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || 'Solar'}</span></div>
+        {ABAS.filter(([, , so]) => admin || !so).map(([id, nome]) => (
+          <div key={id} className="aba-grupo">
+            <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => abrir(id === 'avancado' && sub ? aba : id)}>{nome}</button>
+            {id === 'perfis' && aba === 'perfis' && (
+              <div className="submenu">
+                {([['perfis', 'Perfis'], ['permissoes', 'Permissões']] as [PermAba, string][]).map(([p, n]) => <button key={p} data-perm-aba={p} className={permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); setVolta((v) => v + 1); }}>{n}</button>)}
+              </div>
+            )}
+            {id === 'avancado' && sub && <div className="submenu">{SUBABAS.map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>}
+          </div>
+        ))}
+        <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente} · v{versao}</div></div>
+      </nav>
+      <section className="conteudo">
+        {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
+        {aba === 'casa' && <Casa nome={sessao.nome} />}
+        {aba === 'dispositivos' && <Dispositivos />}
+        {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} />}
+        {aba === 'moradores' && <Moradores />}
+        {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} />}
+        {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} />}
+        {aba === 'status' && <Status />}
+        {aba === 'avancado' && <Avancado visivel={visivel} faixa={faixa?.texto || ''} />}
+        {aba === 'chaves' && <Chaves />}
+        {aba === 'docs' && <Docs />}
+        {aba === 'sobre' && <Sobre />}
+      </section>
+    </div>
+  );
+}
+
+export default function App() {
+  const [estado, setEstado] = useState<Estado | null>(null);
+  // Chega quando o acesso da casa caiu: aí só um administrador reconecta.
+  const [pedido, pedirEntrada] = useState<{ usuario: string } | null>(null);
+  const [faixa, setFaixa] = useState<Faixa | null>(null);
+  const [entradas, setEntradas] = useState(0);
+  const avisar = (texto: string, tipo = '', botao?: Faixa['botao']) => setFaixa({ texto, tipo, botao });
+
+  const iniciar = useCallback(async () => {
+    const e = await chamar<Estado>('estado');
+    if (e.config?.instalado) document.title = `Solar · ${e.config.casa}`;
+    setEstado(e);
+    pedirEntrada(null);
+  }, []);
+  const iniciado = useRef(false);
+  useEffect(() => {
+    if (!iniciado.current) iniciar();
+    iniciado.current = true;
+  }, [iniciar]);
+
+  useEvento<{ usuario?: string }>('casa:entrar', ({ usuario }) => pedirEntrada({ usuario: usuario || '' }));
+  useEvento<{ estado: string; mensagem: string }>('licenca:estado', (l) => {
+    if (l.estado === 'cortada' || l.estado === 'vencida') avisar(`${l.mensagem} A assistente parou; o Home Assistant segue funcionando.`, 'erro');
+    else if (l.estado === 'sem_lista') avisar(l.mensagem, 'aviso');
+    else avisar('');
+  });
+  useEvento<{ estado: string; versao: string }>('atualizacao', (a) => {
+    if (a.estado === 'pronta') avisar(`Versão ${a.versao} do Solar pronta.`, 'aviso', { rotulo: 'Reiniciar e atualizar', acao: () => chamar('atualizacao:instalar') });
+  });
+  useEvento<{ texto?: string; para?: string }>('casa:atualizando', (a) => avisar(a.texto || `Atualizando a casa para a versão ${a.para}...`, 'aviso'));
+  useEvento<{ erro?: string }>('casa:atualizada', (a) => avisar(a.erro ? `A atualização da casa falhou: ${a.erro}` : '', 'erro'));
+  useEvento('casa:ligando', () => avisar('Ligando a casa...', 'aviso'));
+  useEvento<{ erro?: string }>('casa:ligada', (a) => avisar(a.erro ? `A casa não ligou: ${a.erro}` : '', 'erro'));
+  useEvento('casa:desligando', () => avisar('Desligando a casa...', 'aviso'));
+
+  if (!estado) return <div className="barra-titulo" />;
+  const icone = estado.dev ? iconeDev : iconeSolar;
+  const { config } = estado;
+  const entrar = !config?.sessao || pedido;
+  return (
+    <>
+      {/* Faixa invisível no topo: arrasta a janela. Os botões de janela o sistema desenha por cima (no Mac, à esquerda). */}
+      <div className="barra-titulo" />
+      {!config?.instalado ? <Instalador estado={estado} icone={icone} pronto={iniciar} /> : (
+        <>
+          {entrar && <Login key={pedido?.usuario || ''} nomeCasa={config.casa} icone={icone} usuario={pedido?.usuario || ''} aviso={pedido ? 'A casa precisa que um administrador entre de novo para reconectar.' : ''} entrou={() => { setEntradas((n) => n + 1); iniciar(); }} />}
+          {config.sessao && <Console key={`${entradas}:${config.sessao.nome}`} config={config} versao={estado.versao} icone={icone} faixa={faixa} visivel={!pedido} sair={async () => { await chamar('sessao:sair'); iniciar(); }} />}
+        </>
+      )}
+    </>
+  );
+}

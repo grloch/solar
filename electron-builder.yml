@@ -4,7 +4,11 @@ copyright: Solar
 directories:
   output: dist
 files:
-  - src/**/*
+  - src/main/**/*
+  # Das telas, só o que o Vite gerou (npm run telas), o preload e os ícones da janela.
+  - src/renderer/dist/**/*
+  - src/renderer/preload.cjs
+  - src/renderer/*.png
   - package.json
 # O pacote da casa (compose + configuração do HA) e a documentação vão ao lado do programa.
 extraResources:

@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run telas
       # Sem certificado da Apple/Microsoft por enquanto: instaladores sem assinatura.
       - run: npx electron-builder --publish always
         env:

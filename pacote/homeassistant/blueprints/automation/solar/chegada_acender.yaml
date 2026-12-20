@@ -2,8 +2,8 @@ blueprint:
   name: "Solar: cheguei em casa à noite, acender"
   author: Solar
   description: >-
-    Quando o primeiro morador chega na casa vazia, entre o pôr do sol e o horário limite,
-    acende as luzes escolhidas.
+    Quando o primeiro morador chega na casa vazia, depois do pôr do sol e no horário escolhido,
+    acende as luzes escolhidas e apaga ou desliga o que você quiser.
 
 
     **Moradores** são os da aba Moradores do Solar, cada um com o celular cadastrado. Lâmpadas
@@ -21,13 +21,54 @@ blueprint:
       description: Com alguém de perfil Visita em casa, a casa não estava vazia e nada acende.
       default: true
       selector: { boolean: {} }
-    luzes:
-      name: Luzes para acender
-      description: Quantas quiser, ou nenhuma (aí só as cenas).
+    sinal_rede:
+      name: Sinal de vida da varredura (opcional)
+      description: >-
+        No Solar, escolha "Varredura da rede": se a rede caiu e acabou de voltar, ninguém "chegou".
+      default: ""
+      selector:
+        entity:
+          filter: { domain: device_tracker }
+    espera:
+      name: Tempo fora antes de agir
+      description: Quem ficou fora menos que isso não conta como chegada (celular cochilando no Wi-Fi).
+      default: { minutes: 2 }
+      selector: { duration: {} }
+    apagar:
+      name: Luzes para apagar (opcional)
       default: []
       selector:
         entity:
           filter: { domain: light }
+          multiple: true
+    luzes:
+      name: Luzes para acender
+      description: Acendem quando alguém chega.
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
+    brilho:
+      name: Brilho
+      description: No zero, cada luz volta como estava.
+      default: 0
+      selector:
+        number: { min: 0, max: 100, unit_of_measurement: "%" }
+    aparelhos_desligar:
+      name: Outros aparelhos para desligar (opcional)
+      description: "Ex.: a TV, o ventilador, uma tomada."
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
+    aparelhos_ligar:
+      name: Outros aparelhos para ligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
           multiple: true
     cenas_reserva:
       name: Cenas de reserva (opcional)
@@ -41,9 +82,13 @@ blueprint:
       name: Só depois do pôr do sol
       default: true
       selector: { boolean: {} }
+    inicio:
+      name: A partir de
+      description: De madrugada o celular cochila no Wi-Fi e parece que saiu e voltou.
+      default: "09:00:00"
+      selector: { time: {} }
     limite:
       name: Até
-      description: Mais tarde que isso, nada acende (o celular cochila no Wi-Fi de madrugada).
       default: "23:00:00"
       selector: { time: {} }
 
@@ -61,14 +106,46 @@ variables:
   luzes: !input luzes
   cenas_reserva: !input cenas_reserva
   so_a_noite: !input so_a_noite
+  sinal_rede: !input sinal_rede
+  espera: !input espera
+  brilho: !input brilho
+  apagar: !input apagar
+  aparelhos_desligar: !input aparelhos_desligar
+  aparelhos_ligar: !input aparelhos_ligar
 
 conditions:
   - "{{ not visitas or not is_state('group.solar_visitas', 'home') }}"
   - "{{ not so_a_noite or is_state('sun.sun', 'below_horizon') }}"
   - condition: time
+    after: !input inicio
     before: !input limite
+  # Quem chegou ficou fora o bastante (e a rede não acabou de voltar).
+  - >-
+    {{ trigger.from_state is not defined or trigger.from_state is none
+       or now() - trigger.from_state.last_changed >= timedelta(**espera) }}
+  - >-
+    {{ sinal_rede == '' or (is_state(sinal_rede, 'home')
+       and now() - states[sinal_rede].last_changed >= timedelta(**espera)) }}
 
 actions:
+  - if: "{{ apagar | count > 0 }}"
+    then:
+      - action: light.turn_off
+        target:
+          entity_id: "{{ apagar }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_desligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ aparelhos_desligar }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_ligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ aparelhos_ligar }}"
+        continue_on_error: true
   - variables:
       fora_do_ha: "{{ luzes | select('is_state', 'unavailable') | list }}"
       no_ha: "{{ luzes | reject('is_state', 'unavailable') | list }}"
@@ -77,6 +154,7 @@ actions:
       - action: light.turn_on
         target:
           entity_id: "{{ no_ha }}"
+        data: "{{ {'brightness_pct': brilho} if brilho > 0 else {} }}"
         continue_on_error: true
   - if: "{{ (fora_do_ha | count > 0 or luzes | count == 0) and cenas_reserva | count > 0 }}"
     then:

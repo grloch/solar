@@ -21,13 +21,16 @@ app.setPath('userData', dev);
 
 await import('../src/main/main.mjs');
 
-// Tela: recarrega a janela quando algo em src/renderer muda (o preload também é lido de novo).
+// Tela: recarrega a janela quando o Vite termina de gerar as telas (src/renderer/dist) ou o preload muda.
 let espera = null;
-fs.watch(path.join(raiz, 'src', 'renderer'), { recursive: true }, (_ev, arquivo) => {
-  if (!arquivo) return;
+const recarregar = () => {
   clearTimeout(espera);
   espera = setTimeout(() => {
-    console.log(`[dev] ${arquivo} mudou: recarregando a tela`);
+    if (!fs.existsSync(path.join(raiz, 'src', 'renderer', 'dist', 'index.html'))) return recarregar(); // ainda gerando
+    console.log('[dev] recarregando a tela');
     for (const j of BrowserWindow.getAllWindows()) j.webContents.reloadIgnoringCache();
-  }, 150);
+  }, 300);
+};
+fs.watch(path.join(raiz, 'src', 'renderer'), { recursive: true }, (_ev, arquivo) => {
+  if (arquivo && (arquivo.startsWith('dist') || arquivo.endsWith('preload.cjs'))) recarregar();
 });

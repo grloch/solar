@@ -111,8 +111,18 @@
   <h2 id="permissoes">Entrar e permissões</h2>
   <p>Cada morador entra no Solar com o usuário e a senha dele (os mesmos da central da casa). O Solar confere a
     senha sem mostrar a central e mostra só o que aquele morador pode. <i>Trocar de usuário</i> fica no pé da lateral.</p>
-  <p>Na aba <b>Dispositivos</b>, cada morador vê os aparelhos dele. O administrador vê todos e diz, para cada
-    morador, o que ele vê e o que comanda:</p>
+  <p>Em <b>Dispositivos</b>, o administrador pode <i>Esconder itens</i> que não quer ver na tela (por exemplo, uma cena repetida). O
+    item some para todos, as rotinas continuam usando, e o mesmo botão mostra de novo.</p>
+  <p>Na aba <b>Dispositivos</b>, cada morador vê e comanda os aparelhos dele; o administrador, todos. O que cada um pode se
+    decide na aba <b>Perfis</b>, que abre na lateral os itens <b>Perfis</b> e <b>Permissões</b> (os conjuntos), em três peças:</p>
+  <ul>
+    <li><b>Conjunto de permissões</b>: regras com um nome (por exemplo, "Banheiro do gato": vê o cômodo e comanda a
+      caixa de areia). O mesmo conjunto serve para vários perfis.</li>
+    <li><b>Perfil</b>: recebe um ou mais conjuntos. Já vêm Morador, Criança e Visita, e o administrador cria outros
+      (por exemplo, Diarista). Um perfil criado começa sem nenhuma permissão.</li>
+    <li><b>Morador</b>: tem um perfil, escolhido em Moradores.</li>
+  </ul>
+  <p>O <b>Administrador</b> tem sempre acesso total: o perfil dele não pode ser editado nem apagado.</p>
   <table>
     <tr><th>Nível</th><th>O que o morador faz</th></tr>
     <tr><td>Controla</td><td>Vê o aparelho e comanda (liga, desliga, abre, tranca).</td></tr>
@@ -121,16 +131,13 @@
   </table>
   <p>A lista aparece por tipo (fechaduras, portas, tomadas, sensores, cenas... e as luzes por último) ou por cômodo.
     A regra pode valer para um aparelho, para um cômodo inteiro, para um tipo (por exemplo, todas as luzes) ou para a
-    casa toda; a mais específica vale. Os
-    <b>conjuntos de permissões</b> juntam regras com um nome (por exemplo, "Banheiro do gato": vê o cômodo e comanda
-    a caixa de areia) e o administrador marca quais conjuntos cada morador tem. Entre conjuntos vale o nível mais
-    alto; as regras do próprio morador são exceções que vencem os conjuntos.</p>
-  <p>Na aba <b>Perfis</b> o administrador define o padrão de cada perfil (Morador, Criança, Visita): os conjuntos e,
-    se quiser, regras aparelho por aparelho. Cada morador segue o padrão do perfil dele; mudou o perfil, muda para todos
-    que o seguem. Para um morador diferente dos outros, em Dispositivos, <i>Personalizar só para este morador</i>
-    (e <i>Voltar ao padrão do perfil</i> desfaz). De fábrica, o <i>Morador</i> controla a casa toda, a <i>Criança</i> só
-    vê e a <i>Visita</i> controla luzes e cenas. Quem barra é o programa, não só a tela: um pedido de comando sem
-    permissão é recusado.</p>
+    casa toda; a mais específica vale.
+    Entre conjuntos, na mesma especificidade, vale o nível mais alto.</p>
+  <p>Mudou o perfil, muda para todos que o seguem. Se precisar, um perfil pode ter <i>exceções</i> só dele, e um morador
+    diferente dos outros pode ser personalizado: clique no nome dele no cartão do perfil
+    (<i>Voltar a seguir o perfil</i> desfaz). Um perfil em uso não pode ser apagado. De fábrica, o <i>Morador</i>
+    controla a casa toda, a <i>Criança</i> só vê e a <i>Visita</i> controla luzes e cenas. Quem barra é o programa, não só
+    a tela: um pedido de comando sem permissão é recusado.</p>
   <p>O perfil <b>Visita</b> é para hóspede ou visita que fica um tempo: entra só pela rede de casa e conta como alguém
     em casa.</p>
   <div class="nota">Limite honesto: o login do morador é o da central. Quem souber abrir a central direto no navegador
@@ -147,13 +154,19 @@
 
   <h2 id="integracoes">Integrações</h2>
   <p>Na aba <b>Integrações</b> o administrador liga os aparelhos de cada marca à casa, sem abrir a central. Depois de
-    conectados, eles aparecem em Casa e em Dispositivos.</p>
+    conectados, eles aparecem em Dispositivos.</p>
   <p><b>Tuya (Smart Life)</b>: clique em <i>Conectar</i>. Na primeira vez a central reinicia para carregar a Tuya (cerca
     de 1 minuto). Cole o <i>código de usuário</i> do app (Eu › Configurações › Conta e segurança › Código de usuário),
     leia o QR code com o app e confirme: o Solar percebe sozinho (pergunta à Tuya a cada 5 segundos) (o app pede para autorizar o "Home Assistant": é a central que o Solar usa por dentro; o nome vem da Tuya). O código fica guardado em Chaves: da próxima vez, Conectar vai direto ao QR code. Só isso já traz os aparelhos. Com o projeto de nuvem preenchido em
-    Avançado › Chaves (Access ID, Secret e, opcional, e-mail e senha do app), vêm recursos extras; se as chaves não
+    Avançado › Chaves (Access ID, Secret e, opcional, e-mail e senha do app) antes de conectar, vêm recursos extras; se as chaves não
     funcionarem, o Solar conecta só com o app e avisa.</p>
+  <p><b>Pote de ração e caixa de areia da Tuya</b>: aparecem em Dispositivos quando o Access ID e o Access Secret estão em
+    Avançado › Chaves (sem e-mail nem senha do app, e sem reconectar). Clique no bloco: o pote mostra a última refeição e
+    serve 1, 2 ou 3 porções; a caixa mostra o estado e os alarmes (lixeira cheia, tampa aberta...), limpa e pesa de novo.
+    Com um gato dentro, a limpeza pede confirmação, e a caixa só limpa se, ao pesar de novo, não houver nada dentro.</p>
   <p>Os identificadores dos aparelhos (os que aparecem nas rotinas) seguem o nome de cada um no app: <code>light.pia</code>, <code>lock.porta_operate_lock</code>. Aparelho que chegou sem nome (lâmpada desligada no interruptor) é corrigido quando a casa liga de novo ou ao abrir Integrações.</p>
+  <p><i>Procurar mudanças</i>, no cartão da marca, relê os aparelhos e as cenas no app e mostra o que foi adicionado,
+    mudou de nome ou foi excluído desde a última busca.</p>
   <p><i>Desconectar</i>, no cartão da marca, tira a conta da central: os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.</p>
   <p>Xiaomi e a impressora Bambu Lab vêm a seguir.</p>
 
@@ -176,15 +189,33 @@
     Mac não enxerga a rede de casa).</div>
 
   <h2 id="rotinas">Rotinas</h2>
-  <p>O que a casa faz sozinha. Na aba <b>Rotinas</b> (administradores), cada rotina tem um formulário com os
-    aparelhos e os moradores da sua casa, quantos quiser: marque, clique em <i>Salvar e ligar</i>, e depois
-    ligue ou desligue quando quiser. Rotinas que você aciona (como Dormir) aparecem em Casa depois de salvas.</p>
+  <p>O que a casa faz sozinha. A aba <b>Rotinas</b> (administradores) mostra a lista das rotinas; clique numa para ver e alterar. Cada uma tem um
+    formulário com os aparelhos e os moradores da sua casa, quantos quiser. Cada mudança é salva sozinha. Uma rotina
+    nova nasce desligada: quando terminar, ligue na chave ao lado do nome. Rotinas que você aciona (como Dormir) aparecem em
+    Dispositivos; nelas, a chave põe ou tira a rotina de lá.</p>
+  <p><b>Nova rotina</b> monta uma do zero com os aparelhos da sua casa, separados por cômodo: <i>quando</i> começa (horário,
+    sol, um aparelho que muda, alguém que chega ou sai), <i>só se</i> (dias, horário, quem está em casa) e <i>o que
+    fazer</i> (comandar aparelhos, avisar, esperar). Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
+    portão. O pote de ração e a caixa de areia ainda não entram em rotinas.</p>
+  <p><b>Quem está em casa</b> pode ser por <b>perfil</b>, por <b>morador</b> ou os dois juntos: ninguém do perfil Morador em
+    casa; alguém do perfil em casa, mas a Ana saiu; ninguém do perfil e o Rui em casa. Quando a rotina junta quem saiu com
+    quem ficou, ela começa na saída e confere os outros nessa hora. O perfil acompanha os moradores: quem muda de perfil em
+    Moradores muda nas rotinas também. Nas rotinas prontas, o campo Moradores também aceita perfis, e a chave
+    <b>Todos</b> marca todo mundo, inclusive quem for cadastrado depois. Quem não tem celular
+    cadastrado não conta como fora.</p>
+  <p>Cada casa escolhe os aparelhos dela: nada vem escolhido na instalação. Se um aparelho sair da casa, a rotina que o usava
+    aparece como <i>Revisar</i>, e dentro dela o Solar mostra qual foi.</p>
   <p>As rotinas de presença dependem do celular de cada morador cadastrado em Moradores. Em
     <i>Sinal de vida da varredura</i>, escolha <b>Varredura da rede</b>: se a varredura parar, a casa não é
     apagada achando que todos saíram.</p>
-  <p>Visitas não se escolhem uma a uma: quem tem o perfil <b>Visita</b> em Moradores entra no grupo
-    <i>Visitas</i> da central, e cada rotina tem <i>Contar as visitas</i> (ligado de saída): com qualquer
-    visita em casa, a casa não está vazia, e o anoitecer acende.</p>
+  <p>Nas rotinas prontas, os aparelhos ficam em três colunas: <i>Manter como está</i>, <i>Apagar</i> e <i>Acender</i> (em Saí de
+    casa, só se já for noite). Arraste o cartão ou use os botões dele. Aparelho novo na casa começa sempre em Manter
+    como está. Nas suas rotinas, o mesmo quadro é o passo <i>Apagar e acender vários</i>.</p>
+  <p>Horários e tempos são barras. A do horário tem duas pontas: se a segunda ficar antes da primeira, ela atravessa a
+    meia-noite (22:00 até 06:00). O <i>Tempo fora antes de agir</i> não fica abaixo de 2 minutos, porque o celular que
+    cochila no Wi-Fi parece alguém saindo.</p>
+  <p>A <b>Visita</b> é um perfil como os outros: ligue-a no campo Moradores para que uma visita em casa conte como alguém em
+    casa (por exemplo, para não apagar as luzes com ela lá). Desligada, a rotina não olha as visitas.</p>
   <table>
     <tr><th>Rotina</th><th>O que faz</th></tr>
     <tr><td>Saí de casa: apagar as luzes</td><td>O último morador saiu: apaga as luzes; à noite, deixa as de "casa habitada" no mínimo.</td></tr>
@@ -260,6 +291,12 @@
     <li>A tela Casa acompanha a casa sozinha, mesmo quando a central reinicia (2026-12-20)</li>
     <li>Fechadura que não abre à distância mostra só as informações dela, como a bateria (2026-12-20)</li>
     <li>Aba Rotinas: as rotinas da casa (saída, chegada, anoitecer, casa vazia, horário, dormir) configuradas e ligadas pelo Solar (2026-12-20)</li>
+    <li>Perfis criados pelo administrador, com conjuntos de permissões atribuídos; o Administrador tem sempre acesso total (2026-12-20)</li>
+    <li>Tela Casa como painel: relógio, tempo, e o que está acontecendo na casa; em Dispositivos, os aparelhos em blocos, com brilho e cor das luzes num botão em cada bloco (2026-12-20)</li>
+    <li>Telas refeitas em React e TypeScript, com o mesmo visual (2026-12-20)</li>
+    <li>Rotinas prontas com o quadro de três colunas em todas, e a chave Todos para moradores e perfis (2026-12-20)</li>
+    <li>Criar rotinas com os aparelhos da casa, e aviso quando um aparelho usado numa rotina sai da casa (2026-12-20)</li>
+    <li>Pote de ração e caixa de areia da Tuya em Dispositivos, e esconder itens que não se quer ver (2026-12-20)</li>
     <li>Modo de desenvolvimento que recarrega sozinho ao salvar, e a documentação do projeto para quem desenvolve (2026-12-20)</li>
     <li>Esta documentação</li>
   </ul>

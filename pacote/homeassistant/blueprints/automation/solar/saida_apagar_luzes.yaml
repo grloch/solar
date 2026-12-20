@@ -40,7 +40,7 @@ blueprint:
         espera:
           name: Tempo fora antes de agir
           description: Um "fora" curto (celular cochilando no Wi-Fi) não dispara.
-          default: { minutes: 1, seconds: 30 }
+          default: { minutes: 2 }
           selector: { duration: {} }
     horario:
       name: Horário
@@ -83,7 +83,7 @@ blueprint:
               multiple: true
         luzes_noite:
           name: Luzes de "casa habitada" (opcional)
-          description: Acendem no brilho mínimo se já for noite. Nenhuma = nada acende.
+          description: Só se já for noite, para a casa parecer habitada. De dia, fica como está.
           default: []
           selector:
             entity:
@@ -94,6 +94,21 @@ blueprint:
           default: 1
           selector:
             number: { min: 1, max: 100, unit_of_measurement: "%" }
+        aparelhos_desligar:
+          name: Outros aparelhos para desligar (opcional)
+          description: "Ex.: a TV, o ventilador, uma tomada."
+          default: []
+          selector:
+            entity:
+              filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+              multiple: true
+        aparelhos_noite:
+          name: Outros aparelhos para ligar à noite (opcional)
+          default: []
+          selector:
+            entity:
+              filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+              multiple: true
     extras:
       name: Aviso (opcional)
       icon: mdi:message-outline
@@ -128,6 +143,8 @@ variables:
   cenas: !input cenas
   luzes_noite: !input luzes_noite
   brilho_noite: !input brilho_noite
+  aparelhos_desligar: !input aparelhos_desligar
+  aparelhos_noite: !input aparelhos_noite
 
 conditions:
   - "{{ sinal_rede == '' or is_state(sinal_rede, 'home') }}"
@@ -140,6 +157,18 @@ conditions:
        and (not visitas or not is_state('group.solar_visitas', 'home')) }}
 
 actions:
+  - if: "{{ aparelhos_desligar | count > 0 }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ aparelhos_desligar }}"
+        continue_on_error: true
+  - if: "{{ aparelhos_noite | count > 0 and is_state('sun.sun', 'below_horizon') }}"
+    then:
+      - action: homeassistant.turn_on
+        target:
+          entity_id: "{{ aparelhos_noite }}"
+        continue_on_error: true
   # Repete até 3 vezes: a nuvem às vezes perde o comando.
   - repeat:
       sequence:

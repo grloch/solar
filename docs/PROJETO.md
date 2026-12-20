@@ -35,7 +35,7 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 ```
  Solar (Electron)                                  destino: este computador, WSL ou Raspberry (SSH)
  ┌──────────────────────────┐                      ┌──────────────────────────────────────────┐
- │ telas (src/renderer)     │                      │ ~/solar (pacote/)                        │
+ │ telas (React + TS)       │                      │ ~/solar (pacote/)                        │
  │   ▲  IPC por lista       │   executor.mjs       │  ├ solar-homeassistant  (a central, 8123)│
  │ main (src/main)  ────────┼──── docker compose ─►│  ├ solar-assistente     (presença, bot,  │
  │   central.mjs ───────────┼──── WebSocket/REST ─►│  │                       avisos :8126)   │
@@ -52,10 +52,13 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
   vigia confere tudo a cada 15 s e reconecta se a central reiniciar.
 - **Moradores e permissões** (`moradores.mjs`, `permissoes.mjs`): cada morador tem login (o do HA,
   no grupo do perfil) e uma Pessoa no HA. Permissão = `oculto | ver | controlar`, por entidade >
-  cômodo > tipo > casa, com conjuntos reutilizáveis e o padrão de cada perfil (tela Perfis).
+  cômodo > tipo > casa, com conjuntos reutilizáveis e atribuídos aos perfis, de fábrica ou criados (tela Perfis). O Administrador tem sempre acesso total.
 - **Integrações** (`integracoes.mjs`): o Solar instala o componente (ex.: Xtend Tuya), conduz o
   *config flow* do HA com telas próprias (código de usuário, QR code conferido a cada 5 s) e depois
   arruma os nomes dos aparelhos.
+- **Pote de ração e caixa de areia** (`pets.mjs`, `tuya.mjs`): a central não traz esses aparelhos
+  inteiros; o Solar lê e comanda pela nuvem da Tuya (Access ID e Secret) e junta ao painel da casa,
+  com as mesmas permissões. A nuvem não avisa mudanças: com a tela aberta, o Solar pergunta a cada 1 min.
 - **Assistente** (`pacote/assistente`): presença (ARP + ping → `device_tracker.see`), bot do
   Telegram (`/casa`, `/ajuda`; quem não é da casa recebe um código e os administradores são
   avisados) e avisos (`script.solar_avisar` → porta 8126).
@@ -87,9 +90,9 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Presença por ARP + ping, "fora" só depois de alguns minutos | Feito (assistente) | Celular de cada morador cadastrado nas telas, não no código |
 | Avisos (`script.mordomo_avisar`: painel em casa, Telegram fora) | Parcial | `script.solar_avisar`; falta o painel |
 | Bot do Telegram com fila de envio | Parcial | `/casa`, `/ajuda`; faltam luzes, cenas, porta, visitas, tarefas, `/status` |
-| Painel num celular na parede (React) | A fazer | Refazer as telas junto com as do Solar |
+| Painel num celular na parede (React) | Parcial | Casa e Dispositivos são o painel no computador (sem clicar e segurar: cada ação tem botão); falta o celular na parede |
 | Blueprints (luzes, presença) | Feito | No pacote; todo aparelho é campo, toda integração opcional |
-| Tuya (luzes, fechadura, câmeras, pote de ração) | Parcial | Conexão pelo Solar feita; câmeras e pote a fazer |
+| Tuya (luzes, fechadura, câmeras, pote de ração) | Parcial | Conexão pelo Solar, pote de ração e caixa de areia feitos; câmeras a fazer |
 | Fechadura: estado, bateria, histórico, senha temporária para visitas | Parcial | Cartão com bateria; histórico e senha a fazer |
 | Visitas e hóspedes (bot limitado, Wi-Fi de visita) | Parcial | Perfil Visita feito; bot e Wi-Fi a fazer |
 | Câmera H.265 → MJPEG | A fazer | |

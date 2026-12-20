@@ -1,0 +1,218 @@
+// Rotinas: o que a casa faz sozinha. A lista, a rotina aberta e o salvamento automático.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Chave, Msg } from '../comum';
+import { SEM_MENSAGEM, chamar, limparErro, useMensagem, type Mensagem, type Resposta } from '../solar';
+import { aoAbrir, estadoRotina, opcaoDe, rotinaVazia, type Casa, type Definicao, type Rotina, type Valores } from './logica';
+import MinhaRotina from './MinhaRotina';
+import { TextoRico } from './pecas';
+import RotinaPronta from './RotinaPronta';
+
+const NOVA = 'nova'; // a rotina aberta que ainda não foi salva
+const SALVAR_MS = 800;
+interface Salva extends Resposta {
+  id: string;
+  entidade: string;
+  incompleta?: boolean;
+}
+// A rotina aberta. vez muda a cada abertura: o formulário começa de novo, e não quando a rotina nova ganha id.
+interface Aberta {
+  id: string;
+  vez: number;
+  minha?: Definicao;
+  minhaAoAbrir?: Definicao;
+  valores?: Valores;
+  valoresAoAbrir?: Valores;
+}
+
+function EstadoEChave({ t, nome, esperando, ligar }: { t?: Rotina; nome: string; esperando: boolean; ligar: (sim: boolean) => void }) {
+  const revisar = Boolean(t?.faltam?.length);
+  return (
+    <>
+      <span className={`rotina-estado ${revisar ? 'revisar' : t?.ligada ? 'ok' : ''}`}>{estadoRotina(t)}</span>
+      <Chave nome={nome} ligada={Boolean(t?.ligada)} travada={esperando} mudar={ligar} />
+    </>
+  );
+}
+
+export default function Rotinas({ visivel, volta }: { visivel: boolean; volta: number }) {
+  const [casa, desenharCasa] = useState<Casa | null>(null);
+  const [aberta, desenharAberta] = useState<Aberta | null>(null);
+  const [esperando, esperar] = useState(''); // rotina ligando ou desligando
+  const [msgTela, avisarTela] = useMensagem();
+  const [msgRotina, setMsgRotina] = useState<Mensagem>(SEM_MENSAGEM);
+  const tela = useRef<HTMLDivElement>(null);
+  const focar = useRef('');
+
+  // Os mesmos dados, para o que acontece fora do desenho (salvar sozinho, respostas da central).
+  const daCasa = useRef<Casa | null>(null);
+  const daAberta = useRef<Aberta | null>(null);
+  const mexida = useRef(false); // mudança ainda não salva
+  const salvarEm = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const fila = useRef<Promise<unknown>>(Promise.resolve());
+  const guardarCasa = (c: Casa) => desenharCasa((daCasa.current = c));
+  const guardarAberta = (a: Aberta | null) => desenharAberta((daAberta.current = a));
+  const rotinaDe = (id?: string) => daCasa.current?.rotinas.find((x) => x.id === id);
+  const trocar = (id: string, novo: Partial<Rotina>) => guardarCasa({ ...daCasa.current!, rotinas: daCasa.current!.rotinas.map((r) => (r.id === id ? { ...r, ...novo } : r)) });
+  const avisarRotina = (texto = '', tipo = '') => setMsgRotina({ texto, tipo });
+  // Um pedido por vez (salvar, ligar, apagar), na ordem.
+  const naFila = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const p = fila.current.then(fn, fn);
+    fila.current = p.catch(() => {});
+    return p;
+  };
+  const pedir = <T extends Resposta = Resposta>(canal: string, ...args: unknown[]) => chamar<T>(canal, ...args).catch((e) => ({ ok: false, mensagem: limparErro(e) }) as T);
+
+  const carregar = useCallback(async () => {
+    avisarTela('Lendo as rotinas da central...');
+    const r = await pedir<Resposta & Casa>('rotinas:ler');
+    if (!r.ok) return avisarTela(r.mensagem, 'erro');
+    avisarTela();
+    if (!mexida.current) guardarCasa(r);
+  }, [avisarTela]);
+
+  const abrir = (id: string) => {
+    const t = rotinaDe(id);
+    avisarTela();
+    avisarRotina();
+    mexida.current = false;
+    const minha = id === NOVA ? rotinaVazia() : t?.minha;
+    const valores = minha ? undefined : aoAbrir(daCasa.current!, t!.campos, t!.valores);
+    guardarAberta({ id, vez: (daAberta.current?.vez || 0) + Date.now(), minha, minhaAoAbrir: minha, valores, valoresAoAbrir: valores });
+    focar.current = '#rotina-voltar';
+  };
+
+  // ---------- A rotina aberta é salva sozinha ----------
+  // Um pouco depois da última mudança. Rotina nova nasce desligada: meio montada, ela não pode rodar; a pessoa
+  // liga na chave quando terminar. ligar: liga junto (a chave de uma rotina que ainda não existia). Devolve se
+  // ficou salva.
+  const salvar = (ligar = false) => {
+    clearTimeout(salvarEm.current);
+    return naFila(async () => {
+      const a = daAberta.current;
+      if (!a || (!mexida.current && !ligar)) return true;
+      const t = rotinaDe(a.id);
+      const manual = t?.dominio === 'script'; // a que a pessoa aciona já fica pronta ao salvar
+      const ligada = ligar || (t?.configurada ? t.ligada : manual);
+      mexida.current = false;
+      avisarRotina('Salvando...');
+      // O quadro já avisou: o que saiu da casa sai da rotina.
+      const daqui = (ids?: string[]) => ids?.filter((id) => opcaoDe(daCasa.current!, id));
+      const definicao = a.minha && { ...a.minha, faz: a.minha.faz.map((f) => (f.tipo === 'quadro' ? { ...f, apagar: daqui(f.apagar), acender: daqui(f.acender) } : f)) };
+      const r = definicao
+        ? await pedir<Salva>('rotinas:salvar-minha', { id: t?.id, definicao, ligada })
+        : await pedir<Salva>('rotinas:salvar', { dominio: t!.dominio, caminho: t!.caminho, valores: a.valores, ligada });
+      if (!r.ok) {
+        mexida.current = true;
+        avisarRotina(r.incompleta ? `Ainda não salva. ${r.mensagem}` : `Não salvou: ${r.mensagem}`, r.incompleta ? 'aviso' : 'erro');
+        return false;
+      }
+      const pronta: Partial<Rotina> = { configurada: true, entidade: r.entidade, ligada, faltam: [], ...(definicao ? { minha: definicao, nome: definicao.nome.trim() } : { valores: a.valores }) };
+      if (t) trocar(t.id, pronta);
+      else {
+        guardarCasa({ ...daCasa.current!, rotinas: [{ id: r.id, dominio: 'automation', descricao: '', campos: {}, ...pronta } as Rotina, ...daCasa.current!.rotinas] });
+        if (daAberta.current?.id === NOVA) guardarAberta({ ...daAberta.current, id: r.id });
+      }
+      if (!mexida.current) avisarRotina(!t?.configurada && !ligada ? 'Salva, desligada. Quando terminar, ligue na chave ao lado do nome.' : 'Salvo.', 'ok');
+      return true;
+    });
+  };
+  const mudar = (novo: Partial<Aberta>) => {
+    guardarAberta({ ...daAberta.current!, ...novo });
+    mexida.current = true;
+    clearTimeout(salvarEm.current);
+    salvarEm.current = setTimeout(() => salvar(), SALVAR_MS);
+  };
+
+  const voltar = async () => {
+    const a = daAberta.current;
+    if (!a) return;
+    if (mexida.current && !(await salvar()) && !confirm('As últimas mudanças desta rotina não foram salvas. Sair mesmo assim?')) return;
+    mexida.current = false;
+    clearTimeout(salvarEm.current);
+    focar.current = `[data-rotina="${CSS.escape(daAberta.current?.id || a.id)}"] .rotina-abrir`;
+    guardarAberta(null);
+    avisarTela();
+  };
+  const ligar = async (id: string, sim: boolean) => {
+    const t = rotinaDe(id);
+    if (!t?.configurada) {
+      if (daAberta.current) return void salvar(true);
+      // Na lista, sem nada escolhido, não há o que ligar: abre a rotina.
+      abrir(id);
+      return avisarRotina('Escolha os aparelhos e depois ligue na chave ao lado do nome.', 'aviso');
+    }
+    avisarTela();
+    trocar(id, { ligada: sim });
+    esperar(id);
+    const r = await naFila(() => pedir('rotinas:ligar', t.entidade, sim));
+    if (!r.ok) trocar(id, { ligada: !sim });
+    esperar('');
+    if (!r.ok) avisarTela(`${t.nome}: ${r.mensagem}`, 'erro');
+    else if (daAberta.current?.id === id && !mexida.current) avisarRotina();
+  };
+  const apagar = async () => {
+    const { id } = daAberta.current!;
+    if (!confirm(`Apagar a rotina ${rotinaDe(id)!.nome}?`)) return;
+    clearTimeout(salvarEm.current);
+    mexida.current = false;
+    const r = await naFila(() => pedir('rotinas:apagar', id));
+    if (!r.ok) return avisarRotina(r.mensagem, 'erro');
+    mexida.current = false;
+    guardarAberta(null);
+    carregar();
+  };
+
+  // Entrou na tela: lê de novo (com mudança não salva, fica como estava). Saiu dela: salva sem esperar.
+  useEffect(() => {
+    if (!visivel) return void (mexida.current && salvar());
+    if (mexida.current) return;
+    guardarAberta(null);
+    carregar();
+  }, [visivel, carregar]);
+  const voltaVista = useRef(volta);
+  useEffect(() => {
+    if (voltaVista.current !== volta && visivel) voltar(); // Rotinas de novo, na lateral
+    voltaVista.current = volta;
+  }, [volta]);
+  useEffect(() => {
+    const el = focar.current && tela.current?.querySelector<HTMLElement>(focar.current);
+    if (!el) return; // ainda não está na tela: tenta no próximo desenho
+    el.focus();
+    focar.current = '';
+  });
+
+  const t = casa?.rotinas.find((x) => x.id === aberta?.id);
+  return (
+    <div className="tela" data-tela="rotinas" hidden={!visivel} ref={tela}>
+      {!aberta && (
+        <>
+          <h2>Rotinas</h2>
+          <p className="sub">O que a casa faz sozinha. Clique numa rotina para ver e alterar, ou crie uma com os aparelhos da sua casa. As que você aciona (como Dormir) aparecem em Dispositivos depois de salvas.</p>
+        </>
+      )}
+      <Msg m={msgTela} />
+      {!aberta && casa && (
+        <>
+          <button id="rotina-nova" onClick={() => abrir(NOVA)}>Nova rotina</button>
+          <div id="rotinas-lista">
+            {casa.rotinas.map((x) => <div key={x.id} className="rotina-linha" data-rotina={x.id}><button className="rotina-abrir" onClick={() => abrir(x.id)}>{x.nome}</button><EstadoEChave t={x} nome={x.nome} esperando={esperando === x.id} ligar={(sim) => ligar(x.id, sim)} /></div>)}
+            {!casa.rotinas.length && <p className="vazio">Nenhuma rotina na central. A casa precisa de atualização?</p>}
+          </div>
+        </>
+      )}
+      {aberta && casa && (
+        <div id="rotina-aberta" key={aberta.vez}>
+          <button id="rotina-voltar" className="link" onClick={voltar}>Voltar para Rotinas</button>
+          <div data-rotina={aberta.id}>
+            <div className="rotina-topo"><h2>{t?.nome || 'Nova rotina'}</h2><EstadoEChave t={t} nome={t?.nome || 'Nova rotina'} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
+            {t?.descricao && <div className="rotina-desc">{t.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
+            <Msg m={msgRotina} className="rotina-msg" role="status" />
+            {aberta.minha
+              ? <MinhaRotina casa={casa} rotina={aberta.minha} aberta={aberta.minhaAoAbrir!} mudar={(minha) => mudar({ minha })} apagar={t && apagar} />
+              : t && <form className="rotina-form" onSubmit={(e) => { e.preventDefault(); salvar(); }}><RotinaPronta casa={casa} rotina={t} valores={aberta.valores!} aberta={aberta.valoresAoAbrir!} mudar={(valores) => mudar({ valores })} /></form>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

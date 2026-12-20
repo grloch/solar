@@ -4,6 +4,7 @@ blueprint:
   description: >-
     Com a casa vazia (nenhum morador nem visita), acende as luzes escolhidas no pôr do sol, no
     brilho escolhido, e apaga no nascer do sol: a casa parece habitada.
+    O que estiver em "apagar" desliga no pôr do sol.
 
 
     **Moradores** são os da aba Moradores do Solar (as Pessoas da central).
@@ -20,8 +21,30 @@ blueprint:
       description: Quem tem o perfil Visita no Solar e está em casa conta como alguém em casa.
       default: true
       selector: { boolean: {} }
+    sinal_rede:
+      name: Sinal de vida da varredura (opcional)
+      description: >-
+        No Solar, escolha "Varredura da rede": se a própria varredura parou, nada acontece no pôr do sol.
+      default: ""
+      selector:
+        entity:
+          filter: { domain: device_tracker }
+    espera:
+      name: Tempo fora antes de agir
+      description: No pôr do sol, espera esse tempo e confere de novo se a casa continua vazia.
+      default: { minutes: 2 }
+      selector: { duration: {} }
+    apagar:
+      name: Luzes para apagar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: light }
+          multiple: true
     luzes:
-      name: Luzes
+      name: Luzes para acender
+      description: Acendem no pôr do sol com a casa vazia e apagam no nascer do sol.
+      default: []
       selector:
         entity:
           filter: { domain: light }
@@ -31,6 +54,21 @@ blueprint:
       default: 1
       selector:
         number: { min: 1, max: 100, unit_of_measurement: "%" }
+    aparelhos_desligar:
+      name: Outros aparelhos para desligar (opcional)
+      description: "Ex.: a TV, o ventilador, uma tomada."
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
+    aparelhos_ligar:
+      name: Outros aparelhos para ligar (opcional)
+      default: []
+      selector:
+        entity:
+          filter: { domain: [switch, fan, input_boolean, climate, media_player] }
+          multiple: true
 
 mode: single
 
@@ -47,24 +85,63 @@ variables:
   visitas: !input visitas
   luzes: !input luzes
   brilho: !input brilho
+  sinal_rede: !input sinal_rede
+  apagar: !input apagar
+  aparelhos_desligar: !input aparelhos_desligar
+  aparelhos_ligar: !input aparelhos_ligar
 
 conditions:
   - >-
-    {{ luzes | count > 0 and moradores | count > 0
+    {{ moradores | count > 0
        and moradores | select('is_state', 'home') | list | count == 0
        and (not visitas or not is_state('group.solar_visitas', 'home')) }}
+  - "{{ trigger.id != 'noite' or sinal_rede == '' or is_state(sinal_rede, 'home') }}"
 
 actions:
+  # Um "fora" curto (celular cochilando no Wi-Fi) não conta: espera e confere de novo.
+  - delay: !input espera
+  - condition: template
+    value_template: >-
+      {{ moradores | select('is_state', 'home') | list | count == 0
+         and (not visitas or not is_state('group.solar_visitas', 'home')) }}
   - if: "{{ trigger.id == 'noite' }}"
     then:
-      - action: light.turn_on
-        target:
-          entity_id: "{{ luzes }}"
-        data:
-          brightness_pct: "{{ brilho }}"
-        continue_on_error: true
+      - if: "{{ apagar | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ apagar }}"
+            continue_on_error: true
+      - if: "{{ aparelhos_desligar | count > 0 }}"
+        then:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ aparelhos_desligar }}"
+            continue_on_error: true
+      - if: "{{ luzes | count > 0 }}"
+        then:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ luzes }}"
+            data:
+              brightness_pct: "{{ brilho }}"
+            continue_on_error: true
+      - if: "{{ aparelhos_ligar | count > 0 }}"
+        then:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: "{{ aparelhos_ligar }}"
+            continue_on_error: true
     else:
-      - action: light.turn_off
-        target:
-          entity_id: "{{ luzes }}"
-        continue_on_error: true
+      - if: "{{ luzes | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ luzes }}"
+            continue_on_error: true
+      - if: "{{ aparelhos_ligar | count > 0 }}"
+        then:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: "{{ aparelhos_ligar }}"
+            continue_on_error: true

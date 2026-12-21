@@ -83,6 +83,19 @@ export default function Moradores() {
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) receber(r);
   };
+  const [confirmar, setConfirmar] = useState('');
+  const remover = async (cartao: Cartao) => {
+    setConfirmar('');
+    avisar(`Removendo ${cartao.original.nome}...`);
+    try {
+      const r = await chamar<Resposta & Lista>('moradores:remover', cartao.original.id);
+      avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+      // Só o cartão removido sai: o que se digitou nos outros fica.
+      if (r.ok) setCartoes((l) => l.filter((x) => x.k !== cartao.k));
+    } catch (e) {
+      avisar(limparErro(e), 'erro');
+    }
+  };
   if (!campos.length) return <Tela id="moradores">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   return (
     <Tela id="moradores">
@@ -95,7 +108,17 @@ export default function Moradores() {
             <div className="grade">
               {campos.map((c) => <Campo key={c.chave} c={c} cartao={cartao} mudar={(v) => setCartoes((l) => l.map((x) => (x.k === cartao.k ? { ...x, valores: { ...x.valores, [c.chave]: v } } : x)))} ligar={() => abrirTelegram(cartao.original.id || '')} />)}
             </div>
-            <div className="acoes esquerda"><button onClick={() => setCartoes((l) => l.filter((x) => x.k !== cartao.k))}>Tirar da lista</button></div>
+            {!cartao.original.id ? (
+              <div className="acoes esquerda"><button onClick={() => setCartoes((l) => l.filter((x) => x.k !== cartao.k))}>Tirar da lista</button></div>
+            ) : confirmar === cartao.k ? (
+              <div className="acoes esquerda confirmar-remocao">
+                <span>Remover {cartao.original.nome} da casa? Apaga o login, a Pessoa e os segredos, e o bot para de responder a esse Telegram. Vale na hora.</span>
+                <button className="perigo" onClick={() => remover(cartao)}>Remover</button>
+                <button onClick={() => setConfirmar('')}>Cancelar</button>
+              </div>
+            ) : (
+              <div className="acoes esquerda"><button className="remover-morador" onClick={() => setConfirmar(cartao.k)}>Remover da casa</button></div>
+            )}
           </details>
         ))}
       </div>

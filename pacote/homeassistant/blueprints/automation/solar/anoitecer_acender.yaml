@@ -16,7 +16,7 @@ blueprint:
           multiple: true
     visitas:
       name: Contar as visitas
-      description: Acende também se alguém de perfil Visita no Solar está em casa.
+      description: Acende também se alguém de perfil Visita no Solar está em casa, ou há visita cadastrada pelo bot (/visita).
       default: true
       selector: { boolean: {} }
     apagar:
@@ -74,7 +74,7 @@ conditions:
   - >-
     {{ (pessoas | count == 0 and not visitas)
        or pessoas | select('is_state', 'home') | list | count > 0
-       or (visitas and is_state('group.solar_visitas', 'home')) }}
+       or (visitas and (is_state('group.solar_visitas', 'home') or is_state('binary_sensor.visita_em_casa', 'on'))) }}
 
 actions:
   - if: "{{ apagar | count > 0 }}"

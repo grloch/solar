@@ -16,10 +16,10 @@ import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import QRCode from 'qrcode';
-import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
-import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
-import { instalarCasa, salvarMoradoresCasa, limpos } from './fluxo.mjs';
+import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
+import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
+import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
+import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
@@ -399,10 +399,94 @@ soAdmin('moradores:ler', async () => {
   return moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfisDaCasa(await lerPermissoes(c.destino)));
 });
 soAdmin('moradores:salvar', async (_e, daTela) => {
-  const r = await salvarMoradoresCasa(daTela);
+  const r = await salvarMoradoresCasa(daTela, { eu: (await contexto()).eu?.id });
   moradoresCache = null;
   publicarDados().catch(() => {});
   return r;
+});
+// ---------- Meu perfil ----------
+// Cada um vê e muda só o próprio: nome, chaves pessoais (os segredos só ele vê, a tela só sabe se estão
+// preenchidos), a senha do login e o que as permissões deixam. Perfil e login, só o administrador muda.
+async function euMorador() {
+  const { p, eu } = await contexto();
+  const m = eu && moradoresCache?.find((x) => x.id === eu.id);
+  if (!m) throw new Error('Este login não é de nenhum morador da casa.');
+  return { p, m };
+}
+ipcMain.handle('perfil:ler', async () => {
+  try {
+    const { p, m } = await euMorador();
+    const perfis = perfisDaCasa(p);
+    const admin = m.perfil === 'admin';
+    const comodos = admin ? [] : comNivel((await painelDaCasa()).comodos, p, m, { todos: true });
+    const lista = (n) => comodos.map((c) => ({ comodo: c.nome, nomes: c.itens.filter((i) => i.nivel === n).map((i) => i.nome) })).filter((c) => c.nomes.length);
+    const regras = regrasDe(p, m);
+    return {
+      ok: true,
+      rede: rede.ehRede(lerConfig()),
+      nome: m.nome,
+      login: m.usuario_ha || '',
+      telegram: Boolean(String(m.telegram_chat || '').trim()),
+      perfil: { id: m.perfil, nome: perfis[m.perfil]?.rotulo || m.perfil, descricao: perfis[m.perfil]?.descricao || '' },
+      campos: CAMPOS_PESSOAIS.map(({ chave, rotulo, ajuda, segredo, multilinha }) => ({ chave, rotulo: rotulo.replace('do mordomo dele', 'do seu mordomo'), ajuda, segredo, multilinha })),
+      valores: Object.fromEntries(CAMPOS_PESSOAIS.filter((c) => !c.segredo).map((c) => [c.chave, m[c.chave] || ''])),
+      preenchidos: CAMPOS_PESSOAIS.filter((c) => c.segredo && m[c.chave]).map((c) => c.chave),
+      permissoes: {
+        admin,
+        proprias: Boolean(p.moradores[m.id]),
+        conjuntos: (regras.conjuntos || []).map((id) => p.conjuntos.find((c) => c.id === id)?.nome).filter(Boolean),
+        controla: lista('controlar'),
+        ve: lista('ver'),
+        ocultos: comodos.reduce((n, c) => n + c.itens.filter((i) => i.nivel === 'oculto').length, 0),
+      },
+    };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('perfil:salvar', async (_e, valores) => {
+  try {
+    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    const { m } = await euMorador();
+    const r = await salvarMeuPerfil(m, valores);
+    moradoresCache = null;
+    publicarDados().catch(() => {});
+    if (r.ok) {
+      const nome = String(valores?.nome || '').trim();
+      if (nome && nome !== lerConfig().sessao?.nome) {
+        salvarConfig({ sessao: { ...lerConfig().sessao, nome } });
+        enviar('sessao:mudou', {});
+      }
+    }
+    return r;
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('perfil:senha', async (_e, { atual, nova } = {}) => {
+  try {
+    const { m } = await euMorador();
+    if (!m.usuario_ha) throw new Error('Você ainda não tem login: peça a um administrador para criar, em Moradores.');
+    if (String(nova || '').length < 8) throw new Error('A senha nova precisa de pelo menos 8 caracteres.');
+    if (nova === atual) throw new Error('A senha nova é igual à atual.');
+    await trocarSenha(lerConfig().haUrl, m.usuario_ha, String(atual || ''), String(nova));
+    return { ok: true, mensagem: 'Senha trocada. Use a nova no Solar e no app da casa.' };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+
+// Tira um morador da casa na hora (com a confirmação da tela): os outros ficam como estão no disco.
+soAdmin('moradores:remover', async (_e, id) => {
+  const c = lerConfig();
+  const atuais = await lerMoradores(c.destino);
+  const quem = atuais.find((m) => m.id === id);
+  if (!quem) return { ok: false, mensagem: 'Esse morador não está mais na casa.' };
+  const r = await salvarMoradoresCasa([], { eu: (await contexto()).eu?.id, remover: [id] });
+  moradoresCache = null;
+  permissoesCache = null;
+  publicarDados().catch(() => {});
+  return r.ok ? { ...r, mensagem: `${quem.nome} saiu da casa: login, Pessoa, segredos e Telegram cortados${r.mensagem.replace(/^Moradores salvos/, '').replace(/\.$/, '')}.` } : r;
 });
 
 // ---------- Telegram de cada morador ----------

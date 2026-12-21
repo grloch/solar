@@ -88,6 +88,22 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
   `solar_morador_novo` leva só o id: a central guarda os eventos, a senha não pode passar por ela. O Solar lê, apaga,
   cria pelo `salvarMoradoresCasa` e liga o chat; se recusar, deixa `<id>.erro`. A assistente confere a cada 15 s
   (morador criado, `.erro` ou 5 min sem resposta) e avisa a pessoa e os administradores.
+- **Meu perfil** (`MeuPerfil.tsx`, `perfil:*` no `main.mjs`, `salvarMeuPerfil` no `fluxo.mjs`): qualquer sessão lê
+  e muda só o próprio morador: nome e `CAMPOS_PESSOAIS` (os segredos passam pelo `mesclar` com o login da própria
+  pessoa como "eu"). A senha troca com `trocarSenha` (`ha.mjs`): entra com a atual (confere quem é), chama
+  `config/auth_provider/homeassistant/change_password` e desfaz esse acesso. Conectado pela rede, só a senha muda.
+  O "Salvar" de Moradores não tira ninguém (a tela pode estar velha): só `moradores:remover` tira.
+- **Remover morador** (`moradores:remover`, `salvarMoradoresCasa`): quem some da lista sai por inteiro: `person/delete` e
+  `config/auth/delete` (nunca o dono; ninguém remove a si mesmo), segredos, regras próprias em `permissoes.json` e o
+  chat em `telegram-removidos.json`, que a assistente lê: apaga o menu (`deleteMyCommands`) e não responde nem abre
+  pedido. O link do Telegram (Meu perfil) ainda liga, se a pessoa for cadastrada de novo.
+- **Visitas pelo bot** (`pacote/assistente/visitas.mjs`): `/visita` e `/hospede` (admin e Morador) guardam o
+  convidado em `/dados/visitas.json` com prazo e um código; o link `t.me/<bot>?start=v<código>` liga um Telegram só.
+  O convidado vira um "morador" de perfil Visita para as permissões (`comoMorador`), sem `/status` nem `/casa`;
+  mensagem livre vira recado para quem cadastrou. A central recebe o evento `solar_visita` (nomes e prazo, sem código
+  nem chat) e o `solar/casa.yaml` faz dele o `binary_sensor.visita_em_casa` (template por evento, que guarda o
+  estado ao reiniciar); os blueprints de casa vazia o contam junto do `group.solar_visitas`. A cada 30 s, quem venceu
+  sai, com aviso à pessoa e a quem cadastrou, e o menu do chat é apagado.
 - **Licença** (`licenca.mjs`, repositório privado `solar-chaves`): chave `SOLAR-...` assinada com
   Ed25519 e uma lista pública assinada das casas cortadas, conferida a cada 6 h.
 - **Atualização**: tag `v*` → Action gera os instaladores → o Solar baixa sozinho, e ao abrir uma

@@ -41,6 +41,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Documentação do projeto para quem desenvolve: `CLAUDE.md` e `docs/PROJETO.md`, com o mordomo como referência (2026-12-20)
 - [x] Telegram de cada morador ligado por link de uso único (10 min) gerado no Solar ("Meu Telegram" ou, pelo administrador, em Moradores), com código QR; o chat não se digita mais; menu do bot por morador, só com o que ele pode (`src/main/telegram.mjs`, evento `solar_telegram`) (2026-12-20)
 - [x] Quem não é da casa e escreve para o bot vira um pedido aos administradores (Permitir com um perfil ou Ignorar por 30 dias); fora da Visita, o bot pede login e senha à pessoa, apaga a mensagem da senha e o Solar cria o morador (`assistente-dados/novos`, evento `solar_morador_novo`) (2026-12-20)
+- [x] Visitas e hóspedes pelo bot (`/visita`, `/hospede`, `/visitas`, `pacote/assistente/visitas.mjs`): link para a pessoa usar o bot até o fim do prazo (perfil Visita, Wi-Fi das visitas, recado a quem cadastrou); `binary_sensor.visita_em_casa` (evento `solar_visita`) conta nas rotinas de casa vazia (2026-12-20)
+- [x] Meu perfil (abaixo de Casa, para todos): nome, senha do login (confere a atual na central), Telegram, as chaves pessoais (agendas, Todoist, Gmail, TMDB...) e o que as permissões deixam; perfil e login seguem com o administrador (`perfil:ler`, `perfil:salvar`, `perfil:senha`) (2026-12-20)
+- [x] Remover morador na hora (com confirmação): login e Pessoa saem da central, segredos e regras próprias somem, e o bot apaga o menu e para de responder àquele Telegram (`telegram-removidos.json`) (2026-12-20)
 - [x] Dispositivos só com aparelhos de verdade; a Casa sem a linha de luzes acesas (2026-12-20)
 - [x] Bot da casa com `/status`, `/luzes` e `/cenas` em botões; cada morador vê e comanda só o que as permissões dele deixam (a porta fica fora do bot) (2026-12-20)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
@@ -49,9 +52,10 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 ## Próximo (em ordem)
 
 1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
-   bot da casa (`/casa`, `/help`, código para quem não é da casa, `/status`, `/luzes` e `/cenas` com botões,
-   respeitando as permissões de cada morador) e avisos (`script.solar_avisar`, criança chegou/saiu). Falta: visitas no
-   bot, bot próprio de cada morador, o painel (celular na parede); presença no Mac
+   bot da casa (`/casa`, `/help`, pedido aos administradores para quem não é da casa, `/status`, `/luzes` e `/cenas`
+   com botões, respeitando as permissões de cada morador, visitas e hóspedes com `/visita`, `/hospede` e `/visitas`) e
+   avisos (`script.solar_avisar`, criança chegou/saiu). Falta: bot próprio de cada morador, o painel (celular na
+   parede); presença no Mac
 2. [ ] **Perfis aplicados na assistente**: o bot já consulta as permissões (`regras.mjs`, a mesma regra das telas) antes
    de mostrar e de agir; falta o painel fazer o mesmo
 3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico

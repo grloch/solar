@@ -418,6 +418,39 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   );
 }
 
+// 17. Visitas e hóspedes pelo bot (pacote/assistente/visitas.mjs): prazos e quem pode cadastrar.
+{
+  const v = await import(new URL('../pacote/assistente/visitas.mjs', import.meta.url));
+  const agora = new Date(2026, 11, 20, 15, 0).getTime();
+  const em = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const a = v.lerCadastro('visita', 'Ana', agora);
+  const b = v.lerCadastro('visita', 'Ana Paula até 18h', agora);
+  const c = v.lerCadastro('visita', 'Bia às 9:30', agora);
+  ok(a.nome === 'Ana' && a.ate === em(20, 23, 59) && b.nome === 'Ana Paula' && b.ate === em(20, 18, 0) && c.ate === em(21, 9, 30), 'visitas: visita até a hora dada (que já passou: amanhã) ou até o fim do dia');
+  const h1 = v.lerCadastro('hospede', 'Caio até 22/12', agora);
+  const h2 = v.lerCadastro('hospede', 'Caio 3 dias', agora);
+  const h3 = v.lerCadastro('hospede', 'Caio amanhã', agora);
+  const h4 = v.lerCadastro('hospede', 'Caio até 05/01', agora);
+  ok(h1.ate === em(22, 23, 59) && h2.ate === em(23, 23, 59) && h3.ate === em(21, 23, 59) && h4.ate === new Date(2027, 0, 5, 23, 59).getTime() && h1.nome === 'Caio', 'visitas: hóspede até um dia (data, dias ou amanhã; janeiro em dezembro é o ano que vem)');
+  ok(v.lerCadastro('hospede', 'Caio', agora).erro && v.lerCadastro('visita', '', agora).erro && v.lerCadastro('hospede', 'Caio até 31/02', agora).erro && v.lerCadastro('hospede', 'Caio 90 dias', agora).erro, 'visitas: sem prazo, sem nome ou com data impossível pede de novo');
+  ok(v.prazo(em(20, 18, 0), agora) === 'hoje às 18:00' && v.prazo(em(21, 9, 30), agora) === 'amanhã às 09:30' && v.prazo(em(21, 23, 59), agora) === 'amanhã' && v.prazo(em(24, 23, 59), agora) === '24/12', 'visitas: prazo por extenso');
+  ok(v.podeCadastrar({ perfil: 'admin' }) && v.podeCadastrar({ perfil: 'morador' }) && !v.podeCadastrar({ perfil: 'crianca' }) && !v.podeCadastrar({ perfil: 'visita' }) && !v.podeCadastrar(null), 'visitas: só administrador e morador cadastram');
+  const r = v.resumoDaCentral([{ nome: 'Ana', tipo: 'visita', ate: em(20, 18, 0), codigo: 'x', chat: '9' }, { nome: 'Velho', tipo: 'hospede', ate: em(19, 23, 59) }], agora);
+  ok(JSON.stringify(r) === JSON.stringify({ convidados: ['Ana'], hospede: false, ate: new Date(em(20, 18, 0)).toISOString() }), 'visitas: a central sabe só quem está no prazo, sem código nem chat');
+  ok(v.comoMorador({ id: 'ab', nome: 'Ana' }).perfil === 'visita', 'visitas: o convidado usa o perfil Visita');
+}
+
+// 18. Quem sai da casa perde o Telegram (src/main/moradores.mjs): o bot apaga o menu e para de responder.
+{
+  const { comRemovidos } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  const l = comRemovidos({ 7: 1 }, [{ telegram_chat: '42' }, { telegram_chat: '' }], [{ telegram_chat: '7' }], 5);
+  ok(JSON.stringify(l) === JSON.stringify({ 42: 5 }), 'moradores: quem sai tem o Telegram cortado; quem voltou com o mesmo chat, não', l);
+  ok(JSON.stringify(comRemovidos(null, [], [], 1)) === '{}' && JSON.stringify(comRemovidos([], [], [], 1)) === '{}', 'moradores: lista de cortados vazia ou estragada vira vazia');
+  const { CAMPOS_PESSOAIS } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  const chaves = CAMPOS_PESSOAIS.map((c) => c.chave);
+  ok(!['nome', 'perfil', 'usuario_ha', 'senha_ha', 'telegram_chat'].some((k) => chaves.includes(k)) && chaves.includes('tmdb_token') && chaves.includes('agendas'), 'meu perfil: muda as próprias chaves, nunca o perfil, o login ou o Telegram');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

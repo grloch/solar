@@ -458,4 +458,17 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 .telegram-convite p { margin: 8px 0 0; }
 .campo-vinculo { display: flex; flex-direction: column; gap: 6px; }
 .vinculo-linha { display: flex; align-items: center; gap: 12px; }
-#meu-telegram { display: block; margin-bottom: 2px; }
+
+/* Remover um morador: a confirmação fica no próprio cartão, com o botão em vermelho. */
+.confirmar-remocao { flex-wrap: wrap; align-items: center; gap: 12px; }
+.confirmar-remocao span { flex: 1 1 100%; color: var(--apagado); }
+button.perigo { background: var(--erro); border-color: var(--erro); color: #1a0506; font-weight: 600; }
+button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
+
+/* Meu perfil: as seções em blocos, com o texto de apoio apagado e a lista do que a pessoa pode, por cômodo. */
+[data-tela="meu-perfil"] section.grupo { margin-top: 16px; }
+[data-tela="meu-perfil"] section.grupo h3 { margin: 0 0 10px; font-size: 16px; }
+[data-tela="meu-perfil"] .apagado { color: var(--apagado); }
+[data-tela="meu-perfil"] .ok { color: var(--ok); }
+.perm-lista h4 { margin: 12px 0 4px; font-size: 14px; }
+.perm-lista ul { margin: 0; padding-left: 18px; line-height: 1.6; }

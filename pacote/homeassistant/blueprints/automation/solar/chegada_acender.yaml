@@ -18,7 +18,7 @@ blueprint:
           multiple: true
     visitas:
       name: Contar as visitas
-      description: Com alguém de perfil Visita em casa, a casa não estava vazia e nada acende.
+      description: Com alguém de perfil Visita em casa (ou visita cadastrada pelo bot), a casa não estava vazia e nada acende.
       default: true
       selector: { boolean: {} }
     sinal_rede:
@@ -114,7 +114,7 @@ variables:
   aparelhos_ligar: !input aparelhos_ligar
 
 conditions:
-  - "{{ not visitas or not is_state('group.solar_visitas', 'home') }}"
+  - "{{ not visitas or not (is_state('group.solar_visitas', 'home') or is_state('binary_sensor.visita_em_casa', 'on')) }}"
   - "{{ not so_a_noite or is_state('sun.sun', 'below_horizon') }}"
   - condition: time
     after: !input inicio

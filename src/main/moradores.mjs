@@ -65,10 +65,13 @@ export const CAMPOS_MORADOR = [
   { chave: 'gmail_senha_app', rotulo: 'Senha de app do Google', segredo: true, env: 'GMAIL_SENHA_APP' },
   { chave: 'duolingo_usuario', rotulo: 'Usuário do Duolingo', env: 'DUOLINGO_USUARIO' },
   { chave: 'duolingo_lembrete', rotulo: 'Hora do lembrete do Duolingo', env: 'DUOLINGO_LEMBRETE' },
+  { chave: 'tmdb_token', rotulo: 'Token do TMDB (filmes e séries)', ajuda: 'O token de leitura da API do TMDB (themoviedb.org, em Configurações, API).', segredo: true, env: 'TMDB_TOKEN' },
   { chave: 'celular_mac', rotulo: 'MAC do celular (presença)', ajuda: 'O MAC que o celular usa no Wi-Fi da casa (o Android usa um aleatório por rede).' },
 ];
 
 export const CHAVES_PESSOAIS = CAMPOS_MORADOR.filter((c) => c.env).map((c) => c.env);
+// O que cada um muda em "Meu perfil" (além do nome): perfil, login e Telegram ficam com o administrador e o link.
+export const CAMPOS_PESSOAIS = CAMPOS_MORADOR.filter((c) => !['nome', 'perfil', 'usuario_ha', 'senha_ha', 'telegram_chat'].includes(c.chave));
 
 const novoId = () => crypto.randomBytes(4).toString('hex');
 // O nome vira o id da Pessoa no HA e do rastreador da presença (person.ana, device_tracker.ana).
@@ -263,6 +266,36 @@ export async function ligarTelegram(destino, id, chat) {
   m.telegram_chat = String(chat || '');
   await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
   return m;
+}
+
+// Quem saiu da casa sai também da central: a Pessoa e o login (o do dono nunca). Devolve o que não deu para apagar.
+export async function tirarDoHa(chamarWs, saem, donoUserId) {
+  const falhas = [];
+  for (const m of saem) {
+    if (m.pessoa) await chamarWs({ type: 'person/delete', person_id: m.pessoa }).catch(() => {}); // Pessoa do YAML não sai por aqui
+    if (m.ha_user_id && m.ha_user_id !== donoUserId) {
+      await chamarWs({ type: 'config/auth/delete', user_id: m.ha_user_id }).catch((e) => falhas.push(`${m.nome}: ${e.message}`));
+    }
+  }
+  return falhas;
+}
+
+// Telegram de quem saiu da casa: o bot apaga o menu desse chat e não responde mais a ele (nem abre pedido aos
+// administradores). Se a pessoa voltar com o link do Telegram (Meu perfil), vale de novo. Sem ler nem gravar: o checar testa.
+export const TELEGRAM_REMOVIDOS = 'telegram-removidos.json';
+export function comRemovidos(antes, saem, ficam, agora = Date.now()) {
+  const lista = { ...(antes && typeof antes === 'object' && !Array.isArray(antes) ? antes : {}) };
+  for (const m of saem) if (String(m.telegram_chat || '').trim()) lista[String(m.telegram_chat).trim()] = agora;
+  for (const m of ficam) delete lista[String(m.telegram_chat || '').trim()];
+  return lista;
+}
+export async function cortarTelegram(destino, saem, ficam) {
+  let antes = {};
+  try {
+    antes = JSON.parse((await ler(destino, TELEGRAM_REMOVIDOS)) || '{}');
+  } catch {}
+  const lista = comRemovidos(antes, saem, ficam);
+  if (JSON.stringify(lista) !== JSON.stringify(antes)) await escrever(destino, TELEGRAM_REMOVIDOS, JSON.stringify(lista, null, 2) + '\n', { privado: true });
 }
 
 // Confere o que só dá para conferir com todos juntos. Devolve a mensagem do problema, ou ''.

@@ -114,6 +114,19 @@ export async function entrarComSenha(url, usuario, senha) {
   return { ...tokens, clientId: client_id };
 }
 
+// Troca a senha do próprio login: entra com a senha atual (confere que é a pessoa) e pede a troca com esse acesso,
+// que é desfeito em seguida.
+export async function trocarSenha(url, usuario, atual, nova) {
+  const tokens = await entrarComSenha(url, usuario, atual).catch((e) => {
+    throw new Error(/errados/.test(e.message) ? 'A senha atual não confere.' : e.message);
+  });
+  try {
+    await comWebSocket(url, tokens.access_token, (ws) => ws({ type: 'config/auth_provider/homeassistant/change_password', current_password: atual, new_password: nova }));
+  } finally {
+    await fetch(`${url}/auth/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.refresh_token }) }).catch(() => {});
+  }
+}
+
 // O acesso fica preso ao client_id de quando foi criado (o endereço do HA naquela hora, ex.
 // http://localhost:8123/). O endereço muda (localhost deixa de responder, a casa ganha IP), o
 // client_id não: por isso ele é guardado (haClientId) e usado sempre.

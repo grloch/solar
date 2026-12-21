@@ -112,6 +112,15 @@
     <tr><td>Agendas (.ics), Todoist, Gmail, Duolingo</td><td>Cada um com os seus: o painel e os avisos mostram a agenda de cada morador.</td></tr>
     <tr><td>MAC do celular</td><td>Presença: diz se ele está em casa. O Android usa um MAC aleatório por rede: veja em Wi-Fi &gt; a rede da casa &gt; Detalhes.</td></tr>
   </table>
+  <p><b>Remover da casa</b> (no cartão do morador) vale na hora, depois de confirmar: apaga o login e a Pessoa na
+    central, os segredos e as permissões próprias dele, e o bot apaga o menu daquele Telegram e para de responder a
+    ele (nem abre pedido aos administradores). Para voltar, cadastre de novo e ligue o Telegram pelo link. Ninguém
+    remove a si mesmo, e quem instalou a casa não sai.</p>
+  <h3>Meu perfil</h3>
+  <p>Logo abaixo de <i>Casa</i>, na lateral, cada um tem a sua página: muda o próprio nome e a senha do login (pede a
+    senha atual; vale no Solar e no app da casa), liga o Telegram, preenche as chaves dele (agendas, Todoist, Gmail,
+    TMDB, o nome do mordomo dele, o MAC do celular) e vê o perfil e o que as permissões deixam: o que controla e o
+    que só vê, por cômodo. O perfil e o login, só o administrador muda, em Moradores.</p>
   <h3>Segredos de cada morador</h3>
   <p>Senhas e tokens de cada morador (senha do e-mail, Todoist, agendas, bot próprio) são <b>só dele</b>: ficam num
     arquivo só dele, fora do cadastro da casa, e nem o administrador vê ou muda. No Solar aparece apenas se estão
@@ -210,7 +219,7 @@
     <tr><td>Presença</td><td>Acha o celular de cada morador na rede de casa (o <i>MAC do celular</i>, em Moradores) e
       diz à central quem está em casa. Sem notícia do celular por 10 minutos, o morador fica "fora".</td></tr>
     <tr><td>Bot do Telegram</td><td>Com o token do bot em Chaves, cada morador liga o próprio Telegram no Solar, em
-      <i>Meu Telegram</i> (embaixo do nome dele, na lateral): o Solar mostra um link, com o código QR para o celular,
+      <i>Meu perfil</i>, Telegram: o Solar mostra um link, com o código QR para o celular,
       que vale por 10 minutos e uma vez só. Abrindo no Telegram e tocando em <i>Começar</i>, aquele Telegram fica
       ligado a quem gerou o link. O administrador também gera o link de outro morador, em Moradores. Ninguém digita
       código de chat. Se alguém de fora escreve para o bot, os administradores recebem um aviso com <i>Permitir</i>
@@ -221,6 +230,15 @@
       mostram botões para acender, apagar e usar uma cena. A porta não se comanda pelo bot. Cada morador só vê e
       comanda o que as permissões dele deixam, como nas telas do Solar, e o menu do bot mostra só os comandos que ele
       pode usar. <code>/casa</code> diz quem está em casa; <code>/help</code> lista tudo.</td></tr>
+    <tr><td>Visitas pelo bot</td><td>Administradores e moradores cadastram quem vem de passagem: <code>/visita Ana</code>
+      (até o fim do dia) ou <code>/visita Ana até 18h</code>, e <code>/hospede Ana até 22/12</code> (ou "3 dias",
+      "amanhã"). O bot devolve um link para mandar à pessoa: abrindo, ela usa o bot até o fim do prazo, com o que o
+      perfil Visita pode (luzes e cenas), o Wi-Fi das visitas (<i>Wi-Fi das visitas</i> em Chaves, no formato
+      <code>rede|senha</code>; em branco, fica de fora) e recados para quem a cadastrou (qualquer mensagem dela vira
+      recado). Ela não vê quem está em casa. <code>/visitas</code> lista quem está cadastrado, com o link de novo e o
+      botão de encerrar. Enquanto houver visita no prazo, a central liga <i>Visita em casa</i>
+      (<code>binary_sensor.visita_em_casa</code>) e as rotinas de casa vazia contam com alguém em casa. No fim do prazo,
+      a pessoa e quem a cadastrou são avisados.</td></tr>
     <tr><td>Avisos</td><td>As rotinas da central avisam pelo script <i>Avisar pela assistente</i>
       (<code>script.solar_avisar</code>: texto e para quem, que pode ser <code>admins</code>, <code>todos</code> ou um
       morador). A criança chegando ou saindo avisa os administradores.</td></tr>
@@ -259,7 +277,8 @@
     meia-noite (22:00 até 06:00). O <i>Tempo fora antes de agir</i> não fica abaixo de 2 minutos, porque o celular que
     cochila no Wi-Fi parece alguém saindo.</p>
   <p>A <b>Visita</b> é um perfil como os outros: ligue-a no campo Moradores para que uma visita em casa conte como alguém em
-    casa (por exemplo, para não apagar as luzes com ela lá). Desligada, a rotina não olha as visitas.</p>
+    casa (por exemplo, para não apagar as luzes com ela lá). Vale também para a visita cadastrada pelo bot
+    (<code>/visita</code>), enquanto estiver no prazo. Desligada, a rotina não olha as visitas.</p>
   <table>
     <tr><th>Rotina</th><th>O que faz</th></tr>
     <tr><td>Saí de casa: apagar as luzes</td><td>O último morador saiu: apaga as luzes; à noite, deixa as de "casa habitada" no mínimo.</td></tr>
@@ -347,6 +366,9 @@
     <li>Todas as luzes de uma vez (acender, apagar, brilho, tom e cor) e tons de branco; a cor não mexe no brilho, nem o brilho na cor (2026-12-20)</li>
     <li>Telegram de cada morador ligado por um link de uso único gerado no Solar; o menu do bot mostra só o que cada um pode (2026-12-20)</li>
     <li>Quem não é da casa e escreve para o bot vira um pedido aos administradores: permitir com um perfil (o bot cria o morador e o login, e apaga a senha da conversa) ou ignorar por 30 dias (2026-12-20)</li>
+    <li>Visitas e hóspedes pelo bot (/visita, /hospede, /visitas): link para a pessoa usar o bot até o fim do prazo, com luzes, Wi-Fi e recado, e as rotinas de casa vazia contando com ela (2026-12-20)</li>
+    <li>Meu perfil para cada morador: nome, senha, Telegram, as próprias chaves (como a do TMDB) e as permissões (2026-12-20)</li>
+    <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
     <li>Bot da casa com status, luzes e cenas em botões, respeitando as permissões de cada morador (2026-12-20)</li>
     <li>Pote de ração: última e próxima refeição, gráfico de refeições (7 dias a 2 anos) e avisos de pote sem servir e de problema ao entregar a comida (2026-12-20)</li>
@@ -355,8 +377,8 @@
   </ul>
   <h3>Próximo (em ordem)</h3>
   <ol>
-    <li><b>Assistente no pacote</b>: presença, bot da casa (com luzes, cenas e status) e avisos já vêm no
-      pacote; faltam as visitas no bot, o bot próprio de cada morador e o painel na parede.</li>
+    <li><b>Assistente no pacote</b>: presença, bot da casa (com luzes, cenas, status e visitas) e avisos já vêm no
+      pacote; faltam o bot próprio de cada morador e o painel na parede.</li>
     <li><b>Perfis na assistente</b>: o bot já respeita o perfil (a criança só comanda o que pode); falta o painel.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>

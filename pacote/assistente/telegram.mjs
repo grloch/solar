@@ -1,13 +1,15 @@
 // Bot do Telegram da casa (TELEGRAM_TOKEN em Chaves). Cada morador liga o próprio Telegram pelo link de uso único
-// que o Solar gera ("Meu Telegram"): o link abre o bot com /start <código>, a assistente confere o código no
+// que o Solar gera (Meu perfil, Telegram): o link abre o bot com /start <código>, a assistente confere o código no
 // telegram-convites.json e conta para a central (evento solar_telegram); o Solar grava o chat no morador. Quem não
-// está ligado recebe só a explicação de como ligar. Cada um vê no menu só os comandos que pode usar.
+// é da casa vira um pedido aos administradores (Permitir ou Ignorar); visitas de passagem entram pelo link de
+// /visita (visitas.mjs). Cada um vê no menu só os comandos que pode usar.
 //
 // Os avisos saem por uma fila: sem internet, guarda e tenta de novo (a fila vive na memória).
 import crypto from 'node:crypto';
 import { moradores, destinatarios, quemEstaEmCasa, registrar, ha, lerJson, lerDados, gravarDados, apagarDados, admins, ASSISTENTE, CASA } from './casa.mjs';
 import { permissoesDe } from './regras.mjs';
 import { agir, casaDo, mostrar, oQuePode } from './comandos.mjs';
+import * as visitas from './visitas.mjs';
 
 const TOKEN = process.env.TELEGRAM_TOKEN || '';
 // TELEGRAM_API: outro endereço da API (testes com um Telegram falso).
@@ -20,13 +22,29 @@ const COMANDOS = [
   { command: 'luzes', description: 'Acender e apagar as luzes', precisa: 'luzes' },
   { command: 'cenas', description: 'Usar uma cena ou rotina', precisa: 'cenas' },
   { command: 'casa', description: 'Quem está em casa' },
+  { command: 'visita', description: 'Cadastrar uma visita (ex.: /visita Ana até 18h)', cadastra: true },
+  { command: 'hospede', description: 'Cadastrar um hóspede (ex.: /hospede Ana até 22/12)', cadastra: true },
+  { command: 'visitas', description: 'Visitas e hóspedes: link e encerrar', cadastra: true },
+  { command: 'help', description: 'O que eu sei fazer' },
+];
+// Os de quem está de visita (visitas.mjs): o que o perfil Visita deixa, o Wi-Fi e o recado para quem cadastrou.
+const WIFI = String(process.env.WIFI_VISITA || '').trim();
+const COMANDOS_VISITA = [
+  { command: 'luzes', description: 'Acender e apagar as luzes', precisa: 'luzes' },
+  { command: 'cenas', description: 'Usar uma cena', precisa: 'cenas' },
+  { command: 'wifi', description: 'Rede e senha do Wi-Fi', precisa: 'wifi' },
+  { command: 'recado', description: 'Mandar um recado a quem te cadastrou' },
   { command: 'help', description: 'O que eu sei fazer' },
 ];
 const menu = (lista) => lista.map(({ command, description }) => ({ command, description }));
 // Os comandos de um morador, pelas permissões dele.
 async function comandosDe(m) {
   const pode = oQuePode(await casaDo(m).catch(() => []));
-  return COMANDOS.filter((c) => !c.precisa || pode[c.precisa]);
+  return COMANDOS.filter((c) => (!c.precisa || pode[c.precisa]) && (!c.cadastra || visitas.podeCadastrar(m)));
+}
+async function comandosDoConvidado(c) {
+  const pode = { ...oQuePode(await casaDo(visitas.comoMorador(c)).catch(() => [])), wifi: !!WIFI };
+  return COMANDOS_VISITA.filter((x) => !x.precisa || pode[x.precisa]);
 }
 // Comandos que mostram uma parte da casa (comandos.mjs), e as palavras que também chamam cada um.
 const MOSTRAR = { '/status': 'status', status: 'status', 'relatório': 'status', relatorio: 'status', '/luzes': 'luzes', luzes: 'luzes', '/cenas': 'cenas', cenas: 'cenas' };
@@ -142,8 +160,56 @@ async function arrumarMenu(m) {
   await chamar('setMyCommands', { commands: lista, scope: { type: 'chat', chat_id: chat } });
   menus.set(chat, assinatura);
 }
+async function arrumarMenuConvidado(c) {
+  if (!c.chat) return;
+  const lista = menu(await comandosDoConvidado(c));
+  const assinatura = JSON.stringify(lista);
+  if (menus.get(c.chat) === assinatura) return;
+  await chamar('setMyCommands', { commands: lista, scope: { type: 'chat', chat_id: c.chat } });
+  menus.set(c.chat, assinatura);
+}
+async function tirarMenu(chat) {
+  menus.delete(chat);
+  await chamar('deleteMyCommands', { scope: { type: 'chat', chat_id: chat } }).catch(() => {});
+}
+// Quem o administrador tirou da casa (o Solar grava telegram-removidos.json): chat -> quando saiu.
+const removidos = () => lerJson('telegram-removidos.json', {}) || {};
+const menusTirados = new Set();
+// Os chats que a assistente já viu ligados a um morador (em /dados): se o morador some do cadastro (por qualquer
+// caminho), o chat dele é cortado como o do telegram-removidos.json. Se só desligou o Telegram, perde só o menu.
+function conferirConhecidos(lista = moradores()) {
+  const d = lerPedidos();
+  const antes = JSON.stringify(d);
+  d.conhecidos ||= {};
+  d.cortados ||= {};
+  const ids = new Set(lista.map((m) => m.id));
+  const atuais = new Map(lista.map((m) => [chatDe(m), m.id]).filter(([c]) => c));
+  const semMenu = [];
+  for (const [chat, id] of Object.entries(d.conhecidos)) {
+    if (atuais.get(chat) === id) continue;
+    delete d.conhecidos[chat];
+    if (atuais.has(chat)) continue; // o chat agora é de outro morador
+    if (!ids.has(id)) d.cortados[chat] = Date.now();
+    semMenu.push(chat);
+  }
+  for (const [chat, id] of atuais) {
+    d.conhecidos[chat] = id;
+    delete d.cortados[chat]; // voltou para a casa pelo link
+  }
+  if (JSON.stringify(d) !== antes) gravarDados(PEDIDOS, d);
+  return semMenu;
+}
 async function arrumarMenus() {
+  for (const chat of conferirConhecidos()) await tirarMenu(chat);
+  const deMorador = new Set(moradores().map(chatDe).filter(Boolean));
+  for (const chat of Object.keys(removidos())) {
+    if (deMorador.has(chat) || menusTirados.has(chat)) continue;
+    menusTirados.add(chat);
+    await tirarMenu(chat);
+    registrar('telegram: menu apagado de um chat que saiu da casa');
+  }
   for (const m of moradores()) await arrumarMenu(m).catch((e) => registrar('telegram: menu de', m.nome + ':', e.message));
+  for (const c of visitas.lista()) await arrumarMenuConvidado(c).catch((e) => registrar('telegram: menu de', c.nome + ':', e.message));
 }
 
 async function casa() {
@@ -151,9 +217,11 @@ async function casa() {
   const dentro = lista.filter((x) => x.estado === 'home').map((x) => x.morador.nome);
   const fora = lista.filter((x) => x.estado !== 'home').map((x) => x.morador.nome);
   if (!lista.length) return 'A casa ainda não tem moradores cadastrados.';
+  const conv = visitas.lista();
   return [
     dentro.length ? `Em casa: ${dentro.join(', ')}.` : 'Ninguém em casa.',
     fora.length ? `Fora: ${fora.join(', ')}.` : '',
+    conv.length ? `Visitas: ${conv.map((c) => `${c.nome} (até ${visitas.prazo(c.ate)})`).join(', ')}.` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -163,14 +231,24 @@ async function tratar(msg) {
   if (!chat || !texto) return;
   const comando = texto.split(/[\s@]/)[0].toLowerCase();
   const codigo = comando === '/start' ? texto.split(/\s+/)[1] || '' : '';
+  if (codigo && /^v[\w-]{20,30}$/.test(codigo)) {
+    const c = visitas.usarLink(codigo.slice(1), chat);
+    if (c) return boasVindasConvidado(c);
+  }
   if (codigo) {
     const ligado = /^[\w-]{20,64}$/.test(codigo) ? usarCodigo(codigo, chat) : null;
-    if (!ligado) return enviar(chat, 'Este link não vale mais (expira em 10 minutos e serve uma vez só). Gere outro no Solar, em "Meu Telegram".');
+    if (!ligado) return enviar(chat, 'Este link não vale mais (expira em 10 minutos e serve uma vez só). Gere outro no Solar, em Meu perfil, Telegram.');
     arrumarMenu(ligado).catch(() => {});
     return enviar(chat, `Pronto, ${ligado.nome}! Agora eu te conheço: os avisos da casa chegam aqui. Veja o que eu sei com /help.`);
   }
   const m = moradorDoChat(chat);
-  if (!m) return msg.chat.type === 'private' ? desconhecido(msg, texto) : undefined;
+  if (!m) {
+    const c = msg.chat.type === 'private' ? visitas.doChat(chat) : null;
+    if (c) return tratarConvidado(c, chat, texto, comando);
+    for (const c of conferirConhecidos()) tirarMenu(c); // o cadastro pode ter mudado desde a última volta
+    if (removidos()[String(chat)] || lerPedidos().cortados?.[String(chat)]) return; // saiu da casa: o bot não responde nem abre pedido
+    return msg.chat.type === 'private' ? desconhecido(msg, texto) : undefined;
+  }
   const meus = await comandosDe(m);
   const parte = MOSTRAR[comando] || MOSTRAR[texto.toLowerCase()];
   const pode = (c) => meus.some((x) => `/${x.command}` === c);
@@ -181,6 +259,11 @@ async function tratar(msg) {
     return enviar(chat, `Oi, ${m.nome}! Eu sou ${ASSISTENTE}.\n` + meus.map((c) => `/${c.command}: ${c.description}`).join('\n'));
   }
   if (comando === '/casa') return enviar(chat, await casa().catch((e) => `Não consegui falar com a central da casa (${e.message}).`));
+  if (['/visita', '/hospede', '/hóspede', '/visitas'].includes(comando)) {
+    if (!visitas.podeCadastrar(m)) return enviar(chat, 'Você não tem acesso a isso. Veja o que você pode com /help.');
+    if (comando === '/visitas') return responder(chat, listaDeVisitas());
+    return cadastrarVisita(m, chat, comando === '/visita' ? 'visita' : 'hospede', texto.replace(/^\S+\s*/, ''));
+  }
   enviar(chat, 'Ainda não sei fazer isso. Veja o que eu sei com /help.');
 }
 
@@ -317,12 +400,108 @@ async function tocouPedido(q, chatAdmin) {
   enviar(chat, `Você foi liberado na casa como ${escolhido.nome}. Para entrar no Solar e no app da casa, escolha um login: letras minúsculas, números, ponto ou traço. Se não quiser login agora, mande /pular.`);
 }
 
+// ---------- Visitas e hóspedes (visitas.mjs) ----------
+let nomeDoBot = '';
+async function linkDe(c) {
+  if (!nomeDoBot) nomeDoBot = (await chamar('getMe')).username;
+  return `https://t.me/${nomeDoBot}?start=v${c.codigo}`;
+}
+const rotulo = (c) => (c.tipo === 'hospede' ? 'hóspede' : 'visita');
+
+async function cadastrarVisita(m, chat, tipo, resto) {
+  const r = visitas.lerCadastro(tipo, resto);
+  if (r.erro) return enviar(chat, r.erro);
+  const { convidado: c, novo } = visitas.adicionar(tipo, r.nome, r.ate, m.id);
+  if (!novo) {
+    if (c.chat) arrumarMenuConvidado(c).catch(() => {});
+    return enviar(chat, `${c.nome} agora fica como ${rotulo(c)} até ${visitas.prazo(c.ate)}.`);
+  }
+  const link = await linkDe(c).catch(() => '');
+  enviar(chat, [
+    `Pronto: ${c.nome} fica como ${rotulo(c)} até ${visitas.prazo(c.ate)}. Enquanto isso, as rotinas de casa vazia contam com alguém em casa.`,
+    link ? `Mande este link para ${c.nome}: com ele, o bot atende essa pessoa até o fim do prazo (o que o perfil Visita pode${WIFI ? ', o Wi-Fi' : ''} e recados para você).\n${link}` : 'Não consegui montar o link agora: peça de novo em /visitas.',
+  ].join('\n\n'));
+}
+
+function listaDeVisitas(nota = '') {
+  const l = visitas.lista();
+  const linhas = l.length ? l.map((c) => `${c.nome}: ${rotulo(c)} até ${visitas.prazo(c.ate)}${c.chat ? '' : ' (ainda não abriu o link)'}`) : ['Ninguém cadastrado. Use /visita Ana ou /hospede Ana até 22/12.'];
+  return {
+    texto: [nota, 'Visitas e hóspedes', ...linhas].filter(Boolean).join('\n'),
+    botoes: l.map((c) => [{ texto: `Link de ${c.nome}`, dado: `v:l:${c.id}` }, { texto: `Encerrar ${c.nome}`, dado: `v:e:${c.id}` }]),
+  };
+}
+
+async function tocouVisita(q, chat) {
+  const fim = (text) => chamar('answerCallbackQuery', { callback_query_id: q.id, text }).catch(() => {});
+  const m = moradorDoChat(chat);
+  if (!visitas.podeCadastrar(m)) return fim('Você não tem acesso a isso.');
+  const [, tipo, id] = q.data.split(':');
+  const c = visitas.porId(id);
+  if (!c) {
+    await fim('Essa visita já terminou.');
+    return responder(chat, listaDeVisitas(), q.message.message_id);
+  }
+  if (tipo === 'l') {
+    await fim();
+    return enviar(chat, `Link de ${c.nome}${c.chat ? ' (já aberto: vale só no Telegram dessa pessoa)' : ''}:\n${await linkDe(c)}`);
+  }
+  visitas.encerrar(c.id);
+  await fim(`${c.nome}: encerrada.`);
+  terminou(c, `${m.nome} encerrou`);
+  return responder(chat, listaDeVisitas(`${c.nome}: encerrada.`), q.message.message_id);
+}
+
+// O acesso de um convidado acabou (prazo ou encerrado): avisa a pessoa, quem cadastrou e tira o menu.
+function terminou(c, motivo = '') {
+  if (c.chat) {
+    enviar(c.chat, `Seu acesso à casa terminou. Obrigado pela visita, ${c.nome}!`);
+    tirarMenu(c.chat);
+  }
+  if (!motivo) avisar(c.quem, `A ${rotulo(c)} de ${c.nome} terminou.`);
+  registrar(`visitas: ${c.nome} terminou${motivo ? ` (${motivo})` : ''}`);
+}
+
+function boasVindasConvidado(c) {
+  arrumarMenuConvidado(c).catch(() => {});
+  const quem = moradores().find((m) => m.id === c.quem);
+  if (quem) avisar(quem.id, `${c.nome} abriu o link e já fala comigo.`);
+  return enviar(c.chat, `Oi, ${c.nome}! Eu sou ${ASSISTENTE}, de ${CASA}. Até ${visitas.prazo(c.ate)}, você pode falar comigo: veja o que eu sei com /help.`);
+}
+
+async function tratarConvidado(c, chat, texto, comando) {
+  const m = visitas.comoMorador(c);
+  const meus = await comandosDoConvidado(c);
+  const pode = (x) => meus.some((y) => `/${y.command}` === x);
+  const parte = MOSTRAR[comando] || MOSTRAR[texto.toLowerCase()];
+  if (parte === 'status' || comando === '/casa') return enviar(chat, 'Isso é só para quem mora aqui.');
+  if (parte) {
+    if (!pode(`/${parte}`)) return enviar(chat, 'Você não tem acesso a isso. Veja o que você pode com /help.');
+    return responder(chat, await mostrar(parte, m).catch((e) => ({ texto: `Não consegui falar com a central da casa (${e.message}).` })));
+  }
+  if (comando === '/wifi') {
+    if (!WIFI) return enviar(chat, 'O Wi-Fi não está liberado por aqui.');
+    const [rede, senha = ''] = WIFI.split('|');
+    return enviar(chat, `Rede: ${rede.trim()}${senha ? `\nSenha: ${senha.trim()}` : ''}`);
+  }
+  if (comando === '/start' || comando === '/help' || comando === '/ajuda') {
+    arrumarMenuConvidado(c).catch(() => {});
+    return enviar(chat, `Oi, ${c.nome}! Até ${visitas.prazo(c.ate)}:\n` + meus.map((x) => `/${x.command}: ${x.description}`).join('\n') + '\nQualquer outra mensagem vira recado.');
+  }
+  const recado = comando === '/recado' ? texto.replace(/^\S+\s*/, '') : comando.startsWith('/') ? '' : texto;
+  if (!recado) return enviar(chat, comando === '/recado' ? 'Escreva o recado depois do comando, ou mande a mensagem direto.' : 'Ainda não sei fazer isso. Veja o que eu sei com /help.');
+  const n = avisar(c.quem, `Recado de ${c.nome} (${rotulo(c)}): ${recado.slice(0, 1000)}`);
+  return enviar(chat, n ? 'Recado entregue.' : 'Não consegui entregar: quem te cadastrou está sem Telegram.');
+}
+
 // Um botão tocado: só vale para o chat que recebeu a lista, e o morador de agora (o cadastro pode ter mudado).
 async function tocou(q) {
   if (/^[pif]:-?\d+(:[\w-]+)?$/.test(q.data || '')) return tocouPedido(q, String(q.message?.chat?.id));
+  if (/^v:[le]:[0-9a-f]{8}$/.test(q.data || '')) return tocouVisita(q, String(q.message?.chat?.id));
   const guardada = acoes.get(q.data);
   const chat = q.message?.chat?.id;
-  const m = moradorDoChat(chat);
+  const convidado = moradorDoChat(chat) ? null : visitas.doChat(chat);
+  const m = moradorDoChat(chat) || (convidado && visitas.comoMorador(convidado));
   const fim = (text) => chamar('answerCallbackQuery', { callback_query_id: q.id, text }).catch(() => {});
   if (!guardada || !m || guardada.chat !== String(chat)) return fim('Este botão expirou. Peça a lista de novo.');
   acoes.delete(q.data);
@@ -360,6 +539,14 @@ export async function iniciarTelegram() {
   };
   conferir();
   setInterval(conferir, 15000);
+  const prazos = () => {
+    try {
+      for (const c of visitas.vencidos()) terminou(c);
+    } catch (e) {
+      registrar('telegram: visitas:', e.message);
+    }
+  };
+  visitas.publicar(true).catch((e) => registrar('visitas: a central não soube:', e.message)).finally(() => setInterval(prazos, 30000));
   registrar('telegram: bot da casa ligado');
   for (;;) {
     try {

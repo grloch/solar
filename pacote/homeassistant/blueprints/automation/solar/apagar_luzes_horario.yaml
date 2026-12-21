@@ -76,7 +76,7 @@ blueprint:
           multiple: true
     visitas:
       name: Contar as visitas
-      description: Quem tem o perfil Visita no Solar e está em casa conta como alguém em casa.
+      description: Quem tem o perfil Visita no Solar e está em casa, ou uma visita cadastrada pelo bot (/visita), conta como alguém em casa.
       default: true
       selector: { boolean: {} }
 
@@ -100,7 +100,7 @@ variables:
   casa_vazia: >-
     {{ moradores | count > 0
        and moradores | select('is_state', 'home') | list | count == 0
-       and (not visitas or not is_state('group.solar_visitas', 'home')) }}
+       and (not visitas or not (is_state('group.solar_visitas', 'home') or is_state('binary_sensor.visita_em_casa', 'on'))) }}
   manter: "{{ excecoes + luzes + (luzes_casa_vazia if casa_vazia else []) }}"
   apagar_lista: "{{ apagar | reject('in', manter) | list }}"
 

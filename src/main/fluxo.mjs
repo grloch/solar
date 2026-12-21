@@ -5,8 +5,8 @@ import { lerChave, verificar } from './licenca.mjs';
 import { lerEnv } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } from './ha.mjs';
-import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, CHAVES_PESSOAIS } from './moradores.mjs';
-import { lerPermissoes, perfisDaCasa } from './permissoes.mjs';
+import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, tirarDoHa, cortarTelegram, CHAVES_PESSOAIS, CAMPOS_PESSOAIS } from './moradores.mjs';
+import { lerPermissoes, salvarPermissoes, perfisDaCasa } from './permissoes.mjs';
 
 // Os grupos e os rastreadores dos moradores mudaram: a central relê sem reiniciar.
 async function relerPessoas(url, token) {
@@ -85,12 +85,30 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
   return { lic };
 }
 
-// Salva os moradores e cria no HA a Pessoa de quem é novo.
-export async function salvarMoradoresCasa(daTela) {
+// Salva os moradores e cria no HA a Pessoa de quem é novo. Quem não veio da tela continua como está (a tela pode ter
+// sido aberta antes de alguém entrar pelo bot): só sai quem está em `remover`, e sai por inteiro: a Pessoa e o login
+// na central, os segredos, as regras próprias nas permissões e o Telegram (o bot para de responder).
+// eu: o id de quem está salvando (ninguém tira a si mesmo).
+// "Meu perfil": o morador muda o próprio nome e as próprias chaves (os segredos só ele vê). O resto do cadastro fica.
+export async function salvarMeuPerfil(eu, valores) {
+  const permitidas = ['nome', ...CAMPOS_PESSOAIS.map((c) => c.chave)];
+  const t = { id: eu.id, ...Object.fromEntries(Object.entries(valores || {}).filter(([k]) => permitidas.includes(k)).map(([k, v]) => [k, String(v ?? '')])) };
+  if (!('nome' in t)) t.nome = eu.nome;
+  const r = await salvarMoradoresCasa([t], { eu: eu.id, euUserId: eu.ha_user_id || 'sem-login' });
+  return r.ok ? { ok: true, mensagem: r.mensagem.replace(/^Moradores salvos/, 'Perfil salvo') } : r;
+}
+
+export async function salvarMoradoresCasa(daTela, { eu = '', remover = [], euUserId } = {}) {
   const c = lerConfig();
   if (daTela.some((m) => !String(m.nome || '').trim())) return { ok: false, mensagem: 'Todo morador precisa de um nome.' };
-  const perfis = perfisDaCasa(await lerPermissoes(c.destino));
-  let moradores = mesclar(await lerMoradores(c.destino), daTela, c.haDonoId, perfis);
+  const permissoes = await lerPermissoes(c.destino);
+  const perfis = perfisDaCasa(permissoes);
+  const antigos = await lerMoradores(c.destino);
+  const saem = antigos.filter((a) => remover.includes(a.id));
+  let moradores = mesclar(antigos, daTela.filter((t) => !remover.includes(t.id)), euUserId ?? c.haDonoId, perfis);
+  moradores = [...moradores, ...antigos.filter((a) => !saem.includes(a) && !moradores.some((m) => m.id === a.id))];
+  if (saem.some((m) => c.haDonoId && m.ha_user_id === c.haDonoId)) return { ok: false, mensagem: 'Quem instalou a casa não sai da lista.' };
+  if (eu && saem.some((m) => m.id === eu)) return { ok: false, mensagem: 'Você não pode tirar a si mesmo da casa: peça a outro administrador.' };
   const problema = conferir(moradores);
   if (problema) return { ok: false, mensagem: problema };
   let aviso = '';
@@ -101,14 +119,27 @@ export async function salvarMoradoresCasa(daTela) {
       const r = await renovarCasa(c, refresh_token);
       if (r.clientId !== c.haClientId) salvarConfig({ haClientId: r.clientId });
       t = r.tokens;
-      moradores = await comWebSocket(c.haUrl, t.access_token, (ws) => sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId, perfis }));
+      moradores = await comWebSocket(c.haUrl, t.access_token, async (ws) => {
+        const lista = await sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId, perfis });
+        const falhas = await tirarDoHa(ws, saem, c.haDonoId);
+        if (falhas.length) aviso = ` (não deu para apagar o login de ${falhas.join('; ')})`;
+        return lista;
+      });
     } catch (e) {
-      aviso = ` (não deu para criar as Pessoas no HA: ${e.message})`;
+      aviso = ` (não deu para ${saem.length ? 'tirar da central quem saiu nem ' : ''}criar as Pessoas no HA: ${e.message})`;
     }
   } else {
     aviso = ' (crie as Pessoas no HA em Configurações > Pessoas)';
   }
   await salvarMoradores(c.destino, moradores);
+  if (saem.length) {
+    await cortarTelegram(c.destino, saem, moradores).catch((e) => (aviso += ` (Telegram: ${e.message})`));
+    if (saem.some((m) => permissoes.moradores?.[m.id])) {
+      const p = { ...permissoes, moradores: { ...permissoes.moradores } };
+      for (const m of saem) delete p.moradores[m.id];
+      await salvarPermissoes(c.destino, p, moradores).catch(() => {});
+    }
+  }
   if (t) await relerPessoas(c.haUrl, t.access_token);
   await pilha.reiniciarMordomo(c.destino).catch(() => {});
   return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfis) };

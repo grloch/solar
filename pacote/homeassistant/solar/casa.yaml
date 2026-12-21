@@ -12,6 +12,22 @@ template:
         attributes:
           moradores_em_casa: "{{ states('zone.home') | int(0) }}"
 
+  # Visita em casa: visitas e hóspedes cadastrados pelo bot (/visita, /hospede), até o fim do prazo. A assistente manda
+  # o evento solar_visita a cada mudança e ao ligar; a central guarda o último estado ao reiniciar.
+  - triggers:
+      - trigger: event
+        event_type: solar_visita
+    binary_sensor:
+      - name: Visita em casa
+        unique_id: solar_visita_em_casa
+        device_class: occupancy
+        icon: mdi:account-multiple
+        state: "{{ trigger.event.data.convidados | default([]) | count > 0 }}"
+        attributes:
+          convidados: "{{ trigger.event.data.convidados | default([]) }}"
+          hospede: "{{ trigger.event.data.hospede | default(false) }}"
+          ate: "{{ trigger.event.data.ate | default(none) }}"
+
 # Avisos pela assistente (Telegram dos moradores): script.solar_avisar com "texto" e "para" (admins,
 # todos, a Pessoa de um morador, o grupo de um perfil ou uma lista deles). A assistente só escuta no próprio computador.
 rest_command:

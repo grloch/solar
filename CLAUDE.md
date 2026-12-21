@@ -23,7 +23,7 @@ tokens) e tornar a peça genérica e opcional. Ver o mapa em [docs/PROJETO.md](d
 
 | Pasta | O que é |
 |---|---|
-| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `integracoes.mjs` (Tuya etc. pelos config flows), `tuya.mjs` (nuvem da Tuya) e `pets.mjs` (pote de ração e caixa de areia por ela), `banheiro.mjs` (sensores do banheiro dos pets na central), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `minhas-rotinas.mjs` (rotinas montadas na tela), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `rede.mjs` (a casa se anuncia na rede; outro Solar acha e conecta, sem instalar), `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
+| `src/main/` | Processo principal. `main.mjs` (janela, bandeja, IPC, ciclo da casa), `central.mjs` (conexão viva com o HA pela API WebSocket: tela Casa, estados, comandos, vigia da conexão), `fluxo.mjs` (instalar, moradores), `pilha.mjs` (contêineres), `executor.mjs` (local, WSL ou SSH), `ambiente.mjs` (Docker), `ha.mjs` (configuração inicial e acesso ao HA), `luzes.mjs` (o que mandar a cada luz num ajuste, sem mudar o resto), `integracoes.mjs` (Tuya etc. pelos config flows), `tuya.mjs` (nuvem da Tuya) e `pets.mjs` (pote de ração e caixa de areia por ela), `banheiro.mjs` (sensores do banheiro dos pets na central), `rotinas.mjs` (blueprints do pacote viram rotinas pela API de configuração), `minhas-rotinas.mjs` (rotinas montadas na tela), `permissoes.mjs`, `moradores.mjs` (perfis), `licenca.mjs`, `rede.mjs` (a casa se anuncia na rede; outro Solar acha e conecta, sem instalar), `env.mjs` (chaves da casa), `config.mjs` (configuração e segredos com `safeStorage`) |
 | `src/renderer/` | Telas em **React + TypeScript** (Vite gera em `src/renderer/dist`, fora do git): instalação passo a passo e o console (Casa, Dispositivos, Moradores, Perfis, Integrações, Status, Avançado). `preload.cjs` libera canais e eventos por lista (`CANAIS`, `EVENTOS`) |
 | `pacote/` | O que vai para `~/solar` no destino: `docker-compose.yml`, configuração do HA (`homeassistant/`, blueprints, `solar/casa.yaml`), a assistente (`assistente/`, Node 22 sem dependências). `solar.json` diz o que é preservado e o que a licença liga e desliga |
 | `build/` | Ícones e o instalador do Windows (`instalador.nsh` + `solar-escolha.ps1`, a janela de Reparar/Do zero/Desinstalar) |
@@ -149,6 +149,10 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
     `src/main/tuya.mjs` (o `checar.mjs` confere). Estatística pedida por semana ou mês traz zerado o primeiro período:
     pedir por dia e juntar na tela.
   - Câmera do pote ao vivo (WebRTC pela central): a oferta precisa pedir áudio também, senão o vídeo não vem.
+  - Pote: a nuvem não diz quando falha a entrega. A assistente compara a programação (`meal_plan2`: dias, hora e minuto
+    lidos como texto, porções e ligado) com a última refeição (`feed_record`, só a mais recente) e manda o evento
+    `solar_pote`. A central só conta refeição ou problema mais novo que o último contado, e a primeira notícia só marca o
+    ponto de partida: repetir o evento nunca conta duas vezes.
   - O app da Tuya mostra "Home Assistant" ao autorizar (é o cadastro do cliente; falta um do Solar).
   - Algumas fechaduras não abrem à distância (só quando alguém pede na própria porta): o Solar
     descobre na primeira tentativa (o estado não muda em 20 s) e o cartão vira só informação.

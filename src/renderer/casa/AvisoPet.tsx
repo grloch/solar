@@ -1,13 +1,13 @@
-// O aviso de "banheiro sem uso" na página do aparelho. É a mesma rotina da tela Rotinas: mudar aqui muda lá.
+// Um aviso dos pets na página do aparelho ("banheiro sem uso", "pote sem servir", "problema ao entregar a comida").
+// É a mesma rotina da tela Rotinas: mudar aqui muda lá.
 import { useEffect, useRef, useState } from 'react';
 import { Chave, Msg } from '../comum';
 import { aceitaPessoas, aoAbrir, serveNoCampo, type Casa, type Rotina, type Valores } from '../rotinas/logica';
 import { BarraNumero, Escolha } from '../rotinas/pecas';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
 
-const ROTINA = 'solar_banheiro_sem_uso';
-
-export default function AvisoBanheiro() {
+// rotina: o id do blueprint; texto: o que ela faz, para a pessoa.
+export default function AvisoPet({ rotina: ROTINA, titulo, texto }: { rotina: string; titulo: string; texto: string }) {
   const [rotina, setRotina] = useState<Rotina | null>(null);
   const [casa, setCasa] = useState<Casa | null>(null);
   const [valores, setValores] = useState<Valores>({});
@@ -30,7 +30,7 @@ export default function AvisoBanheiro() {
       clearTimeout(pendente.current.t);
       pendente.current.salvar?.(); // saiu com mudança por salvar
     };
-  }, []);
+  }, [ROTINA]);
   if (!rotina || !casa) return null;
 
   const mudar = (v: Valores, sim: boolean, jaJa = false) => {
@@ -47,14 +47,15 @@ export default function AvisoBanheiro() {
     };
     pendente.current = { salvar, t: setTimeout(salvar, jaJa ? 0 : 800) };
   };
-  const n = rotina.campos.horas?.selector?.number || {};
+  const horas = rotina.campos.horas;
+  const n = horas?.selector?.number || {};
   return (
-    <section id="pet-aviso" className="perfil-cartao">
-      <div className="aviso-linha"><h3>Avisar quando ficar sem uso</h3><Chave nome="Avisar quando ficar sem uso" ligada={ligada} mudar={(sim) => mudar(valores, sim, true)} /></div>
-      <p className="sub">A assistente manda uma mensagem se o gato passar este tempo sem usar o banheiro. {rotina.campos.horas?.description}</p>
-      <BarraNumero valor={Number(valores.horas ?? 16)} min={n.min ?? 4} max={n.max ?? 48} unidade="h" nome="Tempo sem uso" mudar={(horas) => mudar({ ...valores, horas }, ligada)} />
+    <section data-aviso={ROTINA} className="perfil-cartao pet-aviso">
+      <div className="aviso-linha"><h3>{titulo}</h3><Chave nome={titulo} ligada={ligada} mudar={(sim) => mudar(valores, sim, true)} /></div>
+      <p className="sub">{texto} {horas?.description}</p>
+      {horas && <BarraNumero valor={Number(valores.horas ?? horas.default ?? 12)} min={n.min ?? 1} max={n.max ?? 48} unidade="h" nome={horas.name || 'Tempo'} mudar={(h) => mudar({ ...valores, horas: h }, ligada)} />}
       {rotina.campos.avisar && (
-        <div id="pet-aviso-quem">
+        <div className="pet-aviso-quem">
           <h4>Quem recebe</h4>
           <Escolha ops={casa.opcoes.filter((o) => serveNoCampo(casa, rotina.campos.avisar)(o) && (!o.fora || ([] as string[]).concat(valores.avisar as string[]).includes(o.id)))} marcados={([] as string[]).concat((valores.avisar as string[]) || [])} grupoTodos={aceitaPessoas(rotina.campos.avisar) ? casa.grupoTodos : ''} mudar={(avisar) => mudar({ ...valores, avisar }, ligada)} />
         </div>

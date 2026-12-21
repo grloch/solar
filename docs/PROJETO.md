@@ -62,6 +62,11 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 - **Uso do banheiro dos pets** (`banheiro.mjs`, `pacote/assistente/pets.mjs`): a assistente lê a caixa a cada 30 s e manda
   o evento `solar_pet`; a central guarda estado, alarme e as somas de visitas e limpezas (para sempre, por hora). Daí saem
   o gráfico da página da caixa e a rotina `banheiro_sem_uso`, que só aparece na casa que tem uma caixa.
+- **Pote de ração** (mesmo caminho, evento `solar_pote`): a assistente lê a última refeição (`feed_record`) e a programação
+  do app (`meal_plan2`); horário ligado que passa 20 min sem refeição depois dele é problema na entrega (a regra do
+  mordomo: a Tuya não tem campo de falha). A central guarda a última refeição (com a próxima programada) e as somas de
+  refeições, porções e problemas, contando só o que é mais novo que o último contado. Rotinas `pote_sem_servir` e
+  `pote_problema`, só na casa que tem pote.
 - **Câmera do pote** (`Camera.tsx`, `casa:camera-*`): WebRTC da central (`camera/webrtc/offer`); o programa só repassa a
   conversa e confere a permissão, o vídeo (H.265) vai direto para a tela. A câmera da Tuya só manda vídeo se a oferta pedir áudio também.
 - **Assistente** (`pacote/assistente`): presença (ARP + ping → evento `solar_presenca`), bot do

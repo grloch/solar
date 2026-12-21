@@ -3,8 +3,9 @@
 // interface do HA fica em "Avançado".
 import { lerConfig, lerSegredos, salvarConfig } from './config.mjs';
 import { renovarCasa } from './ha.mjs';
-import { ehDoPet, sensorDo } from './banheiro.mjs';
+import { ehDoPet, sensorDo, sensorDoPote } from './banheiro.mjs';
 import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
+import { dadosDaLuz, luzDe } from './luzes.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
 const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
@@ -196,20 +197,6 @@ function infoDe(lockId) {
 }
 
 // O que dá para regular numa luz (brilho, tom de branco, cor) e como está agora.
-const MODOS_DE_COR = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
-function luzDe(a) {
-  const modos = a.supported_color_modes || [];
-  return {
-    regula: modos.some((m) => !['onoff', 'unknown'].includes(m)),
-    temp: modos.includes('color_temp'),
-    cor: modos.some((m) => MODOS_DE_COR.includes(m)),
-    min: a.min_color_temp_kelvin || 2000,
-    max: a.max_color_temp_kelvin || 6500,
-    brilho: a.brightness ? Math.max(1, Math.round((a.brightness / 255) * 100)) : 0,
-    valorTemp: a.color_temp_kelvin || 0,
-  };
-}
-
 function resumo(e, registro) {
   const a = e.attributes || {};
   return {
@@ -306,18 +293,42 @@ export async function esconder(entityId, sim) {
 // Na tela, primeiro o que se aciona, depois o que só se lê.
 const ordem = (i) => (['scene', 'script'].includes(i.dominio) ? 0 : ['sensor', 'binary_sensor'].includes(i.dominio) ? 2 : 1);
 
-// Brilho (1 a 100), tom de branco (kelvin) ou cor ([matiz, saturação]) de uma luz.
 export async function ajustarLuz(entityId, ajuste = {}) {
   if (dominio(entityId) !== 'light') throw new Error('Só luzes têm brilho e cor.');
-  const entre = (n, min, max) => Math.min(max, Math.max(min, Math.round(Number(n) || 0)));
-  const dados =
-    'brilho' in ajuste ? { brightness_pct: entre(ajuste.brilho, 1, 100) }
-    : 'temp' in ajuste ? { color_temp_kelvin: entre(ajuste.temp, 1000, 12000) }
-    : Array.isArray(ajuste.cor) ? { hs_color: [entre(ajuste.cor[0], 0, 360), entre(ajuste.cor[1], 0, 100)] }
-    : null;
-  if (!dados) throw new Error('Ajuste desconhecido.');
   await conectar();
+  const dados = dadosDaLuz(estados.get(entityId), ajuste);
+  if (!dados) throw new Error('Esta luz não faz este ajuste.');
   await chamar({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: dados, target: { entity_id: entityId } });
+}
+
+// Todas as luzes de uma vez (as que a pessoa comanda, escolhidas em main.mjs): ligar ou apagar todas, ou o mesmo
+// ajuste nas acesas, cada uma mantendo o que o ajuste não muda. Uma que não faz o ajuste fica como está.
+// Grupos de luzes ficam de fora (as luzes deles já estão na lista).
+export const luzesDaCasa = () => [...estados.values()].filter((e) => dominio(e.entity_id) === 'light' && !Array.isArray(e.attributes?.entity_id) && !['unavailable', 'unknown'].includes(e.state)).map((e) => ({ id: e.entity_id, acesa: e.state === 'on' }));
+export async function ajustarLuzes(ids, ajuste = {}) {
+  await conectar();
+  if (typeof ajuste.ligar === 'boolean') {
+    if (ids.length) await chamar({ type: 'call_service', domain: 'light', service: ajuste.ligar ? 'turn_on' : 'turn_off', target: { entity_id: ids } });
+    return ids.length;
+  }
+  let n = 0;
+  const falhas = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const e = estados.get(id);
+      if (e?.state !== 'on') return;
+      const dados = dadosDaLuz(e, ajuste);
+      if (!dados) return;
+      try {
+        await chamar({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: dados, target: { entity_id: id } });
+        n++;
+      } catch (x) {
+        falhas.push(x.message);
+      }
+    }),
+  );
+  if (falhas.length && !n) throw new Error(falhas[0]);
+  return n;
 }
 
 // A central relê os sensores gerados pelo Solar (pets.yaml) sem reiniciar.
@@ -343,6 +354,44 @@ export async function usoDoBanheiro(ref) {
   // O primeiro dia de todos não tem com o que comparar e vem zerado: vale a soma dele.
   const somas = (id) => (s[id] || []).map((x, i) => ({ em: x.start, n: Math.max(0, x.change || 0, i ? 0 : x.sum || 0) }));
   return { registrando: true, estados: mudancas(estado), alarmes: mudancas(alarme), visitas: somas(visitas), limpezas: somas(limpezas), ultimaVisita: Date.parse(agora.attributes?.ultima_visita) || 0 };
+}
+
+// O uso do pote: as refeições (com as porções) e os problemas na entrega dos últimos dias, e as somas por dia.
+export async function usoDoPote(ref) {
+  await conectar();
+  const [refeicao, refeicoes, porcoes, problemas] = ['refeicao', 'refeicoes', 'porcoes', 'problemas'].map((q) => sensorDoPote(ref, q));
+  const todos = await chamar({ type: 'get_states' });
+  const agora = todos.find((e) => e.entity_id === refeicao);
+  const vazio = { registrando: false, refeicoes: [], problemas: [], somas: { refeicoes: [], porcoes: [], problemas: [] }, guardado: 0, ultima: null, proxima: null, naRede: true, bateria: -1 };
+  if (!agora || !agora.attributes?.lido_em) return vazio;
+  const atras = (dias) => new Date(Date.now() - dias * 864e5).toISOString();
+  const [h, s] = await Promise.all([
+    chamar({ type: 'history/history_during_period', start_time: atras(10), entity_ids: [refeicao, problemas], minimal_response: false, no_attributes: false, significant_changes_only: false }),
+    chamar({ type: 'recorder/statistics_during_period', start_time: atras(USO_DIAS), statistic_ids: [refeicoes, porcoes, problemas], period: 'day', types: ['change', 'sum'] }),
+  ]);
+  const quando = (x) => Date.parse(x) || 0;
+  // Cada refeição uma vez (o estado é o horário dela), com as porções e se foi na mão.
+  const vistas = new Map();
+  const mudou = (x) => Math.round((x.lc ?? x.lu) * 1000); // a central manda resumido: s, a, lc, lu
+  for (const x of h[refeicao] || []) {
+    const em = quando(x.s);
+    if (em && !vistas.has(em)) vistas.set(em, { em, porcoes: Number(x.a?.porcoes) || 0, naMao: x.a?.na_mao === true });
+  }
+  const lista = h[problemas] || [];
+  const falhas = lista.filter((x, i) => i && Number(x.s) > Number(lista[i - 1].s)).map((x) => ({ em: Number(x.a?.ultima) || mudou(x), motivo: String(x.a?.motivo || '') }));
+  const somas = (id) => (s[id] || []).map((x, i) => ({ em: x.start, n: Math.max(0, x.change || 0, i ? 0 : x.sum || 0) }));
+  const a = agora.attributes;
+  return {
+    registrando: true,
+    refeicoes: [...vistas.values()],
+    problemas: falhas,
+    somas: { refeicoes: somas(refeicoes), porcoes: somas(porcoes), problemas: somas(problemas) },
+    guardado: (h[refeicao] || [])[0] ? mudou(h[refeicao][0]) : Date.now(),
+    ultima: quando(agora.state) ? { em: quando(agora.state), porcoes: Number(a.porcoes) || 0, naMao: a.na_mao === true } : null,
+    proxima: quando(a.proxima) ? { em: quando(a.proxima), porcoes: Number(a.proxima_porcoes) || 0 } : null,
+    naRede: a.na_rede !== false,
+    bateria: Number(a.bateria ?? -1),
+  };
 }
 
 // Câmera ao vivo (WebRTC): a tela manda a oferta, a central responde por eventos (session, answer, candidate,

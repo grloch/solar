@@ -7,6 +7,7 @@ import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
 import { useCasa } from './loja';
 import PainelLuz from './PainelLuz';
+import TodasAsLuzes from './TodasAsLuzes';
 
 const GRUPOS: [string, (i: Item) => boolean][] = [
   ['Luzes', (i) => i.dominio === 'light'],
@@ -23,6 +24,7 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   const [organizando, setOrganizar] = useState(false);
   const [aberto, abrir] = useState(''); // o aparelho da página aberta
   const [luz, abrirLuz] = useState('');
+  const [todas, abrirTodas] = useState(false);
   const botaoOrganizar = useRef<HTMLButtonElement>(null);
   const organizar = organizando && casa.admin;
   const temComodos = casa.comodos.some((c) => c.id);
@@ -86,6 +88,7 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   const paineis = (
     <>
       {casa.itens.has(luz) && <PainelLuz key={luz} id={luz} fechar={() => abrirLuz('')} />}
+      {todas && <TodasAsLuzes fechar={() => abrirTodas(false)} />}
     </>
   );
 
@@ -103,6 +106,7 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
       <Topo><h2>Dispositivos</h2><p className="sub">Clique num aparelho para ver os detalhes{casa.admin && ' e quem tem acesso'}. A chave liga e desliga.</p></Topo>
       <Msg m={casa.msg} />
       {temComodos && <div className="agrupar"><span className="sub">Agrupar por</span>{[['tipo', 'Tipo'], ['comodo', 'Cômodo']].map(([id, nome]) => <button key={id} className={por === id ? 'ativo' : ''} onClick={() => escolherGrupo(id)}>{nome}</button>)}</div>}
+      {itens.filter((i) => i.dominio === 'light' && i.nivel === 'controlar').length > 1 && <div className="agrupar"><button id="abrir-luzes" onClick={() => abrirTodas(true)}>Todas as luzes</button><span className="sub">Acender, apagar, brilho, tom e cor de uma vez.</span></div>}
       {casa.admin && (
         <div className="agrupar">
           <button ref={botaoOrganizar} aria-pressed={organizar} onClick={() => setOrganizar(!organizar)}>{organizar ? 'Concluir' : n ? `Esconder itens (${n} ${n === 1 ? 'escondido' : 'escondidos'})` : 'Esconder itens'}</button>

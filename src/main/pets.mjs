@@ -144,7 +144,11 @@ export function criarPets({ chaves, tipos, guardarTipos, mudou, novos, nuvemDe =
     },
 
     comodo: (id) => itens.get(id)?.comodo,
-    refDaCaixa: (id) => caixa(id).ref,
+    doPet: (id) => {
+      const i = itens.get(id);
+      if (!i) throw new Error('Aparelho não encontrado.');
+      return { ref: i.ref, dominio: i.dominio };
+    },
     cameraDe: (id) => itens.get(id)?.camera || '',
 
     async reler() {

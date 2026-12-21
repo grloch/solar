@@ -244,6 +244,7 @@ button.bloco-acao:hover, .bloco-ajustes:hover { background: rgba(255, 255, 255, 
 .uso-colunas button:focus-visible { outline: 2px solid var(--sol); outline-offset: -2px; }
 .uso-barra { width: min(100%, 36px); border-radius: 4px 4px 0 0; background: #338ced; opacity: 0.75; }
 .uso-colunas button:hover .uso-barra, .escolhida .uso-barra { opacity: 1; }
+.uso-colunas button.com-alarme::before { content: ""; position: absolute; top: 4px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--aviso); } /* problema na entrega: o texto vem na dica e no detalhe */
 .uso-dica { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 3; transform: translateX(-50%); display: none; padding: 5px 9px; border-radius: 8px; border: 1px solid var(--borda); background: var(--painel2); color: var(--texto); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .uso-dica.esq { left: 0; transform: none; }
 .uso-dica.dir { left: auto; right: 0; transform: none; }
@@ -395,7 +396,7 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 .passo-quem > span { width: 12px; }
 .passo-rotina .tirar { margin-left: auto; }
 .passo-quem-recebe { order: 1; flex-basis: 100%; }
-.passo-quem-recebe h5, #pet-aviso-quem h4 { margin: 8px 0 0; }
+.passo-quem-recebe h5, .pet-aviso-quem h4 { margin: 8px 0 0; }
 #minha-form h3 { margin-top: 26px; }
 #minha-form .aviso, .rotina-form .aviso { color: #f5c451; font-size: 13px; }
 #minha-form input.nome { display: block; max-width: 420px; }
@@ -445,3 +446,9 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 @keyframes entrar-lado { from { opacity: 0; transform: translateX(24px); } }
 @keyframes entrar-menu { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes abrir { from { opacity: 0; transform: scale(0.96); } }
+/* Tons de branco e todas as luzes */
+.tons { display: flex; gap: 8px; margin-top: 10px; }
+.tons button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tons .amostra { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.luzes-ligar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#luzes-painel .sub { margin: 12px 0 0; }

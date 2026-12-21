@@ -2,7 +2,7 @@
 // configurados pela tela Rotinas do Solar, sem a interface do HA. Uma rotina de cada blueprint, com
 // o id "solar_<arquivo>" (ex.: solar_saida_apagar_luzes), gravada pela API de configuração da central
 // (que valida os campos e recarrega sozinha).
-import { ehBanheiro, ehDoPet } from './banheiro.mjs';
+import { ehBanheiro, ehDoPet, ehPote } from './banheiro.mjs';
 import { comWebSocket } from './ha.mjs';
 import { api } from './integracoes.mjs';
 import { ESPERA_MINIMA, PREFIXO, TODAS_AS_LUZES, acoesDe, estadosDe, montarRotina, usadosPor } from './minhas-rotinas.mjs';
@@ -18,7 +18,7 @@ const nomeDe = (b) => {
 const FORA = ['sun', 'zone', 'update', 'event', 'conversation', 'tts', 'stt', 'wake_word', 'todo', 'weather', 'automation', 'image', 'button', 'group'];
 
 // Rotina que só aparece na casa que tem o aparelho dela.
-const SO_COM_BANHEIRO = ['solar_banheiro_sem_uso'];
+const SO_COM = { solar_banheiro_sem_uso: ehBanheiro, solar_pote_sem_servir: ehPote, solar_pote_problema: ehPote };
 
 // O que os campos oferecem: os aparelhos desta casa, com o cômodo. Os que saem das listas (configuração,
 // escondidos) vêm marcados com "fora": só aparecem se a rotina já os usa.
@@ -37,8 +37,9 @@ function opcoesDaCasa({ estados, registro, aparelhos, areas }, perfis) {
         nome: String(r?.name || deFechadura || e.attributes?.friendly_name || e.entity_id).trim(),
         comodo: area.get(r?.area_id || d?.area_id) || '',
         unidade: e.attributes?.unit_of_measurement || '',
-        fora: Boolean(r?.hidden_by || r?.entity_category) || ['backup', 'sun'].includes(r?.platform) || r?.unique_id === 'solar_casa_dados' || (ehDoPet(r?.unique_id) && !ehBanheiro(r.unique_id)),
+        fora: Boolean(r?.hidden_by || r?.entity_category) || ['backup', 'sun'].includes(r?.platform) || r?.unique_id === 'solar_casa_dados' || (ehDoPet(r?.unique_id) && !ehBanheiro(r.unique_id) && !ehPote(r.unique_id)),
         banheiro: ehBanheiro(r?.unique_id),
+        pote: ehPote(r?.unique_id),
         acoes: Object.entries(acoesDe(e.entity_id, e.attributes?.device_class)).map(([id, [nome]]) => ({ id, nome })),
         estados: Object.entries(estadosDe(e)).map(([id, nome]) => ({ id, nome })),
       };
@@ -96,7 +97,7 @@ export async function lerRotinas(url, token, perfis = [], grupoTodos = '') {
       if (!caminho.startsWith(PASTA) || b.error) continue;
       const id = idDe(caminho);
       const config = await configDe(url, token, dominio, id);
-      if (!config && SO_COM_BANHEIRO.includes(id) && !registro.some((r) => ehBanheiro(r.unique_id) && existe.has(r.entity_id))) continue;
+      if (!config && SO_COM[id] && !registro.some((r) => SO_COM[id](r.unique_id) && existe.has(r.entity_id))) continue;
       const entidade =
         dominio === 'automation'
           ? estados.find((e) => e.entity_id.startsWith('automation.') && e.attributes?.id === id)

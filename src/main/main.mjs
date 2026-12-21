@@ -13,7 +13,7 @@ import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
-import { garantirBanheiros } from './banheiro.mjs';
+import { garantirPets } from './banheiro.mjs';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
@@ -417,26 +417,27 @@ const pets = criarPets({
   mudou: itemMudou,
   novos: () => enviar('casa:recarregar'),
 });
-// A casa registra o uso de cada banheiro reconhecido (gráfico e rotina de aviso). Casa antiga: tenta de novo depois.
-let banheirosContados = '';
-let tentarBanheirosEm = 0;
-async function contarBanheiros(daTuya) {
+// A casa registra o uso de cada banheiro e pote reconhecido (gráficos e rotinas de aviso). Casa antiga: tenta de novo depois.
+let petsContados = '';
+let tentarPetsEm = 0;
+async function contarPets(daTuya) {
   const c = lerConfig();
   if (rede.ehRede(c)) return;
   const tipos = c.tuyaTipos || {};
-  const banheiros = daTuya.filter((a) => tipos[a.ref] === 'caixa').map((a) => ({ ref: a.ref, nome: a.nome }));
-  const chave = JSON.stringify(banheiros);
-  if (chave === banheirosContados || Date.now() < tentarBanheirosEm) return;
-  tentarBanheirosEm = Date.now() + 60e3;
-  const r = await garantirBanheiros(c.destino, banheiros);
+  const de = (tipo) => daTuya.filter((a) => tipos[a.ref] === tipo).map((a) => ({ ref: a.ref, nome: a.nome }));
+  const pets = { banheiros: de('caixa'), potes: de('pote') };
+  const chave = JSON.stringify(pets);
+  if (chave === petsContados || Date.now() < tentarPetsEm) return;
+  tentarPetsEm = Date.now() + 60e3;
+  const r = await garantirPets(c.destino, pets);
   if (r === 'antiga') return;
   if (r === 'mudou') await central.relerSensores();
-  banheirosContados = chave;
+  petsContados = chave;
 }
 // Sem a nuvem da Tuya, a casa aparece do mesmo jeito, só sem o pote e a caixa.
 async function painelDaCasa() {
   const painel = await central.painel();
-  contarBanheiros(painel.daTuya).catch(() => {});
+  contarPets(painel.daTuya).catch(() => {});
   return { ...painel, comodos: await pets.juntar(painel.comodos, painel.daTuya).catch(() => painel.comodos) };
 }
 
@@ -467,6 +468,16 @@ function comandoDeAparelho(canal, fn) {
 }
 comandoDeAparelho('casa:comando', (id, quer) => central.comando(id, quer));
 comandoDeAparelho('casa:luz', (id, ajuste) => central.ajustarLuz(id, ajuste));
+// Todas as luzes que a pessoa comanda: ligar ou apagar todas, ou o mesmo brilho, tom ou cor nas acesas.
+ipcMain.handle('casa:luzes', async (_e, ajuste) => {
+  try {
+    const { p, eu } = await contexto();
+    const ids = central.luzesDaCasa().filter((l) => nivel(p, eu, { id: l.id, comodo: central.comodoDoAparelho(l.id) }) === 'controlar').map((l) => l.id);
+    return { ok: true, n: await central.ajustarLuzes(ids, ajuste || {}) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 comandoDeAparelho('casa:pet', (id, acao, valor) => {
   if (acao === 'alimentar') return pets.alimentar(id, valor);
   if (acao === 'limpar') return pets.limpar(id, valor);
@@ -517,12 +528,13 @@ ipcMain.handle('casa:camera-candidato', async (_e, chave, candidato) => {
   await central.candidatoDaCamera(c.entidade, c.sessao, candidato).catch(() => {});
 });
 ipcMain.handle('casa:camera-fechar', (_e, chave) => fecharCameraDe(String(chave)));
-// Uso do banheiro dos pets: para quem vê o aparelho.
+// Uso do banheiro ou do pote dos pets: para quem vê o aparelho.
 ipcMain.handle('casa:pet-uso', async (_e, id) => {
   try {
     const { p, eu } = await contexto();
     if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: 'Você não tem permissão para ver este aparelho.' };
-    return { ok: true, ...(await central.usoDoBanheiro(pets.refDaCaixa(id))) };
+    const { ref, dominio } = pets.doPet(id);
+    return { ok: true, ...(await (dominio === 'pote' ? central.usoDoPote(ref) : central.usoDoBanheiro(ref))) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

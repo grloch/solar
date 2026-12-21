@@ -1,0 +1,51 @@
+blueprint:
+  name: "Solar: problema ao entregar a comida, avisar"
+  author: Solar
+  description: >-
+    Avisa quem você escolher (os administradores, se ninguém for escolhido) quando o pote não solta a ração de um
+    horário programado: 20 minutos depois do horário, o Solar confere se houve refeição. Pode ser a ração que
+    acabou, o pote travado ou sem conexão.
+  domain: automation
+  input:
+    potes:
+      name: Potes
+      selector:
+        entity:
+          filter: { domain: sensor, integration: template, device_class: timestamp }
+          multiple: true
+    avisar:
+      name: Quem recebe o aviso
+      description: Moradores ou perfis. Sem ninguém marcado, os administradores.
+      default: [group.solar_perfil_admin]
+      selector:
+        entity:
+          filter: { domain: person }
+          multiple: true
+
+mode: queued
+
+triggers:
+  # A última refeição de cada pote guarda também o último problema (pacoteDosPets, em src/main/banheiro.mjs).
+  - trigger: state
+    entity_id: !input potes
+    attribute: problema_em
+
+variables:
+  potes: !input potes
+  avisar: !input avisar
+  antes: "{{ trigger.from_state.attributes.problema_em if trigger.from_state else none }}"
+  agora: "{{ trigger.to_state.attributes.problema_em if trigger.to_state else none }}"
+
+conditions:
+  # A primeira notícia de um pote só marca o ponto de partida.
+  - "{{ antes is not none and agora is not none and agora | int(0) > antes | int(0) }}"
+
+actions:
+  - action: script.solar_avisar
+    data:
+      para: "{{ avisar if avisar | count else 'admins' }}"
+      texto: >-
+        O pote{{ ' ' ~ state_attr(trigger.entity_id, 'friendly_name') | replace(': última refeição', '') if potes | count > 1 else '' }}
+        não soltou a ração das {{ (agora | int(0) / 1000) | timestamp_custom('%H:%M') }}.
+        {{ 'Ele está sem conexão: veja se está ligado e no Wi-Fi.' if trigger.to_state.attributes.motivo == 'sem_rede'
+           else 'Veja se a ração acabou ou se travou.' }}

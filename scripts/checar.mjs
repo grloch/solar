@@ -276,11 +276,58 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   };
   const s7 = uso.barras(dados, 'day', 7, agora);
   const ontem = s7.barras[5];
-  ok(s7.barras.length === 7 && ontem.visitas === 1 && ontem.limpezas === 1 && s7.barras[3].visitas === 2 && s7.barras[3].eventos === null, 'uso: cada dia com o maior entre os eventos e as somas');
+  ok(s7.barras.length === 7 && ontem.valor === 1 && ontem.extra === 1 && s7.barras[3].valor === 2 && s7.barras[3].eventos === null, 'uso: cada dia com o maior entre os eventos e as somas');
   ok(ontem.eventos.map((e) => e.texto).join('|') === '"Gato dentro" por 1 h 0 min (balança travada?)|Tampa aberta|Limpeza|Visita de 3 min' && s7.barras[6].eventos[0].texto === 'Gato dentro agora', 'uso: o que aconteceu no dia');
   ok(s7.mediaAntes === 0 && uso.barras(dados, 'day', 30, agora).mediaAntes === null, 'uso: só compara quando há registro do período anterior inteiro');
   ok(uso.barras({ ...dados, visitas: [] }, 'day', 7, agora).media === 0.5, 'uso: a média só conta os dias com registro');
   ok(uso.inicios('week', 2, agora)[1].getDay() === 1 && uso.inicios('month', 24, agora)[0].getMonth() === 5, 'uso: semanas desde segunda e meses inteiros');
+
+  // Pote: as refeições e os problemas na entrega.
+  const pote = {
+    registrando: true,
+    refeicoes: [{ em: em(19, 9, 0), porcoes: 1, naMao: false }, { em: em(19, 15, 10), porcoes: 2, naMao: true }],
+    problemas: [{ em: em(19, 12, 30), motivo: 'nao_soltou' }],
+    somas: { refeicoes: [{ em: em(10, 0), n: 2 }, { em: em(19, 0), n: 1 }], porcoes: [], problemas: [{ em: em(19, 0), n: 1 }] },
+    guardado: em(18, 0),
+    ultima: null, proxima: null, naRede: true, bateria: -1,
+  };
+  const p7 = uso.barrasPote(pote, 'day', 7, agora);
+  ok(p7.barras[5].valor === 2 && p7.barras[5].extra === 3 && p7.barras[5].alarmes === 1 && p7.barras[3].valor === 0, 'pote: refeições, porções e problemas no dia');
+  ok(p7.barras[5].eventos.map((e) => e.texto).join('|') === 'Refeição de 2 porções, na mão|Não soltou a ração do horário|Refeição de 1 porção, programada' && p7.barras[5].eventos[1].alarme, 'pote: o que aconteceu no dia');
+  ok(uso.barrasPote(pote, "day", 30, agora).barras[19].valor === 2 && uso.barrasPote(pote, "day", 30, agora).barras[19].eventos === null, 'pote: dias antigos só com os totais');
+}
+
+// 12b. Pote de ração: o que a assistente conta e os sensores da central.
+{
+  const { passoPote, planoDoPote, horariosEntre } = await import(new URL('../pacote/assistente/pets.mjs', import.meta.url));
+  const plano = planoDoPote('7f0500107f0900117f1230217f200010');
+  ok(plano.length === 4 && plano[2].h === 12 && plano[2].m === 30 && plano[2].porcoes === 2 && plano[2].ligado && !plano[0].ligado, 'pote: lê a programação do app');
+  ok(planoDoPote('').length === 0 && planoDoPote('zz').length === 0 && planoDoPote('7f2560117f0900').length === 0, 'pote: programação estranha é ignorada');
+  const hora = (dia, h, m = 0) => new Date(2026, 4, dia, h, m).getTime(); // 2026-05-18 é segunda
+  const soSegunda = planoDoPote('01090011');
+  ok(horariosEntre(soSegunda, hora(17, 0), hora(19, 23)).map((x) => new Date(x.em).getDate()).join() === '18', 'pote: os dias da programação (segunda no primeiro bit)');
+  const p = (registro, extra = {}) => ({ meal_plan2: '7f0900117f123011', feed_record: JSON.stringify(registro), ...extra });
+  const ler = (registro, agora, naRede = true, antes) => passoPote(antes, { naRede, p: p(registro) }, agora);
+  const serviu = ler({ value: 1, time: hora(20, 9, 0) / 1000, type: 2 }, hora(20, 10));
+  ok(serviu.evento.refeicao_em === hora(20, 9) && serviu.evento.porcoes === 1 && !serviu.evento.na_mao && serviu.evento.problema_em === 0 && serviu.evento.proxima_em === hora(20, 12, 30), 'pote: a refeição programada e a próxima');
+  ok(ler({ value: 1, time: hora(20, 9, 0) / 1000, type: 2 }, hora(20, 12, 45)).evento.problema_em === 0, 'pote: o horário tem 20 minutos para soltar');
+  const perdeu = ler({ value: 1, time: hora(20, 9, 0) / 1000, type: 2 }, hora(20, 12, 51));
+  ok(perdeu.evento.problema_em === hora(20, 12, 30) && perdeu.evento.motivo === 'nao_soltou', 'pote: não soltou no horário é problema');
+  ok(ler({ value: 1, time: hora(20, 9, 0) / 1000 }, hora(20, 12, 51), false).evento.motivo === 'sem_rede', 'pote: sem conexão no horário');
+  ok(ler({ value: 2, time: hora(20, 12, 29) / 1000, type: 1 }, hora(20, 12, 51)).evento.problema_em === 0, 'pote: com o relógio um pouco adiantado não é problema');
+  ok(ler({ value: 1, time: hora(20, 9, 0) / 1000 }, hora(20, 10), true, serviu.memoria).evento === null, 'pote: sem novidade não repete');
+
+  const { pacoteDosPets, ehPote, ehBanheiro, sensorDoPote } = await import(new URL('../src/main/banheiro.mjs', import.meta.url));
+  const y = pacoteDosPets([], [{ ref: 'Pt-1', nome: 'Pote {{ x }}' }]);
+  const itens = JSON.parse(y.slice(y.indexOf('template: ') + 10));
+  const sensores = itens[0].sensor;
+  ok(itens[0].triggers[0].event_type === 'solar_pote' && sensores.length === 4 && sensores[0].default_entity_id === sensorDoPote('Pt-1', 'refeicao') && sensores.filter((x) => ehPote(x.unique_id)).length === 1 && !sensores.some((x) => ehBanheiro(x.unique_id)), 'pote: sensores da central');
+  ok(sensores[0].device_class === 'timestamp' && sensores.slice(1).every((x) => x.state_class === 'total_increasing') && !sensores[0].name.includes('{'), 'pote: a última refeição é um horário, e as somas só crescem');
+  const bps = ['pote_sem_servir', 'pote_problema'].map((a) => fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', `${a}.yaml`), 'utf8'));
+  ok(bps.every((t) => t.includes('device_class: timestamp') && t.includes('solar_avisar')) && bps[1].includes('attribute: problema_em'), 'pote: as rotinas de aviso escolhem os potes');
+  const camposPote = { potes: { selector: { entity: { multiple: true, filter: { domain: 'sensor', integration: 'template', device_class: 'timestamp' } } } } };
+  const casaPote = { ...casaTela, opcoes: [...casaTela.opcoes, op('sensor.pote_a_refeicao', { pote: true }), op('sensor.banheiro_a_estado', { banheiro: true })] };
+  ok(tela.aoAbrir(casaPote, camposPote, null).potes.join() === 'sensor.pote_a_refeicao', 'pote: o aviso novo começa com todos os potes, e só eles');
 }
 
 // 13. Quem recebe os avisos: moradores e perfis, em cada rotina que manda mensagem.
@@ -296,6 +343,21 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const bp = fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', 'banheiro_sem_uso.yaml'), 'utf8');
   const blueprints = fs.readdirSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar')).map((a) => fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', a), 'utf8'));
   ok(bp.includes('default: [group.solar_perfil_admin]') && blueprints.filter((t) => t.includes('solar_avisar')).every((t) => /\n    avisar:\n/.test(t) && !/para: admins/.test(t)), 'avisos: toda rotina do pacote que avisa deixa escolher quem recebe');
+}
+
+// 14. Luzes: mudar a cor não mexe no brilho, e mudar o brilho não mexe na cor.
+{
+  const { dadosDaLuz } = await import(new URL('../src/main/luzes.mjs', import.meta.url));
+  const luz = (state, a) => ({ state, attributes: { supported_color_modes: ['color_temp', 'hs'], min_color_temp_kelvin: 2700, max_color_temp_kelvin: 6500, ...a } });
+  const colorida = luz('on', { color_mode: 'hs', hs_color: [230, 85], brightness: 128 });
+  const branca = luz('on', { color_mode: 'color_temp', color_temp_kelvin: 3000, brightness: 255 });
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  ok(igual(dadosDaLuz(colorida, { brilho: 30 }), { hs_color: [230, 85], brightness_pct: 30 }) && igual(dadosDaLuz(branca, { brilho: 30 }), { color_temp_kelvin: 3000, brightness_pct: 30 }), 'luzes: o brilho mantém a cor ou o tom');
+  ok(igual(dadosDaLuz(colorida, { cor: [0, 90] }), { hs_color: [0, 90], brightness_pct: 50 }) && igual(dadosDaLuz(branca, { temp: 9000 }), { color_temp_kelvin: 6500, brightness_pct: 100 }), 'luzes: a cor e o tom mantêm o brilho');
+  ok(igual(dadosDaLuz(luz('off', {}), { cor: [0, 90] }), { hs_color: [0, 90] }), 'luzes: apagada, acende só com a cor');
+  const soCor = { state: 'on', attributes: { supported_color_modes: ['hs'], color_mode: 'hs', hs_color: [1, 2], brightness: 255 } };
+  ok(dadosDaLuz(branca, { tom: 'quente' }).color_temp_kelvin === 2700 && Array.isArray(dadosDaLuz(soCor, { tom: 'frio' }).hs_color) && dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['brightness'] } }, { tom: 'frio' }) === null, 'luzes: tons de branco em kelvin, ou um branco de cor');
+  ok(dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['onoff'] } }, { brilho: 50 }) === null && dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['brightness'] } }, { cor: [1, 1] }) === null, 'luzes: a que não faz o ajuste fica de fora');
 }
 
 if (falhas) {

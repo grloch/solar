@@ -1,5 +1,5 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
-// o título, o que cada uma vai mostrar e o lugar dela. "pc": aparece no Solar do computador; as outras são só do
+// o título, o que cada uma vai mostrar e o lugar dela (a Agenda já é de verdade: src/renderer/agenda). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
@@ -22,8 +22,8 @@ export const PAGINAS: PaginaDoMordomo[] = [
   {
     id: 'agenda',
     nome: 'Agenda',
-    resumo: 'Os próximos dias das agendas da casa, de cada morador.',
-    mostra: ['Semana e mês, com os compromissos de cada um', 'Cancelados riscados', 'Feriados'],
+    resumo: 'Os próximos dias das agendas de quem está usando o Solar.',
+    mostra: ['Compromissos, dias hora a hora e mês, com as agendas em cores', 'Recusados e cancelados riscados', 'Feriados nacionais'],
     pc: true,
   },
   {

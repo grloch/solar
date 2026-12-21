@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Carregando, Icone, Msg, Tela, type NomeIcone } from '../comum';
 import { ABERTURAS, textoEstado, type Item } from './aparelhos';
 import { useCasa, type Previsao } from './loja';
+import { inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
+import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from '../agenda/Lista';
 
 const horaMinuto = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -69,7 +71,30 @@ function Agora() {
   );
 }
 
-export default function Casa({ nome }: { nome: string }) {
+// A agenda de quem está usando, nos próximos 3 dias (o resto do ajuste vale também para a página da Agenda).
+function AgendaDaCasa({ irAgenda, irPerfil }: { irAgenda: () => void; irPerfil: () => void }) {
+  const agora = useAgora();
+  const hoje = inicioDoDia(agora);
+  const { dados, erro } = useAgenda(hoje, maisDias(hoje, 22));
+  const { janelas, ajustar, abrir } = useJanelasDaAgenda(dados, { semDias: true });
+  return (
+    <section className="casa-agenda">
+      <div className="casa-agenda-topo">
+        <h3><button className="casa-agenda-link" onClick={irAgenda} title="Abrir a agenda">Agenda</button></h3>
+        <BotaoAjuste abrir={ajustar} />
+      </div>
+      {!dados ? (erro ? <p className="sub">{erro}</p> : <p className="sub">Lendo a agenda...</p>) : (
+        <>
+          <AvisosDaAgenda dados={dados} irPerfil={irPerfil} />
+          {!dados.semLinks && <ListaAgenda dados={dados} agora={agora} abrir={abrir} dias={3} />}
+        </>
+      )}
+      {janelas}
+    </section>
+  );
+}
+
+export default function Casa({ nome, irAgenda, irPerfil }: { nome: string; irAgenda: () => void; irPerfil: () => void }) {
   const casa = useCasa();
   useEffect(() => {
     const t = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);
@@ -83,6 +108,7 @@ export default function Casa({ nome }: { nome: string }) {
           <div><Relogio nome={nome} />{casa.tempo && <Tempo t={casa.tempo} />}</div>
           {casa.carregada && <Agora />}
         </div>
+        <AgendaDaCasa irAgenda={irAgenda} irPerfil={irPerfil} />
         <Msg m={casa.msg} />
       </div>
     </Tela>

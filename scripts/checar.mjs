@@ -451,6 +451,37 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(!['nome', 'perfil', 'usuario_ha', 'senha_ha', 'telegram_chat'].some((k) => chaves.includes(k)) && chaves.includes('tmdb_token') && chaves.includes('agendas'), 'meu perfil: muda as próprias chaves, nunca o perfil, o login ou o Telegram');
 }
 
+// 19. Agenda (src/main/agenda.mjs): o .ics de cada morador, lido no Solar (o link é segredo dele).
+{
+  const ag = await import(new URL('../src/main/agenda.mjs', import.meta.url));
+  const ics = [
+    'BEGIN:VCALENDAR', 'X-WR-CALNAME:Trabalho', 'BEGIN:VTIMEZONE', 'TZID:E. South America Standard Time', 'END:VTIMEZONE',
+    'BEGIN:VEVENT', 'UID:a', 'SUMMARY:Reunião\\, geral', 'DTSTART;TZID=America/Sao_Paulo:20261221T100000', 'DTEND;TZID=America/Sao_Paulo:20261221T110000', 'LOCATION:Sala 2', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:b', 'SUMMARY:Do Outlook', 'DTSTART;TZID=E. South America Standard Time:20261222T090000', 'DURATION:PT30M', 'X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:c', 'SUMMARY:Férias', 'DTSTART;VALUE=DATE:20261224', 'DTEND;VALUE=DATE:20261226', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:d', 'SUMMARY:Academia', 'DTSTART:20261221T220000Z', 'DTEND:20261221T230000Z', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4', 'EXDATE:20261223T220000Z', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:e', 'SUMMARY:Daily', 'DTSTART;TZID=America/Sao_Paulo:20150105T093000', 'DTEND;TZID=America/Sao_Paulo:20150105T094500', 'RRULE:FREQ=DAILY', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:e', 'RECURRENCE-ID;TZID=America/Sao_Paulo:20261222T093000', 'SUMMARY:Daily (mais tarde)', 'DTSTART;TZID=America/Sao_Paulo:20261222T150000', 'DTEND;TZID=America/Sao_Paulo:20261222T151500', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:f', 'SUMMARY:Cancelado: Almoço', 'DTSTART:20261222T150000Z', 'DTEND:20261222T160000Z', 'END:VEVENT',
+    'BEGIN:VEVENT', 'UID:g', 'SUMMARY:Condomínio', 'DTSTART;TZID=America/Sao_Paulo:20261208T190000', 'DURATION:PT1H', 'RRULE:FREQ=MONTHLY;BYDAY=2TU', 'BEGIN:VALARM', 'TRIGGER:-PT15M', 'SUMMARY:não é evento', 'END:VALARM', 'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const de = Date.UTC(2026, 11, 21, 3), ate = Date.UTC(2027, 1, 1, 3);
+  const ev = ag.eventosDe(ics, 'x', de, ate);
+  const um = (t) => ev.filter((e) => e.titulo === t);
+  ok(ag.lerIcs(ics).nome === 'Trabalho' && um('Reunião, geral')[0]?.inicio === Date.UTC(2026, 11, 21, 13) && um('Reunião, geral')[0].local === 'Sala 2', 'agenda: nome, texto e o fuso de São Paulo');
+  ok(um('Do Outlook')[0]?.inicio === Date.UTC(2026, 11, 22, 12) && um('Do Outlook')[0].fim - um('Do Outlook')[0].inicio === 30 * 6e4 && um('Do Outlook')[0].provisorio, 'agenda: fuso do Windows (Outlook), duração e convite sem resposta');
+  ok(um('Férias')[0]?.diaTodo && um('Férias')[0].inicio === new Date(2026, 11, 24).getTime() && um('Férias')[0].fim === new Date(2026, 11, 26).getTime(), 'agenda: dia inteiro na hora daqui');
+  ok(JSON.stringify(um('Academia').map((e) => new Date(e.inicio).getUTCDate())) === '[21,28,30]', 'agenda: repetição semanal com contagem e exceção', um('Academia').map((e) => new Date(e.inicio).toISOString()));
+  const daily = um('Daily').filter((e) => e.inicio < Date.UTC(2026, 11, 24));
+  ok(JSON.stringify(daily.map((e) => new Date(e.inicio).toISOString().slice(5, 16))) === '["12-21T12:30","12-23T12:30"]' && um('Daily (mais tarde)')[0]?.inicio === Date.UTC(2026, 11, 22, 18), 'agenda: repetição diária desde 2015, com a remarcação no lugar da original', daily.map((e) => new Date(e.inicio).toISOString()));
+  ok(um('Almoço')[0]?.cancelado && !um('não é evento').length, 'agenda: cancelado pelo título, e o alarme não vira evento');
+  ok(JSON.stringify(um('Condomínio').map((e) => new Date(e.inicio).toISOString().slice(0, 13))) === '["2027-01-12T22"]', 'agenda: repetição mensal pela segunda terça', um('Condomínio').map((e) => new Date(e.inicio).toISOString()));
+  const f = ag.feriados(new Date(2027, 0, 1).getTime(), new Date(2027, 11, 31).getTime()).map((e) => `${new Date(e.inicio).getMonth() + 1}/${new Date(e.inicio).getDate()} ${e.titulo}`);
+  ok(f.includes('2/8 Carnaval') && f.includes('2/9 Carnaval') && f.includes('3/26 Sexta-feira Santa') && f.includes('5/27 Corpus Christi') && f.includes('11/20 Consciência Negra'), 'agenda: feriados nacionais, os da Páscoa também', f);
+  ok(JSON.stringify(ag.linksDe({ agendas: 'webcal://x.com/a.ics\n  https://y.com/b.ics  nada' })) === '["https://x.com/a.ics","https://y.com/b.ics"]', 'agenda: links um por linha (webcal vira https)');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

@@ -15,6 +15,7 @@ import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
+import { agendaDe, feriados, linksDe } from './agenda.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
@@ -471,6 +472,21 @@ ipcMain.handle('perfil:senha', async (_e, { atual, nova } = {}) => {
     if (nova === atual) throw new Error('A senha nova é igual à atual.');
     await trocarSenha(lerConfig().haUrl, m.usuario_ha, String(atual || ''), String(nova));
     return { ok: true, mensagem: 'Senha trocada. Use a nova no Solar e no app da casa.' };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+
+// ---------- Agenda ----------
+// A de quem está usando: os links .ics dele (Meu perfil), lidos aqui (agenda.mjs). Ninguém vê a agenda de outro.
+ipcMain.handle('agenda:eventos', async (_e, { de, ate, forcar } = {}) => {
+  try {
+    if (rede.ehRede(lerConfig())) return { ok: true, agendas: [], eventos: feriados(Number(de), Number(ate)), semLinks: true, rede: true };
+    const { m } = await euMorador();
+    const inicio = Number(de) || Date.now();
+    const fim = Math.min(Number(ate) || inicio + 7 * 864e5, inicio + 400 * 864e5);
+    const r = await agendaDe(m, inicio, fim, { forcar: Boolean(forcar) });
+    return { ok: true, ...r, semLinks: !linksDe(m).length };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

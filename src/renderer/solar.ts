@@ -45,7 +45,7 @@ export interface Config {
   assistente?: string;
   haUrl?: string;
   destino?: { tipo: string; host?: string };
-  sessao?: { nome: string; perfil: string };
+  sessao?: { moradorId?: string; nome: string; perfil: string };
   licencaEstado?: { mensagem?: string; em?: string };
 }
 export interface Estado {

@@ -144,7 +144,8 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Bambu Lab (impressora, timelapse) | A fazer | Só com as chaves |
 | Xiaomi (aspirador, luminária) | A fazer | Login na janela da Xiaomi |
 | Agente no Windows (CPU, mídia, Bluetooth) | A fazer | Avaliar o que é útil para outras casas |
-| Extras (previsão de 30 dias, séries, cinema, eventos, Duolingo, Todoist, agendas) | A fazer | Por morador, com os segredos dele (link pessoal) |
+| Agenda (.ics de cada morador, na Casa e na página Agenda) | Feito | `src/main/agenda.mjs`; o link nunca sai do processo principal |
+| Extras (previsão de 30 dias, séries, cinema, eventos, Duolingo, Todoist) | A fazer | Por morador, com os segredos dele (link pessoal) |
 
 ## Aprendizados herdados
 

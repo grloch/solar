@@ -18,6 +18,7 @@ import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
 import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
+import * as historico from './historico.mjs';
 import * as todoist from './todoist.mjs';
 import * as lembretes from './lembretes.mjs';
 import * as series from './series.mjs';
@@ -236,7 +237,7 @@ async function souAdmin() {
   return (await contexto()).eu?.perfil === 'admin';
 }
 // Conectado a uma casa da rede, o administrador faz daqui só o que passa pela central.
-const DE_LONGE = /^(rotinas:|dispositivos:acesso$|casa:esconder$)/;
+const DE_LONGE = /^(rotinas:|dispositivos:acesso$|casa:esconder$|historico:ler$)/;
 // Canal só de administrador.
 function soAdmin(canal, fn) {
   ipcMain.handle(canal, async (...a) => {
@@ -966,6 +967,20 @@ ipcMain.handle('tempo:30', async () => {
     }
     const r = await previsoes30.get(chave)();
     return { ok: true, dias: r?.dias || [], em: r?.em || null };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Histórico da casa (só administrador): os últimos 7 dias do logbook da central, em frases. Guardado por 1 minuto
+// (7 dias de logbook levam alguns segundos); "Atualizar" pede de novo.
+let historicoGuardado = null; // { em, itens }
+soAdmin('historico:ler', async (_e, { forcar = false } = {}) => {
+  try {
+    if (!forcar && historicoGuardado && Date.now() - historicoGuardado.em < 60e3) return { ok: true, itens: historicoGuardado.itens, dias: historico.DIAS };
+    const { entradas, info } = await central.logbook(historico.DIAS);
+    const itens = historico.acontecimentos(entradas, info, Date.now() - historico.DIAS * 864e5);
+    historicoGuardado = { em: Date.now(), itens };
+    return { ok: true, itens, dias: historico.DIAS };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

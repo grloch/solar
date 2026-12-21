@@ -739,6 +739,32 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(v.map((l) => l.id).join() === 'x1,x2' && as.mensagem(v[0], agora) === 'Lembrete: Na hora' && as.mensagem(v[1], agora).startsWith('Lembrete: Atrasado (era para as '), 'lembretes: a assistente manda os da hora e os atrasados até 12 h, uma vez só', v);
 }
 
+// 25. Histórico (src/main/historico.mjs, do mordomo): o logbook da central em frases, sem o ruído.
+{
+  const hi = await import(new URL('../src/main/historico.mjs', import.meta.url));
+  const info = (id) => ({ 'binary_sensor.porta_da_sala': { nome: 'Porta da sala', classe: 'door' }, 'binary_sensor.movimento': { nome: 'Movimento', classe: 'motion' }, 'light.sala': { nome: 'Luz da sala Luz da sala' } })[id] || {};
+  const t = (min) => Date.parse('2026-12-21T12:00:00Z') / 1000 + min * 60;
+  const entradas = [
+    { entity_id: 'light.sala', state: 'on', when: t(1) },
+    { entity_id: 'light.sala', state: 'unavailable', when: t(2) },
+    { entity_id: 'light.sala', state: 'on', when: t(3) },
+    { entity_id: 'binary_sensor.porta_da_sala', state: 'on', when: t(4) },
+    { entity_id: 'binary_sensor.movimento', state: 'on', when: t(5) },
+    { entity_id: 'person.ana', name: 'Ana', state: 'not_home', when: t(6) },
+    { entity_id: 'automation.chegar', name: 'Chegar em casa', message: 'triggered by state of person.ana', when: t(7) },
+    { entity_id: 'automation.relogio', name: 'A cada minuto', message: 'triggered by time pattern', when: t(8) },
+    { entity_id: 'script.solar_avisar', name: 'Avisar', state: 'on', when: t(9) },
+    { entity_id: 'sensor.banheiro_abc_estado', name: 'Caixa', state: 'gato', when: t(10) },
+    { entity_id: 'sensor.pote_x_problemas', name: 'Pote: problemas na entrega', state: '2', when: t(11) },
+    { entity_id: 'sensor.pote_x_problemas', name: 'Pote: problemas na entrega', state: '3', when: t(12) },
+    { entity_id: 'lock.porta', name: 'Fechadura', state: 'unlocked', when: '2026-12-21T12:13:00Z' },
+  ];
+  const r = hi.acontecimentos(entradas, info, 0);
+  const textos = r.map((x) => x.texto);
+  ok(JSON.stringify(textos) === JSON.stringify(['Fechadura destrancou', 'Pote: problema na entrega', 'Caixa: o pet entrou', 'Rotina: Chegar em casa', 'Ana saiu de casa', 'Porta da sala abriu', 'Luz da sala acendeu']), 'histórico: frases, o mais novo em cima, sem indisponível, movimento, relógio nem os internos', textos);
+  ok(r.find((x) => x.texto.startsWith('Porta'))?.tipo === 'porta' && r[0].em === Date.parse('2026-12-21T12:13:00Z') && hi.acontecimentos(entradas, info, Date.parse('2026-12-21T12:10:00Z')).length === 3, 'histórico: o tipo para o filtro e o corte dos 7 dias');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

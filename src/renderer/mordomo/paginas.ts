@@ -1,5 +1,5 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
-// o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo e Séries e filmes já são de verdade: src/renderer/hoje, agenda, tempo e series). "pc": aparece no Solar do computador; as outras são só do
+// o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo, Séries e filmes e Histórico já são de verdade: src/renderer/hoje, agenda, tempo, series e historico). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
@@ -9,6 +9,7 @@ export interface PaginaDoMordomo {
   mostra: string[];
   pc: boolean;
   porQue?: string; // por que fica só no painel
+  soAdmin?: boolean; // só o administrador vê (o sublink e a página)
 }
 
 export const PAGINAS: PaginaDoMordomo[] = [
@@ -53,6 +54,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     resumo: 'O que aconteceu na casa nos últimos 7 dias.',
     mostra: ['Quem chegou e saiu', 'Porta, alarmes e avisos', 'Pets: refeições e banheiro', 'Dia a dia, do mais novo para o mais antigo'],
     pc: true,
+    soAdmin: true,
   },
   {
     id: 'impressora',

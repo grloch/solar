@@ -292,7 +292,7 @@ button.bloco-acao:hover, .bloco-ajustes:hover { background: rgba(255, 255, 255, 
 .luz-painel.com-fundo::before {
   content: ''; position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none;
   width: 70%; height: min(100%, 440px);
-  background: var(--fundo) center 20% / cover no-repeat; opacity: 0.5;
+  background: var(--capa) center 20% / cover no-repeat; opacity: 0.5;
   /* A diagonal, mais um esmaecer na borda direita e na de baixo: sem eles, os cantos da camada marcariam uma linha reta. */
   mask-image: linear-gradient(135deg, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 70%), linear-gradient(to right, #000 55%, transparent), linear-gradient(to bottom, #000 55%, transparent);
   mask-composite: intersect;
@@ -790,3 +790,15 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255,
 .cinema-sessoes button small { font-size: 10px; color: var(--apagado); }
 .cinema-sessoes button:disabled { opacity: 0.45; }
 .luz-painel:has(.hoje-editar) { width: fit-content; max-width: calc(100vw - 48px); }
+/* Histórico (só administrador): dia a dia, a hora, o ícone do tipo e a frase. */
+.historico-conteudo { min-width: 0; }
+.historico-conta { margin-left: auto; padding-left: 10px; color: var(--apagado); font-size: 12px; font-variant-numeric: tabular-nums; }
+.agenda-visao:has(.historico-conta) { display: flex; align-items: center; }
+.historico-lista { list-style: none; margin: 8px 0 0; padding: 0; max-width: 760px; }
+.historico-dia { position: sticky; top: 0; z-index: 1; margin-top: 14px; padding: 8px 0 6px; background: var(--fundo, #121212); color: var(--apagado); font-size: 13px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.historico-dia:first-child { margin-top: 0; }
+.historico-item { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.historico-item .icone { flex: none; color: var(--apagado); }
+.historico-hora { flex: none; width: 44px; color: var(--apagado); font-size: 13px; font-variant-numeric: tabular-nums; }
+.historico-texto { min-width: 0; }
+.historico-item.discreto .historico-texto { color: var(--apagado); }

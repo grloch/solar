@@ -6,6 +6,7 @@ import PaginaAgenda from './agenda/PaginaAgenda';
 import PaginaTempo from './tempo/PaginaTempo';
 import PaginaHoje from './hoje/PaginaHoje';
 import PaginaSeries from './series/PaginaSeries';
+import PaginaHistorico from './historico/PaginaHistorico';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
@@ -120,7 +121,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
               </div>
             )}
             {/* As páginas do mordomo (mordomo/paginas.ts): sublinks de Casa, sempre à vista (id "m:<página>"). */}
-            {id === 'casa' && <div className="submenu">{NO_PC.map((p) => <button key={p.id} data-aba={`m:${p.id}`} className={aba === `m:${p.id}` ? 'ativa' : ''} onClick={() => abrir(`m:${p.id}`)}>{p.nome}</button>)}</div>}
+            {id === 'casa' && <div className="submenu">{NO_PC.filter((p) => admin || !p.soAdmin).map((p) => <button key={p.id} data-aba={`m:${p.id}`} className={aba === `m:${p.id}` ? 'ativa' : ''} onClick={() => abrir(`m:${p.id}`)}>{p.nome}</button>)}</div>}
             {id === 'avancado' && sub && <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>}
           </div>
         ))}
@@ -133,10 +134,11 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:series' && <PaginaSeries irPerfil={() => abrir('perfil')} />}
         {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
         {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
+        {aba === 'm:historico' && admin && <PaginaHistorico />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

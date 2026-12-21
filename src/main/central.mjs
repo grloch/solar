@@ -459,6 +459,19 @@ export async function tempo() {
   };
 }
 
+// O logbook da central (página Histórico): as entradas dos últimos `dias` e, para escrever as frases, o nome e a
+// device_class de cada entidade (o logbook pelo WebSocket não manda o nome das mudanças de estado).
+export async function logbook(dias) {
+  await conectar();
+  const fim = new Date();
+  const entradas = await chamar({ type: 'logbook/get_events', start_time: new Date(fim.getTime() - dias * 864e5).toISOString(), end_time: fim.toISOString() }, 120000);
+  const info = (id) => {
+    const s = estados.get(id);
+    return { nome: s?.attributes?.friendly_name, classe: s?.attributes?.device_class };
+  };
+  return { entradas: Array.isArray(entradas) ? entradas : [], info };
+}
+
 // Onde a casa fica (para a previsão de 30 dias): a localização e o fuso que a central conhece.
 export async function lugarDaCasa() {
   await conectar();

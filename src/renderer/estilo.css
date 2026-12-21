@@ -452,3 +452,10 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
 .tons .amostra { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 .luzes-ligar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #luzes-painel .sub { margin: 12px 0 0; }
+/* Telegram de cada morador */
+.telegram-convite { text-align: center; }
+.telegram-convite img { display: block; margin: 6px auto 10px; border-radius: 10px; background: #fff; }
+.telegram-convite p { margin: 8px 0 0; }
+.campo-vinculo { display: flex; flex-direction: column; gap: 6px; }
+.vinculo-linha { display: flex; align-items: center; gap: 12px; }
+#meu-telegram { display: block; margin-bottom: 2px; }

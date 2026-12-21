@@ -30,5 +30,7 @@ services:
     volumes:
       # O cadastro dos moradores e os segredos de cada um (só leitura; quem grava é o Solar).
       - ./:/casa:ro
+      # O que a própria assistente guarda: os pedidos de quem ainda não é da casa e quem foi ignorado.
+      - ./assistente-dados:/dados
     depends_on:
       - homeassistant

@@ -152,12 +152,16 @@ function abrir(url, token) {
         recusado = false;
         // Sem a assinatura, a tela não fica sabendo de nada: se falhar, fecha e o vigia tenta de novo.
         chamar({ type: 'subscribe_events', event_type: 'state_changed' }, 10000).catch(() => s.close());
+        chamar({ type: 'subscribe_events', event_type: 'solar_telegram' }, 10000).catch(() => {}); // só admin assina: quem não é fica sem
+        chamar({ type: 'subscribe_events', event_type: 'solar_morador_novo' }, 10000).catch(() => {});
         vigiar();
         if (jaConectou) avisos.reconectou(); // a tela recarrega: nomes e cômodos podem ter mudado
         jaConectou = true;
         return resolve();
       }
       if (m.type === 'event' && assinaturas.has(m.id)) return assinaturas.get(m.id)(m.event);
+      if (m.type === 'event' && m.event?.event_type === 'solar_telegram') return avisos.telegram?.(m.event.data || {});
+      if (m.type === 'event' && m.event?.event_type === 'solar_morador_novo') return avisos.moradorNovo?.(m.event.data || {});
       if (m.type === 'event' && m.event?.event_type === 'state_changed') {
         const novo = m.event.data.new_state;
         if (!novo) return;

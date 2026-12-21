@@ -10,6 +10,34 @@ export const CASA = process.env.SOLAR_CASA || 'Casa';
 
 export const registrar = (...a) => console.log(new Date().toLocaleString('pt-BR'), ...a);
 
+// O que a assistente guarda (a pasta assistente-dados da casa). Os arquivos ficam com o dono da casa, para o Solar
+// ler e apagar, e só ele lê (600).
+export const DADOS = process.env.SOLAR_DADOS || '/dados';
+export function lerDados(rel, padrao) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DADOS, rel), 'utf8'));
+  } catch {
+    return padrao;
+  }
+}
+function doDono(p) {
+  try {
+    const { uid, gid } = fs.statSync(PASTA);
+    fs.chownSync(p, uid, gid);
+  } catch {}
+}
+export function gravarDados(rel, dados) {
+  const p = path.join(DADOS, rel);
+  for (const d of [DADOS, path.dirname(p)]) {
+    fs.mkdirSync(d, { recursive: true });
+    doDono(d);
+  }
+  fs.writeFileSync(p + '.novo', JSON.stringify(dados, null, 2) + '\n', { mode: 0o600 });
+  fs.renameSync(p + '.novo', p);
+  doDono(p);
+}
+export const apagarDados = (rel) => fs.rmSync(path.join(DADOS, rel), { force: true });
+
 export function lerJson(rel, padrao) {
   try {
     return JSON.parse(fs.readFileSync(path.join(PASTA, rel), 'utf8'));

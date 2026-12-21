@@ -1,4 +1,5 @@
 // O Solar inteiro: a instalação (casa ainda não instalada), a entrada e o console com as telas da casa.
+import LigarTelegram from './LigarTelegram';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
 import Casa from './casa/Casa';
@@ -65,6 +66,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const admin = sessao.perfil === 'admin';
   const daqui = (id: string) => config.destino?.tipo !== 'rede' || !SO_NA_CASA.includes(id);
   const [aba, setAba] = useState('casa');
+  const [telegram, abrirTelegram] = useState(false);
   const [volta, setVolta] = useState(0); // clicou de novo na aba aberta: a tela volta para o começo dela
   const [ultimaSubaba, setUltima] = useState('avancado');
   const [permAba, setPermAba] = useState<PermAba>('perfis');
@@ -112,8 +114,9 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
             {id === 'avancado' && sub && <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>}
           </div>
         ))}
-        <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
+        <div className="rodape"><div id="quem-sou">{sessao.nome}</div>{config.destino?.tipo !== 'rede' && <button id="meu-telegram" className="link" onClick={() => abrirTelegram(true)}>Meu Telegram</button>}<button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
       </nav>
+      {telegram && <LigarTelegram fechar={() => abrirTelegram(false)} />}
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
         {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
         {aba === 'casa' && <Casa nome={sessao.nome} />}

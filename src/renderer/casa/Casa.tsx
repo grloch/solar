@@ -1,7 +1,7 @@
 // Casa: o painel do mordomo no computador. Relógio, tempo e o que pede atenção; os aparelhos ficam em Dispositivos.
 import { useEffect, useState } from 'react';
 import { Carregando, Icone, Msg, Tela, type NomeIcone } from '../comum';
-import { ABERTURAS, ligado, podeComandar, textoEstado, type Item } from './aparelhos';
+import { ABERTURAS, textoEstado, type Item } from './aparelhos';
 import { useCasa, type Previsao } from './loja';
 
 const horaMinuto = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -51,21 +51,17 @@ const pilhaFraca = (i: Item) => i.dominio === 'sensor' && i.classe === 'battery'
 function Agora() {
   const casa = useCasa();
   const itens = [...casa.itens.values()].map(casa.visto).filter((i) => i.disponivel);
-  const acesas = itens.filter((i) => i.dominio === 'light' && ligado(i));
   const atencao: Linha[] = [
     ...itens.filter(aberto).map((i): Linha => [i, i.dominio === 'lock' ? 'cadeado' : 'porta', textoEstado(i)]),
     ...itens.filter((i) => i.dominio === 'caixa' && i.pet?.alarmes?.length).map((i): Linha => [i, 'pata', i.pet!.alarmes!.join(', ')]),
     ...itens.filter(pilhaFraca).map((i): Linha => [i, 'bateria', `${i.estado}%`]),
   ];
-  // Todas as luzes, não só as que a nuvem diz que estão acesas (o estado dela atrasa).
-  const apagarTudo = () => [...casa.itens.values()].forEach((i) => i.dominio === 'light' && podeComandar(i) && casa.comandar(i.id, false));
   return (
     <section className="casa-agora">
       <h3>Agora na casa</h3>
       <div className="quem">{casa.moradores.map((m) => <span key={m.id} className={m.emCasa ? 'em-casa' : ''}>{m.nome} · {m.emCasa ? 'em casa' : 'fora'}</span>)}</div>
-      {acesas.length || atencao.length ? (
+      {atencao.length ? (
         <ul>
-          {acesas.length > 0 && <li><Icone nome="lampada" /><span>{acesas.length === 1 ? `${acesas[0].nome} acesa` : `${acesas.length} luzes acesas`}</span>{acesas.some(podeComandar) && <button id="casa-apagar" onClick={apagarTudo}>Apagar tudo</button>}</li>}
           {atencao.map(([i, ic, texto]) => <li key={i.id} className="atencao"><Icone nome={ic} /><span>{i.nome}</span><small>{texto}</small></li>)}
         </ul>
       ) : <p className="sub">Tudo em ordem.</p>}

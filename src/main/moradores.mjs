@@ -56,7 +56,8 @@ export const CAMPOS_MORADOR = [
   { chave: 'usuario_ha', rotulo: 'Login no Home Assistant (opcional)', ajuda: 'Para ele entrar pelo app ou navegador. Em branco, sem login.' },
   { chave: 'senha_ha', rotulo: 'Senha do login', ajuda: 'Só para criar o login (mínimo 8 caracteres); não fica guardada no Solar.', segredo: true, uso_unico: true },
   { chave: 'assistente', rotulo: 'Nome do mordomo dele', ajuda: 'Em branco, usa o nome da assistente da casa.' },
-  { chave: 'telegram_chat', rotulo: 'Chat do Telegram', ajuda: 'Para onde vão os avisos dele.', env: 'TELEGRAM_CHAT' },
+  // Não se digita: liga-se pelo link de uso único (telegram.mjs). A tela mostra se está ligado.
+  { chave: 'telegram_chat', rotulo: 'Telegram', ajuda: 'Para onde vão os avisos dele e de onde ele fala com o bot.', env: 'TELEGRAM_CHAT', vinculo: true },
   { chave: 'telegram_token', rotulo: 'Bot próprio (opcional)', ajuda: 'Token de um bot só dele; em branco, usa o bot da casa.', segredo: true },
   { chave: 'agendas', rotulo: 'Agendas (links .ics, um por linha)', multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
   { chave: 'todoist_token', rotulo: 'Token do Todoist', segredo: true, env: 'TODOIST_TOKEN' },
@@ -238,7 +239,7 @@ export function mesclar(antigos, daTela, euUserId, perfis = PERFIS) {
     const m = { ...antigo, id: t.id || novoId() };
     const meu = ehEu(antigo, euUserId);
     for (const c of CAMPOS_MORADOR) {
-      if (!(c.chave in t)) continue; // campo que não veio da tela: mantém o que já estava
+      if (!(c.chave in t) || c.vinculo) continue; // campo que não veio da tela (ou que não se digita): mantém o que já estava
       if (c.segredo && !c.uso_unico && !meu) continue; // segredo de outro morador: intocável
       const v = (t[c.chave] ?? '').toString().trim();
       if (c.segredo && !v) continue;
@@ -250,6 +251,18 @@ export function mesclar(antigos, daTela, euUserId, perfis = PERFIS) {
     m.usuario_ha = (m.usuario_ha || '').toLowerCase();
     return m;
   });
+}
+
+// Liga (ou desliga, chat vazio) o Telegram de um morador. Um chat é de um morador só: sai de quem o tinha.
+export async function ligarTelegram(destino, id, chat) {
+  const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
+  const lista = dados.moradores || [];
+  const m = lista.find((x) => x.id === id);
+  if (!m) throw new Error('Morador não encontrado.');
+  for (const x of lista) if (chat && String(x.telegram_chat || '') === String(chat)) x.telegram_chat = '';
+  m.telegram_chat = String(chat || '');
+  await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
+  return m;
 }
 
 // Confere o que só dá para conferir com todos juntos. Devolve a mensagem do problema, ou ''.

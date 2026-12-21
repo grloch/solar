@@ -14,6 +14,8 @@ import * as pilha from './pilha.mjs';
 import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
+import * as tg from './telegram.mjs';
+import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
 import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
@@ -402,6 +404,83 @@ soAdmin('moradores:salvar', async (_e, daTela) => {
   publicarDados().catch(() => {});
   return r;
 });
+
+// ---------- Telegram de cada morador ----------
+// O link de uso único (telegram.mjs). Cada um liga o próprio; o administrador pode gerar o de outro morador para
+// ele abrir no celular. Só no Solar que cuida da casa: é ele que grava na casa.
+async function quemDoTelegram(id) {
+  const c = lerConfig();
+  if (rede.ehRede(c)) throw new Error('Isso se faz no Solar que cuida da casa.');
+  const { eu } = await contexto();
+  if (!eu) throw new Error('Entre no Solar primeiro.');
+  const alvo = id || eu.id;
+  if (alvo !== eu.id && eu.perfil !== 'admin') throw new Error('Cada um liga o próprio Telegram.');
+  const m = (await lerMoradores(c.destino)).find((x) => x.id === alvo);
+  if (!m) throw new Error('Salve o morador antes de ligar o Telegram dele.');
+  return { c, m };
+}
+const comErroTelegram = (fn) => async (_e, ...a) => {
+  try {
+    return { ok: true, ...(await fn(...a)) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+};
+ipcMain.handle('telegram:estado', comErroTelegram(async (id) => {
+  const { c, m } = await quemDoTelegram(id);
+  const temBot = Boolean((await pilha.lerEnvDaCasa(c.destino)).TELEGRAM_TOKEN);
+  return { ligado: Boolean(m.telegram_chat), temBot, nome: m.nome };
+}));
+ipcMain.handle('telegram:convite', comErroTelegram(async (id) => {
+  const { c, m } = await quemDoTelegram(id);
+  const token = (await pilha.lerEnvDaCasa(c.destino)).TELEGRAM_TOKEN;
+  if (!token) throw new Error('A casa ainda não tem o bot do Telegram: o administrador coloca o token em Avançado, Chaves.');
+  const bot = await tg.nomeDoBot(token);
+  const link = tg.linkDoConvite(bot, await tg.criarConvite(c.destino, m.id));
+  return { link, bot, qr: await QRCode.toDataURL(link, { width: 260, margin: 2 }), minutos: tg.VALIDADE_MS / 60e3 };
+}));
+ipcMain.handle('telegram:desligar', comErroTelegram(async (id) => {
+  const { c, m } = await quemDoTelegram(id);
+  await tg.ligarTelegram(c.destino, m.id, '');
+  moradoresCache = null;
+  return {};
+}));
+// A assistente diz que um link foi usado: o Solar confere o convite e grava o chat no morador.
+async function telegramUsado({ resumo, chat }) {
+  const c = lerConfig();
+  if (rede.ehRede(c) || !resumo || !/^-?\d{1,20}$/.test(String(chat || ''))) return;
+  const morador = await tg.usarConvite(c.destino, String(resumo));
+  if (!morador) return;
+  const m = await tg.ligarTelegram(c.destino, morador, String(chat));
+  moradoresCache = null;
+  enviar('telegram:ligado', { id: m.id, nome: m.nome });
+}
+
+// Um administrador deixou entrar pelo bot alguém de fora: o Solar que cuida da casa cria o morador (e o login, se a
+// pessoa escolheu um) e liga o Telegram dele. Recusado, a assistente fica sabendo pelo .erro e avisa todo mundo.
+let criandoPeloBot = Promise.resolve();
+function moradorPeloBot({ id }) {
+  const c = lerConfig();
+  id = tg.idDoPedido(id);
+  if (!id || !c?.destino || rede.ehRede(c)) return;
+  criandoPeloBot = criandoPeloBot.then(async () => {
+    const pedido = await tg.lerPedido(c.destino, id);
+    if (!pedido) return; // já tratado (ou o evento repetiu)
+    try {
+      const atuais = await lerMoradores(c.destino);
+      if (atuais.some((m) => m.id === id)) return;
+      const perfis = perfisDaCasa(await lerPermissoes(c.destino));
+      const novo = tg.moradorDoPedido(pedido, { id, perfis, nomes: atuais.map((m) => m.nome), logins: atuais.map((m) => m.usuario_ha).filter(Boolean) });
+      if (!novo) throw new Error('o perfil não existe mais ou o login já é de alguém');
+      const r = await salvarMoradoresCasa([...atuais.map((m) => ({ id: m.id, nome: m.nome })), novo.morador]);
+      if (!r.ok) throw new Error(r.mensagem);
+      await tg.ligarTelegram(c.destino, id, novo.chat);
+      moradoresCache = null;
+    } catch (e) {
+      await tg.recusarPedido(c.destino, id, e.message).catch(() => {});
+    }
+  });
+}
 
 // Um aparelho mudou: avisa a tela, com o nível de quem está usando.
 async function itemMudou(item) {
@@ -931,6 +1010,8 @@ app.whenReady().then(async () => {
     mudou: itemMudou,
     precisaEntrar: () => pedirEntrada(),
     reconectou: () => enviar('casa:recarregar'),
+    telegram: (d) => telegramUsado(d).catch(() => {}),
+    moradorNovo: moradorPeloBot,
     // Os moradores ou as permissões da casa mudaram em outro Solar.
     dados: () => {
       if (!rede.ehRede(lerConfig())) return;

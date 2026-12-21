@@ -1,6 +1,7 @@
 // Moradores: cada um com o seu mordomo, perfil e celular.
 import { useEffect, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
+import LigarTelegram from './LigarTelegram';
 import { chamar, limparErro, useMensagem, type Resposta } from './solar';
 
 interface CampoMorador {
@@ -10,6 +11,7 @@ interface CampoMorador {
   segredo?: boolean;
   uso_unico?: boolean;
   multilinha?: boolean;
+  vinculo?: boolean; // não se digita (o Telegram liga pelo link)
   opcoes?: { valor: string; rotulo: string; descricao: string }[];
 }
 interface Morador {
@@ -40,12 +42,16 @@ let novos = 0;
 const cartaoDe = (campos: CampoMorador[], m: Morador): Cartao => ({
   k: m.id || `novo-${novos++}`,
   original: m,
-  valores: Object.fromEntries(campos.filter((c) => !alheio(c, m) && !some(c, m)).map((c) => [c.chave, String(m[c.chave] || (c.opcoes ? PADRAO : ''))])),
+  valores: Object.fromEntries(campos.filter((c) => !alheio(c, m) && !some(c, m) && !c.vinculo).map((c) => [c.chave, String(m[c.chave] || (c.opcoes ? PADRAO : ''))])),
 });
 
-function Campo({ c, cartao, mudar }: { c: CampoMorador; cartao: Cartao; mudar: (valor: string) => void }) {
+function Campo({ c, cartao, mudar, ligar }: { c: CampoMorador; cartao: Cartao; mudar: (valor: string) => void; ligar: () => void }) {
   const m = cartao.original;
   if (some(c, m)) return null;
+  if (c.vinculo)
+    return (
+      <div className="campo-vinculo"><span>{c.rotulo}</span><span className="vinculo-linha"><b>{m[c.chave] ? 'Ligado' : 'Não ligado'}</b>{m.id ? <button onClick={ligar}>{m[c.chave] ? 'Ligar outro ou desligar' : 'Ligar pelo link'}</button> : <small>Salve o morador antes.</small>}</span><small>{c.ajuda} Liga pelo link de uso único: ninguém digita código.</small></div>
+    );
   const preenchido = (m.preenchidos || []).includes(c.chave);
   if (alheio(c, m))
     return <label className={c.multilinha ? 'largo' : ''}>{c.rotulo}<input disabled value={preenchido ? 'Preenchido pelo morador' : ''} placeholder="O morador preenche pelo link pessoal" /><small>Só o próprio morador vê e muda.</small></label>;
@@ -64,11 +70,13 @@ export default function Moradores() {
   const [campos, setCampos] = useState<CampoMorador[]>([]);
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [msg, avisar] = useMensagem();
+  const [telegramDe, abrirTelegram] = useState('');
   const receber = (r: Lista) => {
     setCampos(r.campos);
     setCartoes(r.moradores.map((m) => cartaoDe(r.campos, m)));
   };
-  useEffect(() => void chamar<Lista>('moradores:ler').then(receber, (e) => avisar(limparErro(e), 'erro')), [avisar]);
+  const reler = () => chamar<Lista>('moradores:ler').then(receber, (e) => avisar(limparErro(e), 'erro'));
+  useEffect(() => void reler(), [avisar]);
   const salvar = async () => {
     avisar('Salvando...');
     const r = await chamar<Resposta & Lista>('moradores:salvar', cartoes.map((c) => ({ id: c.original.id || undefined, ...c.valores })));
@@ -85,12 +93,16 @@ export default function Moradores() {
           <details key={cartao.k} className="grupo morador" open={!cartao.original.id}>
             <summary>{cartao.original.nome || 'Novo morador'} {cartao.original.pessoa && <small>person.{cartao.original.pessoa}</small>}</summary>
             <div className="grade">
-              {campos.map((c) => <Campo key={c.chave} c={c} cartao={cartao} mudar={(v) => setCartoes((l) => l.map((x) => (x.k === cartao.k ? { ...x, valores: { ...x.valores, [c.chave]: v } } : x)))} />)}
+              {campos.map((c) => <Campo key={c.chave} c={c} cartao={cartao} mudar={(v) => setCartoes((l) => l.map((x) => (x.k === cartao.k ? { ...x, valores: { ...x.valores, [c.chave]: v } } : x)))} ligar={() => abrirTelegram(cartao.original.id || '')} />)}
             </div>
             <div className="acoes esquerda"><button onClick={() => setCartoes((l) => l.filter((x) => x.k !== cartao.k))}>Tirar da lista</button></div>
           </details>
         ))}
       </div>
+      {telegramDe && (
+        // Ligou ou desligou: o cartão mostra o novo estado (o resto do que se digitou fica).
+        <LigarTelegram id={telegramDe} fechar={() => abrirTelegram('')} mudou={() => chamar<Lista>('moradores:ler').then((r) => setCartoes((l) => l.map((x) => { const novo = r.moradores.find((m) => m.id === x.original.id); return novo ? { ...x, original: { ...x.original, telegram_chat: novo.telegram_chat } } : x; })), () => {})} />
+      )}
       <Msg m={msg} />
       <div className="acoes esquerda">
         <button id="morador-novo" onClick={() => setCartoes((l) => [...l, cartaoDe(campos, {})])}>Adicionar morador</button>

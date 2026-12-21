@@ -39,17 +39,21 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Telas em React e TypeScript (Vite), com tipos conferidos no `npm run check`; mesmas telas e mesmo visual (2026-12-20)
 - [x] Modo de desenvolvimento (`npm run dev`): recarrega ao salvar, dados próprios, ícone de eclipse, nunca desliga a casa (2026-12-20)
 - [x] Documentação do projeto para quem desenvolve: `CLAUDE.md` e `docs/PROJETO.md`, com o mordomo como referência (2026-12-20)
+- [x] Telegram de cada morador ligado por link de uso único (10 min) gerado no Solar ("Meu Telegram" ou, pelo administrador, em Moradores), com código QR; o chat não se digita mais; menu do bot por morador, só com o que ele pode (`src/main/telegram.mjs`, evento `solar_telegram`) (2026-12-20)
+- [x] Quem não é da casa e escreve para o bot vira um pedido aos administradores (Permitir com um perfil ou Ignorar por 30 dias); fora da Visita, o bot pede login e senha à pessoa, apaga a mensagem da senha e o Solar cria o morador (`assistente-dados/novos`, evento `solar_morador_novo`) (2026-12-20)
+- [x] Dispositivos só com aparelhos de verdade; a Casa sem a linha de luzes acesas (2026-12-20)
+- [x] Bot da casa com `/status`, `/luzes` e `/cenas` em botões; cada morador vê e comanda só o que as permissões dele deixam (a porta fica fora do bot) (2026-12-20)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
 ## Próximo (em ordem)
 
 1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
-   bot da casa (`/casa`, `/ajuda`, código para quem não é da casa) e avisos (`script.solar_avisar`, criança
-   chegou/saiu). Falta: mais comandos do bot (luzes, cenas, porta, visitas), bot próprio de cada morador, o painel
-   (celular na parede) e o `/status`; presença no Mac
-2. [ ] **Perfis aplicados na assistente**: o bot e o painel consultam as permissões (`permissoes.mjs`) antes de atender
-   (criança sem a porta); avisos da criança (chegou/saiu) para os administradores
+   bot da casa (`/casa`, `/help`, código para quem não é da casa, `/status`, `/luzes` e `/cenas` com botões,
+   respeitando as permissões de cada morador) e avisos (`script.solar_avisar`, criança chegou/saiu). Falta: visitas no
+   bot, bot próprio de cada morador, o painel (celular na parede); presença no Mac
+2. [ ] **Perfis aplicados na assistente**: o bot já consulta as permissões (`regras.mjs`, a mesma regra das telas) antes
+   de mostrar e de agir; falta o painel fazer o mesmo
 3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Bambu Lab (só com as chaves), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
 4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e

@@ -9,11 +9,12 @@ import { useCasa } from './loja';
 import PainelLuz from './PainelLuz';
 import TodasAsLuzes from './TodasAsLuzes';
 
+// Só aparelhos de verdade: cenas e rotinas (scripts) ficam na tela Rotinas e no bot.
+const NAO_SAO_APARELHOS = ['scene', 'script'];
 const GRUPOS: [string, (i: Item) => boolean][] = [
   ['Luzes', (i) => i.dominio === 'light'],
-  ['Aparelhos', (i) => !['light', 'scene', 'script', 'sensor', 'binary_sensor', ...PETS].includes(i.dominio)],
+  ['Aparelhos', (i) => !['light', 'sensor', 'binary_sensor', ...NAO_SAO_APARELHOS, ...PETS].includes(i.dominio)],
   ['Pets', (i) => PETS.includes(i.dominio)],
-  ['Cenas e rotinas', (i) => ['scene', 'script'].includes(i.dominio)],
   ['Sensores', (i) => ['sensor', 'binary_sensor'].includes(i.dominio)],
 ];
 
@@ -29,8 +30,8 @@ export default function Dispositivos({ volta, abriu }: { volta: number; abriu: (
   const organizar = organizando && casa.admin;
   const temComodos = casa.comodos.some((c) => c.id);
   const por = temComodos ? agrupar : 'tipo';
-  const itens = [...casa.itens.values()];
-  const grupos: [string, Item[]][] = por === 'comodo' ? casa.comodos.map((c) => [c.nome, c.ids.flatMap((id) => casa.itens.get(id) || [])]) : GRUPOS.map(([nome, eh]) => [nome, itens.filter(eh)]);
+  const itens = [...casa.itens.values()].filter((i) => !NAO_SAO_APARELHOS.includes(i.dominio));
+  const grupos: [string, Item[]][] = por === 'comodo' ? casa.comodos.map((c) => [c.nome, c.ids.flatMap((id) => casa.itens.get(id) || []).filter((i) => !NAO_SAO_APARELHOS.includes(i.dominio))]) : GRUPOS.map(([nome, eh]) => [nome, itens.filter(eh)]);
   const comItens = grupos.filter(([, l]) => l.length);
   const n = casa.escondidos.length;
 

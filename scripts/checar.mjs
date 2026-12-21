@@ -360,6 +360,64 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['onoff'] } }, { brilho: 50 }) === null && dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['brightness'] } }, { cor: [1, 1] }) === null, 'luzes: a que não faz o ajuste fica de fora');
 }
 
+// 15. Comandos do bot: cada morador vê e comanda só o que as permissões deixam.
+{
+  const ler2 = (...a) => fs.readFileSync(path.join(raiz, ...a), 'utf8').replace(/\r/g, '');
+  ok(ler2('src', 'main', 'regras.mjs') === ler2('pacote', 'assistente', 'regras.mjs'), 'bot: as regras de permissão da assistente são as mesmas do Solar (copiar src/main/regras.mjs)');
+  const { daCasa, status, luzes, cenas, quando } = await import(new URL('../pacote/assistente/comandos.mjs', import.meta.url));
+  const { permissoesDe } = await import(new URL('../src/main/regras.mjs', import.meta.url));
+  const E = (entity_id, state, attributes = {}) => ({ entity_id, state, attributes: { friendly_name: entity_id.split('.')[1], ...attributes } });
+  const agora = new Date(2026, 4, 20, 12).getTime();
+  const estados = [
+    E('light.sala', 'on'), E('light.quarto', 'off'), E('light.varanda', 'unavailable'), E('light.todas', 'on', { entity_id: ['light.sala'] }),
+    E('lock.porta', 'locked'), E('scene.cinema', 'scening'), E('script.solar_avisar', 'off'), E('binary_sensor.janela', 'on', { device_class: 'window' }),
+    E('sensor.pote_p_refeicao', new Date(agora - 3 * 36e5).toISOString(), { friendly_name: 'Pote: última refeição', proxima: new Date(agora + 864e5).toISOString() }),
+  ];
+  const areas = new Map([['light.quarto', 'quarto']]);
+  const p = permissoesDe({ conjuntos: [{ id: 'cj', nome: 'Luzes da sala', regras: { 'tipo:luzes': 'ver', 'light.sala': 'controlar' } }], perfis: { crianca: { conjuntos: ['cj'], regras: { 'area:quarto': 'controlar' } } } });
+  const adm = daCasa(estados, areas, p, { id: 'a', perfil: 'admin' });
+  const cri = daCasa(estados, areas, p, { id: 'c', perfil: 'crianca' });
+  ok(!adm.some((x) => x.id === 'light.todas') && adm.find((x) => x.id === 'sensor.pote_p_refeicao').dominio === 'pote', 'bot: grupos ficam de fora e o pote é pet');
+  ok(cri.map((x) => `${x.id}:${x.nivel}`).join() === 'light.sala:controlar,light.quarto:controlar,light.varanda:ver', 'bot: a criança vê só o que o perfil dá (cômodo e aparelho vencem o tipo)');
+  const t = status(adm, [{ morador: { nome: 'Ana' }, estado: 'home' }, { morador: { nome: 'Rui' }, estado: 'not_home' }], agora);
+  ok(/Em casa: Ana\. Fora: Rui\./.test(t) && /Luzes acesas: 1 de 2 \(sala\)/.test(t) && /porta: trancada/.test(t) && /Abertas: janela/.test(t) && /Pote: última refeição hoje 09:00, próxima amanhã 12:00/.test(t) && /Sem resposta: varanda/.test(t), 'bot: o status conta a casa');
+  ok(!/porta|Pote/.test(status(cri, [], agora)), 'bot: o status só traz o que o morador vê');
+  const l = luzes(cri);
+  ok(l.botoes.length === 3 && l.botoes[0][0].acao.id === 'light.quarto' && l.botoes[2][0].acao.tipo === 'apagar-luzes' && /varanda \(sem resposta\)/.test(l.texto), 'bot: luzes em botões, só as que comanda');
+  ok(cenas(adm).botoes.length === 1 && cenas(adm).botoes[0][0].acao.id === 'scene.cinema' && !cenas(cri).botoes, 'bot: cenas sem os scripts internos do Solar');
+  ok(quando(agora - 864e5, agora) === 'ontem 12:00', 'bot: datas por extenso');
+}
+
+// 16. Telegram de cada morador: o link de uso único.
+{
+  const tg = await import(new URL('../src/main/telegram.mjs', import.meta.url));
+  const agora = 1e12;
+  let l = tg.comConvite([{ resumo: 'velho', morador: 'x', expira: agora - 1 }, { resumo: 'outro', morador: 'b', expira: agora + 5 }], 'a', 'codigo-1', agora);
+  l = tg.comConvite(l, 'a', 'codigo-2', agora);
+  ok(l.length === 2 && l.filter((c) => c.morador === 'a').length === 1 && l.find((c) => c.morador === 'a').resumo === tg.resumoDe('codigo-2') && !JSON.stringify(l).includes('codigo-2'), 'telegram: um convite por morador, guardado só como resumo, e os vencidos saem');
+  const usado = tg.semConvite(l, tg.resumoDe('codigo-2'), agora + 1);
+  ok(usado.morador === 'a' && usado.lista.length === 1 && tg.semConvite(usado.lista, tg.resumoDe('codigo-2'), agora).morador === null, 'telegram: o convite vale uma vez');
+  ok(tg.semConvite(l, tg.resumoDe('codigo-2'), agora + tg.VALIDADE_MS + 1).morador === null && tg.semConvite(l, tg.resumoDe('codigo-1'), agora).morador === null, 'telegram: vencido ou trocado por outro não vale');
+  ok(tg.linkDoConvite('casa_bot', 'abc') === 'https://t.me/casa_bot?start=abc', 'telegram: o link abre o bot com o código');
+  const { mesclar } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  ok(mesclar([{ id: 'a', nome: 'Ana', perfil: 'admin', telegram_chat: '5' }], [{ id: 'a', nome: 'Ana', telegram_chat: '9' }])[0].telegram_chat === '5', 'telegram: a tela de Moradores não muda o chat (só o link liga)');
+  const perfis = { admin: {}, morador: {}, visita: {} };
+  const ctx = { id: '0a1b2c3d', perfis, nomes: ['Ana', 'Bia'], logins: ['ana'] };
+  ok(tg.idDoPedido('0a1b2c3d') && !tg.idDoPedido('../x') && !tg.idDoPedido('0A1B2C3D'), 'telegram: o pedido do bot só serve com um id de verdade');
+  const vis = tg.moradorDoPedido({ nome: 'Bia', perfil: 'visita', chat: 42 }, ctx);
+  ok(vis?.morador.nome === 'Bia 2' && vis.morador.perfil === 'visita' && !vis.morador.usuario_ha && vis.chat === '42', 'telegram: visita entra sem login e o nome não repete');
+  const mor = tg.moradorDoPedido({ nome: 'Caio', perfil: 'morador', chat: '7', usuario: 'caio', senha: '12345678' }, ctx);
+  ok(mor?.morador.usuario_ha === 'caio' && mor.morador.senha_ha === '12345678', 'telegram: morador entra com o login que escolheu');
+  ok(
+    !tg.moradorDoPedido({ nome: 'X', perfil: 'admin', chat: '7' }, ctx) &&
+      !tg.moradorDoPedido({ nome: 'X', perfil: 'sumiu', chat: '7' }, ctx) &&
+      !tg.moradorDoPedido({ nome: 'X', perfil: 'morador', chat: '7', usuario: 'ana', senha: '12345678' }, ctx) &&
+      !tg.moradorDoPedido({ nome: 'X', perfil: 'morador', chat: '7', usuario: 'xis', senha: 'curta' }, ctx) &&
+      !tg.moradorDoPedido({ nome: 'X', perfil: 'morador', chat: 'abc' }, ctx),
+    'telegram: pelo bot ninguém vira administrador, nem pega login de outro',
+  );
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

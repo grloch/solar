@@ -70,8 +70,24 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 - **Câmera do pote** (`Camera.tsx`, `casa:camera-*`): WebRTC da central (`camera/webrtc/offer`); o programa só repassa a
   conversa e confere a permissão, o vídeo (H.265) vai direto para a tela. A câmera da Tuya só manda vídeo se a oferta pedir áudio também.
 - **Assistente** (`pacote/assistente`): presença (ARP + ping → evento `solar_presenca`), bot do
-  Telegram (`/casa`, `/ajuda`; quem não é da casa recebe um código e os administradores são
-  avisados) e avisos (`script.solar_avisar` → porta 8126).
+  Telegram (`/status`, `/luzes`, `/cenas` com botões (a porta fica fora do bot), `/casa`, `/help`; quem não é da casa recebe um código
+  e os administradores são avisados) e avisos (`script.solar_avisar` → porta 8126). Os comandos (`comandos.mjs`) leem a
+  casa pela API REST (o cômodo de cada aparelho por um modelo, `/api/template`) e as permissões do `permissoes.json`
+  com `regras.mjs`, cópia de `src/main/regras.mjs`; o botão guarda a ação na memória (o Telegram só leva 64 bytes),
+  vale só no chat que recebeu e confere a permissão de novo ao agir.
+- **Telegram de cada morador** (`src/main/telegram.mjs`, `LigarTelegram.tsx`): o Solar gera um código de uso único
+  (10 min), guarda só o resumo (sha256) em `telegram-convites.json` na casa e mostra o link `t.me/<bot>?start=<código>`
+  com QR. A assistente recebe o `/start <código>`, confere, responde e manda o evento `solar_telegram` (resumo e chat);
+  o Solar que cuida da casa confere de novo e grava `telegram_chat` em `moradores.json` (`ligarTelegram`). A tela de
+  Moradores não muda o chat. O menu do "/" é por chat (`setMyCommands` com `scope`), só com o que o morador pode.
+- **Quem não é da casa no bot** (`pacote/assistente/telegram.mjs`, `moradorPeloBot` no `main.mjs`): a mensagem de um
+  chat privado desconhecido vira um pedido aos administradores com botões de dado fixo (`p:`, `i:`, `f:<perfil>`, que
+  sobrevivem a reinício e só valem para admin). Ignorar guarda o chat por 30 dias; permitir pede o perfil (nunca
+  admin). Fora da Visita, o bot pede login e senha e apaga a mensagem da senha (`deleteMessage`). O pedido vai ao
+  Solar em `assistente-dados/novos/<id>.json` (volume `/dados` da assistente, só do dono) e o evento
+  `solar_morador_novo` leva só o id: a central guarda os eventos, a senha não pode passar por ela. O Solar lê, apaga,
+  cria pelo `salvarMoradoresCasa` e liga o chat; se recusar, deixa `<id>.erro`. A assistente confere a cada 15 s
+  (morador criado, `.erro` ou 5 min sem resposta) e avisa a pessoa e os administradores.
 - **Licença** (`licenca.mjs`, repositório privado `solar-chaves`): chave `SOLAR-...` assinada com
   Ed25519 e uma lista pública assinada das casas cortadas, conferida a cada 6 h.
 - **Atualização**: tag `v*` → Action gera os instaladores → o Solar baixa sozinho, e ao abrir uma
@@ -99,7 +115,7 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Home Assistant como hub, Docker no WSL | Feito | A central da casa, instalada e ligada pelo Solar |
 | Presença por ARP + ping, "fora" só depois de alguns minutos | Feito (assistente) | Celular de cada morador cadastrado nas telas, não no código |
 | Avisos (`script.mordomo_avisar`: painel em casa, Telegram fora) | Parcial | `script.solar_avisar`; falta o painel |
-| Bot do Telegram com fila de envio | Parcial | `/casa`, `/ajuda`; faltam luzes, cenas, porta, visitas, tarefas, `/status` |
+| Bot do Telegram com fila de envio | Parcial | `/status`, `/luzes`, `/cenas`, `/casa`, `/help`; faltam visitas, tarefas, `/historico`, `/semana` |
 | Painel num celular na parede (React) | Parcial | Casa e Dispositivos são o painel no computador (sem clicar e segurar: cada ação tem botão); falta o celular na parede |
 | Blueprints (luzes, presença) | Feito | No pacote; todo aparelho é campo, toda integração opcional |
 | Tuya (luzes, fechadura, câmeras, pote de ração) | Parcial | Conexão pelo Solar, pote de ração e caixa de areia feitos; câmeras a fazer |

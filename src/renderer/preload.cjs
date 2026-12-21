@@ -4,10 +4,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 const CANAIS = [
   'estado', 'licenca:ler', 'licenca:conferir', 'ambiente:detectar', 'ambiente:preparar',
   'env:campos', 'env:salvar', 'env:ler', 'instalar', 'rede:procurar', 'rede:conectar', 'pilha:status', 'pilha:acao',
-  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'casa:luz', 'casa:luzes', 'casa:pet', 'casa:pets', 'casa:pet-uso', 'casa:camera-abrir', 'casa:camera-candidato', 'casa:camera-fechar', 'casa:esconder', 'casa:tempo', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso', 'permissoes:salvar',
+  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'casa:luz', 'casa:luzes', 'telegram:estado', 'telegram:convite', 'telegram:desligar', 'casa:pet', 'casa:pets', 'casa:pet-uso', 'casa:camera-abrir', 'casa:camera-candidato', 'casa:camera-fechar', 'casa:esconder', 'casa:tempo', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso', 'permissoes:salvar',
   'rotinas:ler', 'rotinas:salvar', 'rotinas:ligar', 'rotinas:salvar-minha', 'rotinas:apagar', 'integracoes:ler', 'integracoes:atualizar', 'integracoes:tuya:comecar', 'integracoes:tuya:codigo', 'integracoes:tuya:confirmar', 'integracoes:tuya:lido', 'integracoes:desconectar', 'integracoes:cancelar',
 ];
-const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'vista:pronta', 'casa:item', 'casa:recarregar', 'casa:camera', 'janela:redimensionou', 'integracao:andamento'];
+const EVENTOS = ['instalar:log', 'instalar:etapa', 'licenca:estado', 'atualizacao', 'casa:atualizando', 'casa:atualizada', 'casa:ligando', 'casa:ligada', 'casa:desligando', 'casa:entrar', 'vista:pronta', 'casa:item', 'casa:recarregar', 'casa:camera', 'janela:redimensionou', 'integracao:andamento', 'telegram:ligado'];
 
 contextBridge.exposeInMainWorld('solar', {
   plataforma: process.platform,

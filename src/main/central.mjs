@@ -6,6 +6,7 @@ import { renovarCasa } from './ha.mjs';
 import { ehDoPet, sensorDo, sensorDoPote } from './banheiro.mjs';
 import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
 import { dadosDaLuz, luzDe } from './luzes.mjs';
+import { resumoDaImpressora, vigiasDe } from './impressora.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
 const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
@@ -54,8 +55,24 @@ async function conferir() {
     conferindo = false;
   }
 }
+// Impressoras 3D (Bambu): cada entidade -> o sensor de status (o aparelho em Dispositivos) e o nome do aparelho.
+let vigiaDe = new Map();
+const nomeDaImpressora = new Map();
+const progressoDa = new Map(); // vigia -> o sensor de progresso
+// O bloco da impressora: o sensor de status com o nome do aparelho, "impressora" como tipo e a porcentagem.
+function itemDaImpressora(vigia) {
+  const e = estados.get(vigia);
+  if (!e) return null;
+  const r = resumoDaImpressora(e.state, estados.get(progressoDa.get(vigia))?.state);
+  return { ...resumo(e), dominio: 'impressora', nome: nomeDaImpressora.get(vigia) || 'Impressora 3D', estado: e.state, info: r.pct != null ? [`${r.pct}%`] : [], comodo: comodoDe.get(vigia) || '' };
+}
 function repassar(e) {
   if (e.entity_id === SENSOR_DADOS) return avisos.dados();
+  if (vigiaDe.has(e.entity_id)) {
+    const item = itemDaImpressora(vigiaDe.get(e.entity_id));
+    if (item) avisos.mudou(item);
+    return;
+  }
   const dono = donoDe.get(e.entity_id);
   if (dono && estados.get(dono)) repassar(estados.get(dono)); // bateria mudou: atualiza o cartão da porta
   if (MOSTRAR.includes(dominio(e.entity_id)) || dominio(e.entity_id) === 'person') avisos.mudou({ ...resumo(e), comodo: comodoDe.get(e.entity_id) || '' });
@@ -154,6 +171,8 @@ function abrir(url, token) {
         chamar({ type: 'subscribe_events', event_type: 'state_changed' }, 10000).catch(() => s.close());
         chamar({ type: 'subscribe_events', event_type: 'solar_telegram' }, 10000).catch(() => {}); // só admin assina: quem não é fica sem
         chamar({ type: 'subscribe_events', event_type: 'solar_morador_novo' }, 10000).catch(() => {});
+        // Aparelho que entrou ou saiu (integração nova, impressora conectada): a tela relê a casa.
+        chamar({ type: 'subscribe_events', event_type: 'entity_registry_updated' }, 10000).catch(() => {});
         vigiar();
         if (jaConectou) avisos.reconectou(); // a tela recarrega: nomes e cômodos podem ter mudado
         jaConectou = true;
@@ -162,6 +181,10 @@ function abrir(url, token) {
       if (m.type === 'event' && assinaturas.has(m.id)) return assinaturas.get(m.id)(m.event);
       if (m.type === 'event' && m.event?.event_type === 'solar_telegram') return avisos.telegram?.(m.event.data || {});
       if (m.type === 'event' && m.event?.event_type === 'solar_morador_novo') return avisos.moradorNovo?.(m.event.data || {});
+      if (m.type === 'event' && m.event?.event_type === 'entity_registry_updated') {
+        if (['create', 'remove'].includes(m.event.data?.action)) registroMudou();
+        return;
+      }
       if (m.type === 'event' && m.event?.event_type === 'state_changed') {
         const novo = m.event.data.new_state;
         if (!novo) return;
@@ -176,6 +199,16 @@ function abrir(url, token) {
       }
     };
   });
+}
+
+// Uma integração cria dezenas de entidades de uma vez: espera a leva acabar (3 s sem novidade) e avisa uma vez só.
+let registroTimer = null;
+function registroMudou() {
+  clearTimeout(registroTimer);
+  registroTimer = setTimeout(() => {
+    registroGuardado = null;
+    avisos.reconectou();
+  }, 3000);
 }
 
 const dominio = (entityId) => entityId.split('.')[0];
@@ -234,6 +267,14 @@ export async function painel() {
   const nomeDoAparelho = new Map(aparelhos.map((d) => [d.id, d.name_by_user || d.name || '']));
   sensoresDe.clear();
   donoDe.clear();
+  vigiaDe = vigiasDe(registro);
+  nomeDaImpressora.clear();
+  progressoDa.clear();
+  for (const r of registro) {
+    const v = vigiaDe.get(r.entity_id);
+    if (v === r.entity_id) nomeDaImpressora.set(v, nomeDoAparelho.get(r.device_id) || 'Impressora 3D');
+    if (v && String(r.unique_id).endsWith('_print_progress')) progressoDa.set(v, r.entity_id);
+  }
   for (const r of registro) {
     if (dominio(r.entity_id) !== 'lock' || !r.device_id) continue;
     const prefixo = nomeDoAparelho.get(r.device_id);
@@ -250,6 +291,20 @@ export async function painel() {
     const dom = dominio(e.entity_id);
     if (dom === 'person') {
       moradores.push({ id: e.entity_id, nome: e.attributes?.friendly_name || e.entity_id, emCasa: e.state === 'home' });
+      continue;
+    }
+    // Impressora 3D: um aparelho só (o sensor de status); o resto dela fica na página da impressora.
+    if (vigiaDe.has(e.entity_id)) {
+      if (vigiaDe.get(e.entity_id) !== e.entity_id) continue;
+      const r = porEntidade.get(e.entity_id);
+      if (r?.hidden_by) {
+        if (r.hidden_by === 'user') escondidos.push({ id: e.entity_id, nome: nomeDaImpressora.get(e.entity_id), dominio: 'impressora' });
+        continue;
+      }
+      const area = r?.area_id || (r?.device_id && areaDoAparelho.get(r.device_id)) || '';
+      comodoDe.set(e.entity_id, comodos.has(area) ? area : '');
+      const item = itemDaImpressora(e.entity_id);
+      if (item) (comodos.get(area) || outros).itens.push(item);
       continue;
     }
     if (!MOSTRAR.includes(dom)) continue;
@@ -459,6 +514,29 @@ export async function tempo() {
   };
 }
 
+// As impressoras 3D (página Impressora 3D): o registro e os aparelhos da central, guardados por 1 minuto (a tela
+// pergunta a cada poucos segundos); os valores vêm dos estados, que chegam sozinhos.
+let registroGuardado = null; // { em, registro, aparelhos }
+export async function impressoras(montar) {
+  await conectar();
+  if (!registroGuardado || Date.now() - registroGuardado.em > 60e3) {
+    const [registro, aparelhos] = await Promise.all([chamar({ type: 'config/entity_registry/list' }), chamar({ type: 'config/device_registry/list' })]);
+    registroGuardado = { em: Date.now(), registro, aparelhos: new Map(aparelhos.map((d) => [d.id, d])) };
+  }
+  return montar(registroGuardado.registro, (id) => (id ? estados.get(id) : null), (id) => registroGuardado.aparelhos.get(id));
+}
+// Uma foto da câmera (a da Bambu A1 manda só fotos): a central assina o caminho por 30 s e a foto vem por ele, sem
+// passar o acesso adiante. Devolve "data:image/jpeg;base64,...".
+export async function fotoDaCamera(entityId) {
+  await conectar();
+  if (!/^camera\.[a-z0-9_]+$/.test(String(entityId))) throw new Error('Câmera desconhecida.');
+  const { path: caminho } = await chamar({ type: 'auth/sign_path', path: `/api/camera_proxy/${entityId}`, expires: 30 });
+  const r = await fetch(lerConfig().haUrl + caminho, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`a câmera respondeu ${r.status}`);
+  const tipo = r.headers.get('content-type') || 'image/jpeg';
+  return `data:${tipo.split(';')[0]};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
+}
+
 // O logbook da central (página Histórico): as entradas dos últimos `dias` e, para escrever as frases, o nome e a
 // device_class de cada entidade (o logbook pelo WebSocket não manda o nome das mudanças de estado).
 export async function logbook(dias) {
@@ -481,6 +559,8 @@ export async function lugarDaCasa() {
 
 // Toque num aparelho: o comando certo para cada tipo.
 export const comodoDoAparelho = (entityId) => comodoDe.get(entityId) || '';
+// A entidade de uma impressora responde pela permissão do aparelho (o sensor de status); as outras, por si.
+export const aparelhoDaEntidade = (entityId) => vigiaDe.get(entityId) || entityId;
 
 // quer: true liga, false desliga (o que a tela pediu); sem ele, inverte.
 export async function comando(entityId, quer) {
@@ -495,6 +575,7 @@ export async function comando(entityId, quer) {
     : dom === 'media_player' ? 'media_play_pause'
     : dom === 'vacuum' ? (estado === 'cleaning' ? 'return_to_base' : 'start')
     : dom === 'climate' ? (estado === 'off' ? 'turn_on' : 'turn_off')
+    : dom === 'button' ? 'press'
     : null;
   if (!servico) throw new Error('Este aparelho só mostra informação.');
   if (dom === 'lock' && soNaPorta().has(entityId)) throw new Error('Esta fechadura só abre na própria porta.');

@@ -765,6 +765,113 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(r.find((x) => x.texto.startsWith('Porta'))?.tipo === 'porta' && r[0].em === Date.parse('2026-12-21T12:13:00Z') && hi.acontecimentos(entradas, info, Date.parse('2026-12-21T12:10:00Z')).length === 3, 'histórico: o tipo para o filtro e o corte dos 7 dias');
 }
 
+// 26. Impressora 3D (src/main/impressora.mjs): as Bambu Lab achadas pelo registro da central, sem nome fixo.
+{
+  const im = await import(new URL('../src/main/impressora.mjs', import.meta.url));
+  const S = 'SERIE01';
+  const r = (entity_id, unique_id, device_id = 'dev1') => ({ entity_id, unique_id, device_id, platform: 'bambu_lab' });
+  const registro = [
+    r('sensor.x_status', `${S}_print_status`),
+    r('sensor.x_progresso', `${S}_print_progress`),
+    r('sensor.x_resta', `${S}_remaining_time`),
+    r('sensor.x_fim', `${S}_end_time`),
+    r('sensor.x_camada', `${S}_current_layer`),
+    r('sensor.x_camadas', `${S}_total_layers`),
+    r('sensor.x_fase', `${S}_stage`),
+    r('sensor.x_tarefa', `${S}_subtask_name`),
+    r('sensor.x_bico', `${S}_nozzle_temp`),
+    r('sensor.x_bico_alvo', `${S}_target_nozzle_temp`),
+    r('binary_sensor.x_online', `${S}_online`),
+    r('light.x_luz', `${S}_chamber_light`),
+    r('camera.x_camera', `${S}_camera`),
+    r('button.x_pausar', `${S}_pause`),
+    r('button.x_parar', `${S}_stop`),
+    r('sensor.ams_b2', `A1_${S}_AMS_AMS9_tray_2`, 'dev2'),
+    r('sensor.ams_b1', `A1_${S}_AMS_AMS9_tray_1`, 'dev2'),
+    { entity_id: 'sensor.outra', unique_id: `${S}_print_status`, platform: 'outra' },
+  ];
+  const E = {
+    'sensor.x_status': { state: 'running' },
+    'sensor.x_progresso': { state: '42' },
+    'sensor.x_resta': { state: '1.5', attributes: { unit_of_measurement: 'h' } },
+    'sensor.x_fim': { state: '2026-12-21T18:30:00+00:00' },
+    'sensor.x_camada': { state: '120' },
+    'sensor.x_camadas': { state: '300' },
+    'sensor.x_fase': { state: 'heatbed_preheating' },
+    'sensor.x_tarefa': { state: 'suporte_de_fone(2)' },
+    'sensor.x_bico': { state: '219.6' },
+    'sensor.x_bico_alvo': { state: '220' },
+    'binary_sensor.x_online': { state: 'on' },
+    'light.x_luz': { state: 'off' },
+    'button.x_pausar': { state: 'unknown' },
+    'button.x_parar': { state: 'unavailable' },
+    'sensor.ams_b1': { state: 'Bambu PLA Basic', attributes: { name: 'Bambu PLA Basic', type: 'PLA', color: '#FF0000FF', active: true, remain: 80 } },
+    'sensor.ams_b2': { state: 'Empty', attributes: { empty: true } },
+  };
+  const [i, outra] = im.impressorasDe(registro, (id) => E[id] || null, (id) => (id === 'dev1' ? { name: 'A1 da oficina' } : id === 'dev2' ? { name: `N2S_${S}_AMS_2` } : null));
+  ok(!outra && i.nome === 'A1 da oficina' && i.ativa && i.progresso === 42 && i.restaMin === 90 && i.camada === 120 && i.camadas === 300 && i.peca === 'suporte de fone' && i.fase === 'Pré-aquecimento da mesa térmica' && i.bico === 219.6 && i.bicoAlvo === 220 && i.online && i.fim === Date.parse('2026-12-21T18:30:00Z'), 'impressora: acha pela plataforma e lê os valores pelo fim do unique_id', i);
+  ok(i.camera === 'camera.x_camera' && i.luz?.id === 'light.x_luz' && !i.luz.acesa && i.botoes.pausar === 'button.x_pausar' && i.botoes.parar === null && i.vigia === 'sensor.x_status', 'impressora: câmera, luz e só os botões disponíveis', { luz: i.luz, botoes: i.botoes });
+  ok(i.bandejas.length === 2 && i.bandejas[0].n === 1 && i.bandejas[0].nome === 'PLA Basic' && i.bandejas[0].cor === '#FF0000' && i.bandejas[0].ativa && i.bandejas[0].resta === 80 && i.bandejas[1].vazia, 'impressora: bandejas do AMS em ordem, com a cor e a vazia', i.bandejas);
+  ok(i.bandejas.map((b) => b.posicao).join() === 'B1,B2' && im.posicaoDaBandeja(1, 3) === 'A3' && im.posicaoDaBandeja(128, 1) === 'HT-A', 'impressora: posição das bandejas como no visor (AMS 2 = B)', i.bandejas.map((b) => b.posicao));
+  const [semNome] = im.impressorasDe(registro, (id) => E[id] || null, () => null);
+  ok(semNome.bandejas.map((b) => b.posicao).join() === 'A1,A2', 'impressora: sem o nome do AMS, a ordem dá a letra');
+  ok(im.impressorasDe([], () => null).length === 0 && im.nomeDaPeca('peca_x(3).gcode') === 'peca x', 'impressora: sem Bambu, lista vazia; nome da peça limpo');
+}
+
+// 27. Conectar impressora Bambu Lab (src/main/integracoes.mjs): o fluxo LAN da central, com uma central de mentira.
+{
+  const integ = await import(new URL('../src/main/integracoes.mjs', import.meta.url));
+  const certos = { ip: ' 10.0.0.9 ', serie: 'ab12 cd34ef', codigo: 'x1y2z3w4' };
+  ok(JSON.stringify(integ.dadosDaBambu(certos)) === JSON.stringify({ host: '10.0.0.9', serial: 'AB12CD34EF', access_code: 'x1y2z3w4' }), 'bambu: limpa o IP e põe o número de série em maiúsculas');
+  const recusa = (d) => { try { integ.dadosDaBambu(d); return false; } catch { return true; } };
+  ok(recusa({ ...certos, ip: '' }) && recusa({ ...certos, serie: 'ab-12' }) && recusa({ ...certos, codigo: 'a b' }), 'bambu: recusa campo vazio ou com símbolo');
+  const original = globalThis.fetch;
+  const central = (fim) => {
+    const pedidos = [];
+    globalThis.fetch = async (u, o) => {
+      const corpo = o.body ? JSON.parse(o.body) : null;
+      pedidos.push({ caminho: String(u).replace(/^.*\/api\//, ''), metodo: o.method, corpo });
+      let r = {};
+      if (o.method === 'POST' && corpo?.handler === 'bambu_lab') r = { flow_id: 'f1', type: 'form', step_id: 'user' };
+      else if (corpo?.printer_mode === 'lan') r = { flow_id: 'f1', type: 'form', step_id: 'Lan' };
+      else if (corpo?.access_code) r = fim;
+      return new Response(JSON.stringify(r), { status: 200 });
+    };
+    return pedidos;
+  };
+  try {
+    let p = central({ type: 'create_entry', title: 'AB12CD34EF' });
+    const r1 = await integ.bambuConectar('http://central', 't', certos);
+    const lan = p.find((x) => x.corpo?.access_code)?.corpo;
+    ok(r1.ok && r1.nova && lan.host === '10.0.0.9' && lan.serial === 'AB12CD34EF' && lan.advanced && !p.some((x) => x.metodo === 'DELETE'), 'bambu: escolhe a rede local e manda os dados', lan && { ...lan, access_code: '(oculto)' });
+    p = central({ type: 'abort', reason: 'already_configured_updated' });
+    const r2 = await integ.bambuConectar('http://central', 't', certos);
+    ok(r2.ok && r2.nova === false, 'bambu: impressora já conectada só atualiza');
+    p = central({ type: 'form', step_id: 'Lan', errors: { base: 'cannot_connect_local_access_denied' } });
+    const r3 = await integ.bambuConectar('http://central', 't', certos);
+    ok(!r3.ok && /código de acesso/.test(r3.mensagem) && !r3.mensagem.includes('x1y2z3w4') && p.some((x) => x.metodo === 'DELETE' && x.caminho.endsWith('flow/f1')), 'bambu: erro em português, sem o código, e fecha o fluxo', r3);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+// 28. Impressoras Bambu na rede (src/main/bambu-rede.mjs): o anúncio SSDP vira IP, número de série, modelo e nome.
+{
+  const { lerAnuncioBambu, enderecosDaRede, serieDoCertificado } = await import(new URL('../src/main/bambu-rede.mjs', import.meta.url));
+  const anuncio = 'NOTIFY * HTTP/1.1\r\nHOST: 239.255.255.250:1990\r\nServer: UPnP/1.0\r\nLocation: 10.0.0.9\r\nNT: urn:bambulab-com:device:3dprinter:1\r\nUSN: serie01abc\r\nDevModel.bambu.com: N2S\r\nDevName.bambu.com: A1 da oficina\r\n\r\n';
+  const p = lerAnuncioBambu(anuncio, '10.0.0.1');
+  ok(p?.ip === '10.0.0.9' && p.serie === 'SERIE01ABC' && p.modelo === 'A1' && p.nome === 'A1 da oficina', 'bambu na rede: lê o anúncio da impressora', p);
+  ok(lerAnuncioBambu('NOTIFY * HTTP/1.1\r\nNT: upnp:rootdevice\r\nUSN: uuid:roteador\r\n', '10.0.0.1') === null && lerAnuncioBambu(anuncio.replace('Location: 10.0.0.9', 'Location: http://x'), '10.0.0.7').ip === '10.0.0.7', 'bambu na rede: ignora outros aparelhos e usa o IP de quem mandou');
+  const placas = {
+    'Wi-Fi': [{ family: 'IPv4', address: '192.168.7.20', cidr: '192.168.7.20/24', internal: false }],
+    'vEthernet (WSL)': [{ family: 'IPv4', address: '172.20.0.1', cidr: '172.20.0.1/20', internal: false }],
+    lo: [{ family: 'IPv4', address: '127.0.0.1', cidr: '127.0.0.1/8', internal: true }],
+  };
+  const ends = enderecosDaRede(placas);
+  ok(ends.length === 253 && ends[0] === '192.168.7.1' && ends.at(-1) === '192.168.7.254' && !ends.includes('192.168.7.20'), 'bambu na rede: varre só a rede de verdade, sem o próprio endereço', ends.length);
+  ok(serieDoCertificado({ subject: { CN: '01s00x000000001' }, issuer: { CN: 'BBL CA' } }) === '01S00X000000001' && serieDoCertificado({ subject: { CN: 'mqtt.exemplo.com' }, issuer: { CN: 'X' } }) === '' && serieDoCertificado({ subject: { CN: 'ROTEADOR123' }, issuer: { O: 'Outra' } }) === '', 'bambu na rede: número de série pelo certificado, só da Bambu');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

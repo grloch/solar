@@ -9,6 +9,7 @@ import { comWebSocket } from './ha.mjs';
 // Componentes de fora do HA, com versão fixa (testada). Vão para homeassistant/custom_components.
 const COMPONENTES = {
   xtend_tuya: { versao: 'v4.5.5', url: 'https://github.com/azerty9971/xtend_tuya/archive/refs/tags/v4.5.5.tar.gz' },
+  bambu_lab: { versao: 'v3.0.1', url: 'https://github.com/greghesp/ha-bambulab/archive/refs/tags/v3.0.1.tar.gz' },
 };
 
 // Instala (ou atualiza) o componente na pasta da casa. Devolve true quando mudou algo (a central
@@ -205,6 +206,58 @@ export async function cancelarFluxo(url, token, fluxo) {
   tokens.delete(fluxo);
   await api(url, token, `config/config_entries/flow/${fluxo}`, null, 'DELETE').catch(() => {});
 }
+
+// ---------- Bambu Lab (impressoras 3D, em modo LAN) ----------
+// Uma conexão por impressora: o IP, o número de série e o código de acesso, que a própria impressora mostra
+// (no visor: Configurações › Rede, "LAN only" e "Access code"). O código vai só para a central; o Solar não guarda.
+const ERROS_BAMBU = {
+  cannot_connect_local_timeout: 'a impressora não respondeu nesse endereço. Confira o IP e se ela está ligada e na mesma rede',
+  cannot_connect_local_access_denied: 'a impressora recusou o código de acesso. Confira o código no visor (ele muda quando a impressora reinicia a rede)',
+  cannot_connect_local_incorrect_serial: 'o número de série não é desta impressora',
+  cannot_connect_local_incorrect_address: 'a impressora recusou a conexão nesse endereço. Confira o IP',
+  cannot_connect_local_address_unreachable: 'não deu para chegar nesse endereço. Confira o IP',
+  cannot_connect_local_unknown: 'a impressora não aceitou a conexão',
+};
+export function dadosDaBambu({ ip, serie, codigo } = {}) {
+  const host = String(ip || '').trim();
+  const serial = String(serie || '').trim().toUpperCase().replace(/\s+/g, '');
+  const access = String(codigo || '').trim();
+  if (!/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i.test(host)) throw new Error('Escreva o endereço (IP) da impressora, como aparece no visor dela.');
+  if (!/^[A-Z0-9]{8,20}$/.test(serial)) throw new Error('O número de série tem só letras e números (no visor ou na etiqueta da impressora).');
+  if (!/^[A-Za-z0-9]{4,16}$/.test(access)) throw new Error('O código de acesso tem só letras e números (no visor da impressora).');
+  return { host, serial, access_code: access };
+}
+// Liga uma impressora: abre o fluxo, escolhe "na rede local" e manda os dados. Erro no passo: fecha o fluxo.
+export async function bambuConectar(url, token, pedido) {
+  const d = dadosDaBambu(pedido);
+  let r = await api(url, token, 'config/config_entries/flow', { handler: 'bambu_lab', show_advanced_options: false });
+  const fluxo = r.flow_id;
+  try {
+    // `final`: não adianta tentar de novo (a central já está de pé e respondeu).
+    if (r.type === 'abort') throw Object.assign(new Error(`A central não começou a conexão (${r.reason}).`), { final: true });
+    if (r.step_id === 'user') r = await api(url, token, `config/config_entries/flow/${fluxo}`, { printer_mode: 'lan' });
+    if (r.step_id !== 'Lan') throw Object.assign(new Error(`Passo inesperado da central: ${r.step_id || r.type}.`), { final: true });
+    r = await api(url, token, `config/config_entries/flow/${fluxo}`, {
+      ...d,
+      print_cache_count: '100',
+      print_cache_max_mb: '500',
+      timelapse_cache_count: '1',
+      usage_hours: '0',
+      advanced: { disable_ssl_verify: false, enable_firmware_update: false, register_cards: false },
+    });
+    if (r.type === 'create_entry') return { ok: true, nova: true };
+    if (r.type === 'abort' && r.reason === 'already_configured_updated') return { ok: true, nova: false };
+    if (r.type === 'abort') return { ok: false, mensagem: `A central parou a conexão (${r.reason}).` };
+    const erro = r.errors?.base;
+    await cancelarFluxo(url, token, fluxo);
+    return { ok: false, mensagem: `Não conectou: ${ERROS_BAMBU[erro] || erro || 'a central não terminou a conexão'}.` };
+  } catch (e) {
+    if (fluxo) await cancelarFluxo(url, token, fluxo);
+    throw e;
+  }
+}
+// As conexões de impressora (a integração também cria contas do MakerWorld e do estoque de filamento: ficam fora).
+export const bambuImpressoras = async (url, token) => (await entradas(url, token, 'bambu_lab')).filter((e) => !/^(makerworld|filament_inventory)/i.test(String(e.unique_id || '')));
 
 // ---------- Identificadores pelo nome do aparelho ----------
 // A central cria o identificador a partir do nome da conta (light.fulano_gmail_com_2) quando o aparelho

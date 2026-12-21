@@ -53,6 +53,8 @@ const TEXTOS: Record<string, Record<string, string>> = {
   media_player: { playing: 'Tocando', paused: 'Pausado', idle: 'Parado', off: 'Desligado', on: 'Ligado' },
   vacuum: { cleaning: 'Limpando', docked: 'Na base', returning: 'Voltando', idle: 'Parado', paused: 'Pausado' },
 };
+// O status das impressoras 3D (o mesmo de src/main/impressora.mjs).
+export const ESTADO_IMPRESSORA: Record<string, string> = { running: 'imprimindo', prepare: 'preparando', pause: 'pausada', finish: 'terminou', failed: 'falhou', idle: 'parada', slicing: 'fatiando', init: 'iniciando', offline: 'desligada' };
 export const ABERTURAS = ['door', 'window', 'opening', 'garage_door'];
 export const ACIONAVEIS = ['light', 'switch', 'fan', 'input_boolean', 'scene', 'script', 'cover', 'lock', 'media_player', 'vacuum', 'climate', 'pote', 'caixa'];
 export const PETS = ['pote', 'caixa']; // os comandos ficam na página do aparelho
@@ -62,6 +64,7 @@ export function textoEstado(i: Item): string {
   if (!i.disponivel) return 'Sem resposta';
   if (i.dominio === 'pote') return i.pet?.refeicao ? `Última refeição ${quandoFoi(i.pet.refeicao.em)}` : 'Sem refeição registrada';
   if (i.dominio === 'caixa') return i.pet?.alarmes?.[0] || ESTADO_CAIXA[i.estado] || i.estado;
+  if (i.dominio === 'impressora') return `${(ESTADO_IMPRESSORA[i.estado] || i.estado).replace(/^./, (c) => c.toUpperCase())}${i.info?.[0] ? ` · ${i.info[0]}` : ''}`;
   const on = i.estado === 'on';
   if (i.dominio === 'light') return on ? 'Acesa' : 'Apagada';
   if (LIGA_DESLIGA.includes(i.dominio)) return on ? 'Ligado' : 'Desligado';
@@ -77,10 +80,10 @@ export function textoEstado(i: Item): string {
   return TEXTOS[i.dominio]?.[i.estado] || i.estado;
 }
 
-export const ligado = (i: Item) => i.disponivel && ['on', 'open', 'unlocked', 'playing', 'cleaning', 'limpando', 'gato'].includes(i.estado) && !['binary_sensor', 'sensor'].includes(i.dominio);
+export const ligado = (i: Item) => i.disponivel && ['on', 'open', 'unlocked', 'playing', 'cleaning', 'limpando', 'gato', 'running', 'prepare'].includes(i.estado) && !['binary_sensor', 'sensor'].includes(i.dominio);
 export const podeComandar = (i: Item) => ACIONAVEIS.includes(i.dominio) && i.disponivel && i.nivel !== 'ver' && !i.naPorta;
 
-const ICONE_DO_TIPO: Record<string, NomeIcone> = { light: 'lampada', switch: 'tomada', input_boolean: 'tomada', fan: 'vento', climate: 'vento', lock: 'cadeado', cover: 'porta', media_player: 'som', vacuum: 'robo', scene: 'play', script: 'play', pote: 'comida', caixa: 'pata' };
+const ICONE_DO_TIPO: Record<string, NomeIcone> = { light: 'lampada', switch: 'tomada', input_boolean: 'tomada', fan: 'vento', climate: 'vento', lock: 'cadeado', cover: 'porta', media_player: 'som', vacuum: 'robo', scene: 'play', script: 'play', pote: 'comida', caixa: 'pata', impressora: 'impressora' };
 export const iconeDe = (i: { dominio: string; classe?: string }): NomeIcone =>
   i.classe === 'battery' ? 'bateria' : ABERTURAS.includes(i.classe || '') ? 'porta' : ICONE_DO_TIPO[i.dominio] || 'sensor';
 

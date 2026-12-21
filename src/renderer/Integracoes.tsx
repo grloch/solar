@@ -1,5 +1,5 @@
-// Integrações: as marcas de aparelhos ligadas à central, pelo Solar. Por enquanto a Tuya; cada marca é um
-// cartão com o estado e o botão de conectar.
+// Integrações: as marcas de aparelhos ligadas à central, pelo Solar (Tuya e impressoras Bambu Lab); cada marca é
+// um cartão com o estado e o botão de conectar.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
 import { chamar, limparErro, useEvento, useMensagem, type Resposta } from './solar';
@@ -133,18 +133,95 @@ function ConectarTuya({ fechar }: { fechar: (aviso?: string, tipo?: string) => v
   );
 }
 
+// Liga uma impressora Bambu Lab pela rede local: IP, número de série e código de acesso, todos no visor dela.
+interface Achada {
+  ip: string;
+  serie: string;
+  modelo: string;
+  nome: string;
+  conectada: boolean;
+}
+function ConectarBambu({ fechar }: { fechar: (aviso?: string, tipo?: string) => void }) {
+  const [dados, setDados] = useState({ ip: '', serie: '', codigo: '' });
+  const [achadas, setAchadas] = useState<Achada[] | null>(null);
+  // Ao abrir, procura as impressoras que se anunciam na rede: escolher uma preenche o IP e o número de série.
+  const procurar = useCallback(async () => {
+    setAchadas(null);
+    const r = await chamar<Resposta & { impressoras: Achada[] }>('integracoes:bambu:procurar').catch(() => null);
+    const lista = r?.ok ? r.impressoras : [];
+    setAchadas(lista);
+    const livres = lista.filter((p) => !p.conectada);
+    if (livres.length === 1) setDados((d) => (d.ip || d.serie ? d : { ...d, ip: livres[0].ip, serie: livres[0].serie }));
+  }, []);
+  useEffect(() => void procurar(), [procurar]);
+  const [enviando, setEnviando] = useState(false);
+  const [msg, avisar] = useMensagem();
+  const aberto = useRef(false); // só mostra o andamento da conexão desta janela
+  useEvento<string>('integracao:andamento', (t) => aberto.current && avisar(t));
+  const mudar = (campo: keyof typeof dados) => (e: { target: { value: string } }) => setDados((d) => ({ ...d, [campo]: e.target.value }));
+  const conectar = async () => {
+    if (!dados.ip.trim() || !dados.serie.trim() || !dados.codigo.trim()) return avisar('Preencha os três campos.', 'erro');
+    setEnviando(true);
+    aberto.current = true;
+    avisar('Preparando a central (na primeira impressora ela reinicia, cerca de 1 minuto)...');
+    type Ligou = Resposta & { nova?: boolean };
+    const r = await chamar<Ligou>('integracoes:bambu:conectar', dados).catch((e): Ligou => ({ ok: false, mensagem: limparErro(e) }));
+    aberto.current = false;
+    setEnviando(false);
+    if (r.ok) return fechar(r.nova === false ? 'Essa impressora já estava conectada: os dados foram atualizados.' : 'Impressora conectada! Ela aparece em Dispositivos (pode levar um minuto).', 'ok');
+    avisar(r.mensagem, 'erro');
+  };
+  return (
+    <section className="perfil-cartao" id="bambu-assistente">
+      <h3>Conectar uma impressora Bambu Lab</h3>
+      <p>A impressora precisa estar ligada e na mesma rede da casa. O Solar procura as impressoras na rede e traz o IP e o número de série; o <b>código de acesso</b> só aparece no visor. Se precisar achar tudo à mão, está no visor, em <b>Configurações</b> (a engrenagem): o <b>IP</b> e o <b>código de acesso</b> ficam em <b>WLAN</b> (ou <b>Rede</b>), e o <b>número de série</b> em <b>Dispositivo</b> (também está na etiqueta atrás da impressora).</p>
+      <p className="sub">A conexão é pela rede local, sem conta da Bambu. Nos firmwares mais novos, a impressora pode recusar a conexão ou os comandos (pausar, parar, luz) se o <b>modo LAN</b> e o <b>modo de desenvolvedor</b> não estiverem ligados no visor. Se o roteador trocar o IP da impressora, conecte de novo com o IP novo (vale reservar um IP para ela no roteador).</p>
+      <div className="bambu-achadas">
+        {achadas === null ? <Carregando texto="Procurando impressoras na rede (alguns segundos)..." /> : (
+          <>
+            <p className="perfil-rotulo">{achadas.length ? 'Achadas na rede: escolha uma para preencher o IP e o número de série' : 'Nenhuma impressora se anunciou na rede. Confira se ela está ligada e na mesma rede, ou preencha à mão.'}</p>
+            {achadas.map((p) => {
+              const escolhida = dados.serie.trim().toUpperCase() === p.serie;
+              return (
+                <button key={p.serie} className={`bambu-achada ${escolhida ? 'ativo' : ''}`} disabled={enviando} aria-pressed={escolhida} onClick={() => setDados((d) => ({ ...d, ip: p.ip, serie: p.serie }))}>
+                  <b>{p.nome || p.modelo || 'Impressora'}</b>
+                  <small>{[p.modelo, p.ip, p.serie].filter(Boolean).join(' · ')}{p.conectada ? ' · já conectada' : ''}</small>
+                </button>
+              );
+            })}
+            <button className="bambu-procurar" disabled={enviando} onClick={procurar}>Procurar de novo</button>
+          </>
+        )}
+      </div>
+      <div className="grade">
+        <label>IP da impressora<input id="bambu-ip" placeholder="Ex.: 192.168.0.50" value={dados.ip} onChange={mudar('ip')} disabled={enviando} spellCheck={false} /></label>
+        <label>Número de série<input id="bambu-serie" placeholder="Letras e números" value={dados.serie} onChange={mudar('serie')} disabled={enviando} spellCheck={false} /></label>
+        <label>Código de acesso<input id="bambu-codigo" autoFocus type="password" autoComplete="off" placeholder="8 letras e números" value={dados.codigo} onChange={mudar('codigo')} disabled={enviando} onKeyDown={(e) => e.key === 'Enter' && conectar()} /><small>Fica só na central; o Solar não guarda.</small></label>
+      </div>
+      <Msg m={msg} />
+      <div className="acoes esquerda">
+        <button className="primario" disabled={enviando} onClick={conectar}>{enviando ? 'Conectando...' : 'Conectar'}</button>
+        <button disabled={enviando} onClick={() => fechar()}>Cancelar</button>
+      </div>
+    </section>
+  );
+}
+
 export default function Integracoes({ visivel, abriu }: { visivel: boolean; abriu: (nome: string) => void }) {
   const [contas, setContas] = useState<Conta[] | null>(null);
-  const [conectando, conectar] = useState(false);
-  const noMenu = visivel && conectando ? 'Conectar Tuya' : '';
+  const [impressoras, setImpressoras] = useState<Conta[]>([]);
+  const [conectando, conectar] = useState<false | 'tuya' | 'bambu'>(false);
+  const noMenu = visivel && conectando ? (conectando === 'tuya' ? 'Conectar Tuya' : 'Conectar impressora') : '';
   useEffect(() => abriu(noMenu), [noMenu, abriu]);
   const [mudancas, setMudancas] = useState<Mudancas | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [msg, avisar] = useMensagem();
   const carregar = useCallback(async () => {
-    const r = await chamar<Resposta & { tuya: { contas: Conta[] } }>('integracoes:ler').catch((e) => ({ ok: false, mensagem: limparErro(e), tuya: { contas: [] } }));
+    type Lido = Resposta & { tuya: { contas: Conta[] }; bambu?: { impressoras: Conta[] } };
+    const r = await chamar<Lido>('integracoes:ler').catch((e): Lido => ({ ok: false, mensagem: limparErro(e), tuya: { contas: [] } }));
     if (!r.ok) return avisar(r.mensagem, 'aviso');
     setContas(r.tuya.contas);
+    setImpressoras(r.bambu?.impressoras || []);
   }, [avisar]);
   const buscando = useRef(false);
   useEffect(() => {
@@ -153,14 +230,17 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
     carregar();
   }, [visivel, carregar, avisar]);
 
-  const desconectar = async (c: Conta) => {
-    if (!confirm(`Desconectar a conta "${c.nome || 'conta'}" da Tuya? Os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.`)) return;
+  const desconectar = async (c: Conta, impressora = false) => {
+    const pergunta = impressora
+      ? `Desconectar a impressora "${c.nome || 'impressora'}"? Ela some do Solar (nada muda na impressora). Dá para conectar de novo depois.`
+      : `Desconectar a conta "${c.nome || 'conta'}" da Tuya? Os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.`;
+    if (!confirm(pergunta)) return;
     setOcupado(true);
     avisar('Desconectando...');
     const r = await chamar('integracoes:desconectar', c.id);
     await carregar();
     setOcupado(false);
-    avisar(r.ok ? 'Tuya desconectada.' : r.mensagem, r.ok ? 'ok' : 'erro');
+    avisar(r.ok ? (impressora ? 'Impressora desconectada.' : 'Tuya desconectada.') : r.mensagem, r.ok ? 'ok' : 'erro');
   };
   // O que entrou, mudou de nome ou saiu da conta desde a última busca.
   const procurar = async () => {
@@ -182,8 +262,10 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
       {(contas || msg.texto) && <Topo><h2>Integrações</h2>
       <p className="sub">Ligue os aparelhos de cada marca à casa. Depois de conectados, eles aparecem em Dispositivos.</p></Topo>}
       <Msg m={msg} />
-      {conectando ? (
+      {conectando === 'tuya' ? (
         <ConectarTuya fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />
+      ) : conectando === 'bambu' ? (
+        <ConectarBambu fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />
       ) : contas && (
         <>
           <section className="perfil-cartao">
@@ -195,11 +277,23 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
             })}
             {!tem && <p className="integ-estado">Não conectada</p>}
             <div className="acoes esquerda">
-              <button id="tuya-comecar" className={tem ? '' : 'primario'} disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar(true); }}>{tem ? 'Conectar outra conta' : 'Conectar'}</button>
+              <button id="tuya-comecar" className={tem ? '' : 'primario'} disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar('tuya'); }}>{tem ? 'Conectar outra conta' : 'Conectar'}</button>
               {tem && <button id="integ-atualizar" disabled={ocupado} onClick={procurar}>Procurar mudanças</button>}
             </div>
           </section>
-          <section className="perfil-cartao"><h3>Xiaomi e impressora 3D Bambu Lab</h3><p className="sub">Em breve.</p></section>
+          <section className="perfil-cartao" id="integ-bambu">
+            <h3>Impressoras 3D Bambu Lab</h3>
+            <p className="sub">Câmera, andamento da impressão, temperaturas, filamentos do AMS, luz e os botões de pausar e parar. Pode conectar quantas impressoras quiser; cada uma vira um aparelho em Dispositivos, e quem a vê segue as permissões.</p>
+            {impressoras.map((c) => {
+              const ok = c.estado === 'loaded';
+              return <div key={c.id} className="integ-conta"><span className={`integ-estado ${ok ? 'ok' : ''}`}>Conectada: {c.nome || 'impressora'}{!ok && ' (com problema)'}</span><button disabled={ocupado} onClick={() => desconectar(c, true)}>Desconectar</button></div>;
+            })}
+            {!impressoras.length && <p className="integ-estado">Nenhuma impressora conectada</p>}
+            <div className="acoes esquerda">
+              <button id="bambu-comecar" className={impressoras.length ? '' : 'primario'} disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar('bambu'); }}>{impressoras.length ? 'Conectar outra impressora' : 'Conectar uma impressora'}</button>
+            </div>
+          </section>
+          <section className="perfil-cartao"><h3>Xiaomi</h3><p className="sub">Em breve.</p></section>
         </>
       )}
       {mudancas && (

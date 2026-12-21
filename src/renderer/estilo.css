@@ -89,12 +89,20 @@ summary { cursor: pointer; }
 .mancha.azul { top: -24vmax; left: -22vmax; width: 70vmax; height: 70vmax; background: radial-gradient(closest-side, rgba(45, 90, 190, 0.42), rgba(45, 90, 190, 0.16) 55%, transparent); }
 .mancha.violeta { top: -26vmax; left: 34vmax; width: 60vmax; height: 60vmax; background: radial-gradient(closest-side, rgba(110, 60, 180, 0.3), rgba(110, 60, 180, 0.11) 55%, transparent); }
 .mancha.verde { bottom: -32vmax; right: -20vmax; width: 80vmax; height: 80vmax; background: radial-gradient(closest-side, rgba(20, 130, 130, 0.3), rgba(20, 130, 130, 0.11) 55%, transparent); }
-.lateral { width: 210px; flex: none; background: rgba(13, 13, 13, 0.35); padding: calc(var(--barra) - 8px) 10px 16px; display: flex; flex-direction: column; gap: 4px; }
+.lateral { width: 210px; flex: none; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; background: rgba(13, 13, 13, 0.35); padding: calc(var(--barra) - 8px) 10px 16px; display: flex; flex-direction: column; gap: 4px; }
 .marca { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; font-weight: 600; font-size: 15px; }
 .aba { text-align: left; border: none; border-radius: 8px; background: transparent; color: var(--apagado); padding: 10px 12px; }
 .aba-grupo { display: contents; }
 .aba:hover { color: var(--texto); }
 .aba.ativa { background: rgba(255, 255, 255, 0.1); color: var(--texto); }
+/* Grupo com submenu: o nome abre a tela; a seta ao lado abre e fecha o grupo. */
+.aba-linha { display: flex; align-items: center; gap: 2px; }
+.aba-linha > .aba, .aba-linha > [data-aba] { flex: 1; min-width: 0; }
+.aba-seta { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--apagado); }
+.submenu .aba-seta { width: 24px; height: 24px; padding: 0; }
+.aba-seta:hover { color: var(--texto); background: rgba(255, 255, 255, 0.08); }
+.aba-seta > span { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-1px) rotate(-45deg); transition: transform 0.2s ease; }
+.aba-seta.aberta > span { transform: translateY(-2px) rotate(45deg); }
 /* Submenu de uma aba, na lateral, logo abaixo dela. */
 .submenu { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.16); }
 .submenu button { text-align: left; border: none; border-radius: 8px; background: transparent; color: var(--apagado); padding: 7px 10px; font-size: 13px; }
@@ -802,3 +810,62 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255,
 .historico-hora { flex: none; width: 44px; color: var(--apagado); font-size: 13px; font-variant-numeric: tabular-nums; }
 .historico-texto { min-width: 0; }
 .historico-item.discreto .historico-texto { color: var(--apagado); }
+/* Impressora 3D: a câmera e o andamento lado a lado (um embaixo do outro em tela estreita), os valores e o AMS. */
+.impressora { min-width: 0; }
+.impressora-nome { margin: 0 0 12px; }
+.impressora-topo { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+.impressora-camera { aspect-ratio: 16 / 11; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: var(--painel); }
+.impressora-camera img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.impressora-andamento p { margin: 0 0 8px; }
+.impressora-status { font-size: 13px; color: var(--apagado); text-transform: uppercase; letter-spacing: 0.06em; }
+.impressora-status.running, .impressora-status.prepare { color: var(--ok); }
+.impressora-status.pause { color: var(--aviso); }
+.impressora-status.failed { color: var(--erro); }
+.impressora-peca { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.impressora-linha-pct { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.impressora-pct { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.impressora-barra { height: 8px; margin: 6px 0 12px; border-radius: 4px; background: var(--painel2); overflow: hidden; }
+.impressora-barra > div { height: 100%; border-radius: 4px; background: var(--ok); transition: width 0.6s ease; }
+.impressora-barra.pausada > div { background: var(--aviso); }
+.impressora-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+.impressora-luz { display: inline-flex; align-items: center; gap: 8px; }
+.impressora-luz.acesa { border-color: var(--sol); color: var(--sol); }
+.impressora-valores { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 22px 0; }
+.impressora-valores > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--painel); }
+.impressora-valores span { font-size: 12px; color: var(--apagado); }
+.impressora-valores b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.impressora-valores small { font-size: 12px; font-weight: 400; color: var(--apagado); }
+.impressora-ams h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.impressora-bandejas { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.impressora-bandeja { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; background: var(--painel); }
+.impressora-bandeja.ativa { border-color: var(--sol); }
+.impressora-bandeja.vazia { opacity: 0.6; }
+.impressora-cor { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px dashed var(--borda); }
+.impressora-cor[style] { border: 2px solid rgba(255, 255, 255, 0.15); }
+.impressora-filamento { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.impressora-filamento b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .impressora-topo { grid-template-columns: minmax(0, 1fr); } }
+
+/* Integrações: impressoras Bambu achadas na rede */
+.bambu-achadas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 4px; }
+.bambu-achadas > .perfil-rotulo { flex-basis: 100%; margin: 0; }
+.bambu-achada { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border-radius: 10px; padding: 8px 14px; }
+.bambu-achada small { color: var(--apagado); font-weight: 400; }
+.bambu-achada.ativo { outline: 2px solid var(--sol); }
+
+/* Impressora no detalhe do aparelho (Dispositivos): resumo com a câmera pequena */
+.impressora-resumo { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; margin: 8px 0 24px; padding: 16px; border: 1px solid var(--borda); border-radius: 12px; background: var(--painel); }
+.impressora-resumo .impressora-camera { background: var(--painel2); }
+.impressora-resumo .impressora-peca { font-size: 18px; }
+.impressora-resumo .impressora-pct { font-size: 32px; }
+.impressora-resumo .impressora-barra { background: var(--painel2); }
+.impressora-resumo-valores { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 14px 0 16px; }
+.impressora-resumo-valores > div { display: flex; flex-direction: column; gap: 2px; }
+.impressora-resumo-valores dt { font-size: 12px; color: var(--apagado); }
+.impressora-resumo-valores dd { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.impressora-cor.mini { width: 14px; height: 14px; border-width: 1px; }
+@media (max-width: 760px) { .impressora-resumo { grid-template-columns: 1fr; } }
+.impressora-ams-topo { display: flex; align-items: baseline; gap: 16px; }
+.impressora-rotulo { flex: none; min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--apagado); }
+.impressora-bandeja.ativa .impressora-rotulo { color: var(--sol); }
+.impressora-rotulo-campo { flex: none; width: 52px; padding: 4px 6px; }

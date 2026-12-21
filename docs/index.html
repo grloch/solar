@@ -209,7 +209,16 @@
   <p><i>Procurar mudanças</i>, no cartão da marca, relê os aparelhos e as cenas no app e mostra o que foi adicionado,
     mudou de nome ou foi excluído desde a última busca.</p>
   <p><i>Desconectar</i>, no cartão da marca, tira a conta da central: os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.</p>
-  <p>Xiaomi e a impressora Bambu Lab vêm a seguir.</p>
+  <h3>Impressoras 3D Bambu Lab</h3>
+  <p>Em Integrações, <i>Conectar uma impressora</i> procura as Bambu Lab na rede e traz o IP e o número de série de cada uma;
+    escolha a impressora e digite o <b>código de acesso</b>, que só aparece no visor dela (Configurações › WLAN). A conexão é
+    pela rede local, sem conta da Bambu. Se a busca não achar (impressora desligada, outra rede), os três dados estão no
+    visor: o IP e o código em WLAN, o número de série em Dispositivo. Nos firmwares mais novos, pode ser preciso ligar o
+    modo LAN e o modo de desenvolvedor no visor para a central aceitar a conexão e os comandos.</p>
+  <p>Dá para conectar quantas impressoras quiser. Cada uma vira um aparelho em Dispositivos (tipo <i>Impressoras 3D</i> nas
+    permissões); quem pode ver o aparelho vê a página Impressora 3D dele (câmera, andamento, temperaturas e AMS), e quem pode
+    controlar tem a luz, pausar, continuar e parar. No AMS, cada bandeja mostra o número do visor (A1 a A4, B1...); quem controla pode trocar em <i>Editar números</i>. O item Impressora 3D, em Casa, só aparece para quem vê alguma impressora. Se o roteador trocar o IP da impressora, conecte de novo com o IP novo.</p>
+  <p>Xiaomi vem a seguir.</p>
 
   <h2 id="assistente">Assistente</h2>
   <p>A assistente é a parte da casa que fala com as pessoas. Ela liga junto com a casa e usa o que estiver
@@ -369,6 +378,8 @@
     <li>Visitas e hóspedes pelo bot (/visita, /hospede, /visitas): link para a pessoa usar o bot até o fim do prazo, com luzes, Wi-Fi e recado, e as rotinas de casa vazia contando com ela (2026-12-20)</li>
     <li>Prévia das páginas do mordomo no Solar (Hoje, Agenda, Tempo, Compras, Séries e filmes, Histórico, Impressora 3D); as do painel na parede ficam para ele (2026-12-20)</li>
     <li>Página Hoje: compromissos do dia, tarefas do Todoist (criar, editar, prazo, concluir) com lembretes pelo Telegram e o que pede atenção (2026-12-21)</li>
+    <li>Impressora 3D: câmera, andamento, temperaturas e AMS das Bambu Lab da central, com luz, pausar e parar (2026-12-21)</li>
+    <li>Integrações: impressoras Bambu Lab pela rede local, achadas na rede com o número de série; cada uma vira um aparelho, visto conforme as permissões (2026-12-21)</li>
     <li>Histórico da casa, só para administradores: os últimos 7 dias, dia a dia, com filtro (2026-12-21)</li>
     <li>Séries e filmes: as séries acompanhadas pelo TMDB (episódio de hoje, onde assistir, novidades) e as sessões dos cinemas perto de casa, com o horário levando à compra (2026-12-21)</li>
     <li>Página do Tempo: agora, as próximas 24 horas num gráfico (temperatura, vento e chuva), os próximos dias e o calendário de 30 dias; o local do tempo se escolhe em Meu perfil (2026-12-20)</li>

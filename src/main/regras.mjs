@@ -13,6 +13,7 @@ export const TIPOS = [
   { id: 'midia', nome: 'Som e TV', dominios: ['media_player'] },
   { id: 'aspiradores', nome: 'Aspiradores', dominios: ['vacuum'] },
   { id: 'pets', nome: 'Pets (pote de ração e caixa de areia)', dominios: ['pote', 'caixa'] },
+  { id: 'impressoras', nome: 'Impressoras 3D', dominios: ['impressora'] },
   { id: 'sensores', nome: 'Sensores', dominios: ['sensor', 'binary_sensor'] },
   { id: 'cenas', nome: 'Cenas e rotinas', dominios: ['scene', 'script'] },
   { id: 'luzes', nome: 'Luzes', dominios: ['light'] },

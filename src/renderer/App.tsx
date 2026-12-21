@@ -7,8 +7,9 @@ import PaginaTempo from './tempo/PaginaTempo';
 import PaginaHoje from './hoje/PaginaHoje';
 import PaginaSeries from './series/PaginaSeries';
 import PaginaHistorico from './historico/PaginaHistorico';
+import PaginaImpressora from './impressora/PaginaImpressora';
 import { definirQuem } from './agenda/dados';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
 import Casa from './casa/Casa';
 import Dispositivos from './casa/Dispositivos';
@@ -63,6 +64,22 @@ const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['sobre'
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
 const ehSubaba = (aba: string) => SUBABAS.some(([id]) => id === aba);
 
+// Um item do menu lateral com submenu: o nome abre a tela (e expande o grupo, se estava fechado); a seta ao lado só
+// abre e fecha o grupo, sem trocar de tela.
+function Grupo({ nome, aberto, mudar, children, botao }: { nome: string; aberto: boolean; mudar: (aberto: boolean) => void; children: React.ReactNode; botao: React.ReactElement }) {
+  return (
+    <>
+      <div className="aba-linha">
+        {botao}
+        <button className={`aba-seta ${aberto ? 'aberta' : ''}`} aria-expanded={aberto} aria-label={`${aberto ? 'Fechar' : 'Abrir'} ${nome}`} title={aberto ? 'Fechar' : 'Abrir'} onClick={() => mudar(!aberto)}>
+          <span aria-hidden="true" />
+        </button>
+      </div>
+      {aberto && children}
+    </>
+  );
+}
+
 interface Faixa {
   texto: string;
   tipo: string;
@@ -74,6 +91,17 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const sessao = config.sessao!;
   definirQuem(sessao.moradorId || sessao.nome); // o ajuste da agenda é de cada pessoa
   const admin = sessao.perfil === 'admin';
+  // Sublinks de Casa: os só de administrador e os que pedem um aparelho (Impressora 3D só com impressora à vista).
+  // Acompanha só a lista dos domínios presentes (texto), para não redesenhar a cada mudança de estado.
+  const dominios = useSyncExternalStore(casa.assinar, () => [...new Set([...casa.itens.values(), ...casa.escondidos].map((i) => i.dominio))].sort().join(' '));
+  const sublinks = NO_PC.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)));
+  // As impressoras que a pessoa vê (id do aparelho e nome): com mais de uma, cada uma vira um sublink da Impressora 3D.
+  const listaImpressoras = useSyncExternalStore(casa.assinar, () =>
+    JSON.stringify([...casa.itens.values(), ...casa.escondidos].filter((i) => i.dominio === 'impressora').map((i) => [i.id, i.nome]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))),
+  );
+  const impressoras = JSON.parse(listaImpressoras) as [string, string][];
+  const [impressora, setImpressora] = useState<string | null>(null);
+  const impressoraAberta = impressoras.some(([id]) => id === impressora) ? impressora : impressoras[0]?.[0] ?? null;
   const daqui = (id: string) => config.destino?.tipo !== 'rede' || !SO_NA_CASA.includes(id);
   const [aba, setAba] = useState('casa');
   const [volta, setVolta] = useState(0); // clicou de novo na aba aberta: a tela volta para o começo dela
@@ -82,6 +110,23 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const [abertas, setAbertas] = useState<string[]>([]); // telas que continuam vivas depois de abertas
   const [onde, setOnde] = useState(''); // a subpágina aberta (uma rotina, um perfil), para mostrar no menu
   const sub = ehSubaba(aba);
+  // Grupos do menu abertos ou fechados à mão (guardado neste computador). Sem escolha: a Casa fica aberta, e os
+  // outros só enquanto a pessoa está neles.
+  const [expandidos, setExpandidos] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('menu.abertos') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const expandir = (id: string, aberto: boolean) =>
+    setExpandidos((e) => {
+      const novo = { ...e, [id]: aberto };
+      localStorage.setItem('menu.abertos', JSON.stringify(novo));
+      return novo;
+    });
+  const padrao: Record<string, boolean> = { casa: true, perfis: aba === 'perfis', avancado: sub, impressora: aba === 'm:impressora' };
+  const aberto = (id: string) => expandidos[id] ?? padrao[id] ?? false;
   const daCasa = aba === 'casa' || aba === 'dispositivos' || aba === 'm:hoje'; // a Hoje usa a casa (o que pede atenção)
 
   const abrir = (id: string) => {
@@ -106,25 +151,54 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       <Fundo />
       <nav className="lateral">
         <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || 'Solar'}</span></div>
-        {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => (
-          <div key={id} className="aba-grupo">
-            <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => abrir(id === 'avancado' && sub ? aba : id)}>{nome}</button>
-            {['dispositivos', 'rotinas', 'integracoes'].includes(id) && aba === id && aqui && <div className="submenu">{aqui}</div>}
-            {id === 'perfis' && aba === 'perfis' && (
-              <div className="submenu">
-                {([['perfis', 'Perfis'], ['permissoes', 'Permissões']] as [PermAba, string][]).map(([p, n]) => (
-                  <div key={p} className="aba-grupo">
-                    <button data-perm-aba={p} className={permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); setVolta((v) => v + 1); }}>{n}</button>
-                    {permAba === p && aqui && <div className="submenu">{aqui}</div>}
+        {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => {
+          const botao = <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => { abrir(id === 'avancado' && sub ? aba : id); if (['casa', 'perfis', 'avancado'].includes(id)) expandir(id, true); }}>{nome}</button>;
+          return (
+            <div key={id} className="aba-grupo">
+              {id === 'casa' ? (
+                // As páginas do mordomo (mordomo/paginas.ts): sublinks de Casa (id "m:<página>").
+                <Grupo nome={nome} aberto={aberto('casa')} mudar={(a) => expandir('casa', a)} botao={botao}>
+                  <div className="submenu">
+                    {sublinks.map((p) => {
+                      const link = <button data-aba={`m:${p.id}`} className={aba === `m:${p.id}` ? 'ativa' : ''} onClick={() => { abrir(`m:${p.id}`); if (p.id === 'impressora') expandir('impressora', true); }}>{p.nome}</button>;
+                      return (
+                        <div key={p.id} className="aba-grupo">
+                          {p.id === 'impressora' && impressoras.length > 1 ? (
+                            <Grupo nome={p.nome} aberto={aberto('impressora')} mudar={(a) => expandir('impressora', a)} botao={link}>
+                              <div className="submenu">
+                                {impressoras.map(([vigia, nomeDela]) => <button key={vigia} data-impressora={vigia} className={aba === 'm:impressora' && vigia === impressoraAberta ? 'ativa' : ''} aria-current={aba === 'm:impressora' && vigia === impressoraAberta ? 'page' : undefined} onClick={() => { setImpressora(vigia); abrir('m:impressora'); }}>{nomeDela}</button>)}
+                              </div>
+                            </Grupo>
+                          ) : link}
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
-            )}
-            {/* As páginas do mordomo (mordomo/paginas.ts): sublinks de Casa, sempre à vista (id "m:<página>"). */}
-            {id === 'casa' && <div className="submenu">{NO_PC.filter((p) => admin || !p.soAdmin).map((p) => <button key={p.id} data-aba={`m:${p.id}`} className={aba === `m:${p.id}` ? 'ativa' : ''} onClick={() => abrir(`m:${p.id}`)}>{p.nome}</button>)}</div>}
-            {id === 'avancado' && sub && <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>}
-          </div>
-        ))}
+                </Grupo>
+              ) : id === 'perfis' ? (
+                <Grupo nome={nome} aberto={aberto('perfis')} mudar={(a) => expandir('perfis', a)} botao={botao}>
+                  <div className="submenu">
+                    {([['perfis', 'Perfis'], ['permissoes', 'Permissões']] as [PermAba, string][]).map(([p, n]) => (
+                      <div key={p} className="aba-grupo">
+                        <button data-perm-aba={p} className={aba === 'perfis' && permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); if (aba === 'perfis') setVolta((v) => v + 1); else abrir('perfis'); }}>{n}</button>
+                        {aba === 'perfis' && permAba === p && aqui && <div className="submenu">{aqui}</div>}
+                      </div>
+                    ))}
+                  </div>
+                </Grupo>
+              ) : id === 'avancado' ? (
+                <Grupo nome={nome} aberto={aberto('avancado')} mudar={(a) => expandir('avancado', a)} botao={botao}>
+                  <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>
+                </Grupo>
+              ) : (
+                <>
+                  {botao}
+                  {['dispositivos', 'rotinas', 'integracoes'].includes(id) && aba === id && aqui && <div className="submenu">{aqui}</div>}
+                </>
+              )}
+            </div>
+          );
+        })}
         <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
       </nav>
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
@@ -135,10 +209,11 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
         {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
         {aba === 'm:historico' && admin && <PaginaHistorico />}
-        {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} />}
+        {aba === 'm:impressora' && <PaginaImpressora vigia={impressoraAberta} />}
+        {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

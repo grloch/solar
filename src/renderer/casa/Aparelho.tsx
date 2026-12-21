@@ -6,9 +6,10 @@ import Acesso, { ROTULO, type Nivel } from './Acesso';
 import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
 import ComandosPet from './ComandosPet';
+import { ResumoImpressora } from '../impressora/PaginaImpressora';
 import { useCasa } from './loja';
 
-export default function Aparelho({ item, voltar, ajustarLuz }: { item: Item; voltar: () => void; ajustarLuz: () => void }) {
+export default function Aparelho({ item, voltar, ajustarLuz, irImpressora }: { item: Item; voltar: () => void; ajustarLuz: () => void; irImpressora?: (id: string) => void }) {
   const casa = useCasa();
   const i = casa.visto(item);
   const pet = PETS.includes(i.dominio);
@@ -42,6 +43,7 @@ export default function Aparelho({ item, voltar, ajustarLuz }: { item: Item; vol
       </Topo>
       <Msg m={casa.msg} />
       {pet && <ComandosPet id={i.id} />}
+      {i.dominio === 'impressora' && <ResumoImpressora vigia={i.id} abrir={irImpressora && (() => irImpressora(i.id))} />}
       {!pet && casa.admin && <Acesso item={item} />}
       {!casa.admin && <p className="sub">O seu acesso: {ROTULO[i.nivel as Nivel]?.toLowerCase()}.</p>}
     </div>

@@ -19,6 +19,7 @@ import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda
 import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
 import * as historico from './historico.mjs';
+import { impressorasDe } from './impressora.mjs';
 import * as todoist from './todoist.mjs';
 import * as lembretes from './lembretes.mjs';
 import * as series from './series.mjs';
@@ -30,12 +31,17 @@ import { definirLocal, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
+import { procurarBambu } from './bambu-rede.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 
 const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
 // casa ao sair (ele fecha e abre a cada arquivo salvo de src/main).
 const DEV = process.env.SOLAR_DEV === '1';
+// Só no modo dev, para testar várias impressoras com uma: SOLAR_COPIA_IMPRESSORA=1 mostra uma cópia de cada, só
+// para ver (os comandos dela nunca chegam à impressora de verdade). Nada é gravado na central.
+const COPIA_IMPRESSORA = DEV && process.env.SOLAR_COPIA_IMPRESSORA === '1';
+const copiaDe = (x) => ({ ...x, id: `${x.id}#copia`, nome: `${x.nome} (cópia)`, nivel: 'ver' });
 const ICONE = DEV ? 'icone-dev.png' : 'icone.png'; // no dev, um eclipse: dá para ver qual Solar é qual
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 // Rodando do código (npm start, scripts de teste): a versão é a do package.json, não a do Electron (com a
@@ -843,7 +849,9 @@ ipcMain.handle('casa:painel', async () => {
     const painel = await painelDaCasa();
     const { p, eu } = await contexto();
     const admin = eu?.perfil === 'admin';
-    return { ok: true, admin, rede: rede.ehRede(lerConfig()), moradores: painel.moradores, comodos: comNivel(painel.comodos, p, eu), escondidos: admin ? painel.escondidos : [] };
+    let comodos = comNivel(painel.comodos, p, eu);
+    if (COPIA_IMPRESSORA) comodos = comodos.map((c) => ({ ...c, itens: c.itens.flatMap((i) => (i.dominio === 'impressora' ? [i, copiaDe(i)] : [i])) }));
+    return { ok: true, admin, rede: rede.ehRede(lerConfig()), moradores: painel.moradores, comodos, escondidos: admin ? painel.escondidos : [] };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -853,7 +861,10 @@ function comandoDeAparelho(canal, fn) {
   ipcMain.handle(canal, async (_e, entityId, ...resto) => {
     try {
       const { p, eu } = await contexto();
-      if (nivel(p, eu, { id: entityId, comodo: pets.comodo(entityId) ?? central.comodoDoAparelho(entityId) }) !== 'controlar')
+      // A luz e os botões de uma impressora 3D seguem a permissão da impressora (o aparelho em Dispositivos).
+      const aparelho = central.aparelhoDaEntidade(entityId);
+      const item = aparelho !== entityId ? { id: aparelho, comodo: central.comodoDoAparelho(aparelho), dominio: 'impressora' } : { id: entityId, comodo: pets.comodo(entityId) ?? central.comodoDoAparelho(entityId) };
+      if (nivel(p, eu, item) !== 'controlar')
         return { ok: false, mensagem: 'Você não tem permissão para comandar este aparelho.' };
       await fn(entityId, ...resto);
       return { ok: true };
@@ -985,6 +996,52 @@ soAdmin('historico:ler', async (_e, { forcar = false } = {}) => {
     return { ok: false, mensagem: e.message };
   }
 });
+// Impressora 3D: as Bambu Lab da central, com o nível de quem usa (quem não vê o sensor de status não vê a
+// impressora). Os comandos (luz, pausar, continuar, parar) vão por casa:comando, que confere a permissão.
+const nivelDaImpressora = (p, eu, i) => nivel(p, eu, { id: i.vigia, comodo: central.comodoDoAparelho(i.vigia), dominio: 'impressora' });
+ipcMain.handle('impressora:ler', async () => {
+  try {
+    const { p, eu } = await contexto();
+    const lista = await central.impressoras(impressorasDe);
+    const rotulos = lerConfig()?.rotulosAms || {};
+    const impressoras = lista
+      .map((i) => ({ ...i, nivel: nivelDaImpressora(p, eu, i), bandejas: i.bandejas.map((b) => ({ ...b, rotulo: rotulos[b.id] || b.posicao, editado: Boolean(rotulos[b.id]) })) }))
+      .filter((i) => i.nivel !== 'oculto');
+    if (COPIA_IMPRESSORA) impressoras.push(...impressoras.map((i) => ({ ...copiaDe(i), vigia: `${i.vigia}#copia`, luz: null, botoes: { pausar: null, continuar: null, parar: null } })));
+    return { ok: true, impressoras };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Os números das bandejas do AMS, trocados por quem controla a impressora (vazio volta ao automático).
+ipcMain.handle('impressora:rotulos', async (_e, vigia, novos) => {
+  try {
+    const { p, eu } = await contexto();
+    const i = (await central.impressoras(impressorasDe)).find((x) => x.vigia === vigia);
+    if (!i || nivelDaImpressora(p, eu, i) !== 'controlar') return { ok: false, mensagem: 'Só quem controla a impressora muda os números.' };
+    const rotulos = { ...(lerConfig()?.rotulosAms || {}) };
+    for (const b of i.bandejas) {
+      if (!(b.id in (novos || {}))) continue;
+      const t = String(novos[b.id] ?? '').trim().slice(0, 12);
+      if (t && t !== b.posicao) rotulos[b.id] = t;
+      else delete rotulos[b.id];
+    }
+    salvarConfig({ rotulosAms: rotulos });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('impressora:foto', async (_e, entityId) => {
+  try {
+    const { p, eu } = await contexto();
+    const i = (await central.impressoras(impressorasDe)).find((x) => x.camera === entityId);
+    if (!i || nivelDaImpressora(p, eu, i) === 'oculto') return { ok: false, mensagem: 'Câmera desconhecida.' };
+    return { ok: true, foto: await central.fotoDaCamera(entityId) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 // Cinemas perto de quem usa (o local do tempo, ou o da casa): sessões do Ingresso.com, com o link do checkout. Não
 // precisa de segredo nenhum, então funciona também no Solar conectado pela rede.
 let cinema = null;
@@ -1100,7 +1157,9 @@ soAdmin('integracoes:ler', comErro(async () => {
   const { url, token } = await acessoAdmin();
   const tuya = await integ.entradas(url, token, 'xtend_tuya').catch(() => []);
   if (tuya.length) integ.renomearPeloAparelho(url, token).catch(() => {});
-  return { ok: true, tuya: { contas: tuya.map((e) => ({ id: e.entry_id, nome: e.title, estado: e.state })) } };
+  const bambu = await integ.bambuImpressoras(url, token).catch(() => []);
+  const resumo = (e) => ({ id: e.entry_id, nome: e.title, estado: e.state });
+  return { ok: true, tuya: { contas: tuya.map(resumo) }, bambu: { impressoras: bambu.map(resumo) } };
 }));
 // Procurar mudanças: relê os aparelhos na marca e diz o que entrou, mudou de nome ou saiu desde a última busca.
 let procurando = false;
@@ -1173,11 +1232,48 @@ soAdmin('integracoes:tuya:confirmar', comErro(async (_e, fluxo) => {
   }
   return r;
 }));
+// Bambu Lab: as impressoras que se anunciam na rede (IP, número de série, modelo e nome), marcando as já conectadas.
+soAdmin('integracoes:bambu:procurar', comErro(async () => {
+  const { url, token } = await acessoAdmin();
+  const [achadas, ligadas] = await Promise.all([procurarBambu(), integ.bambuImpressoras(url, token).catch(() => [])]);
+  const ja = new Set(ligadas.flatMap((e) => [e.unique_id, e.title]).filter(Boolean).map((x) => String(x).toUpperCase()));
+  return { ok: true, impressoras: achadas.map((p) => ({ ...p, conectada: ja.has(p.serie) })).sort((a, b) => a.serie.localeCompare(b.serie)) };
+}));
+// Bambu Lab: uma impressora por vez, pela rede local. Instala o componente (a central reinicia na primeira vez),
+// espera a central voltar e manda o IP, o número de série e o código de acesso.
+soAdmin('integracoes:bambu:conectar', comErro(async (_e, pedido) => {
+  integ.dadosDaBambu(pedido); // confere antes de reiniciar qualquer coisa
+  const { c } = await acessoAdmin();
+  const mudou = await integ.garantirComponente(c.destino, 'bambu_lab', (t) => enviar('integracao:andamento', t.trim()));
+  if (mudou) {
+    enviar('integracao:andamento', 'Reiniciando a central para carregar as impressoras Bambu Lab (cerca de 1 minuto)...');
+    central.desconectar();
+    await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
+  }
+  enviar('integracao:andamento', 'Conectando na impressora...');
+  let ultimo = null;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const { url, token } = await acessoAdmin();
+      const r = await integ.bambuConectar(url, token, pedido);
+      if (r.ok) {
+        await espera(5000);
+        central.desconectar(); // Dispositivos relê com a impressora nova
+      }
+      return r;
+    } catch (e) {
+      if (e.final) throw e;
+      ultimo = e;
+      await espera(5000);
+    }
+  }
+  throw ultimo || new Error('A central não respondeu.');
+}));
 soAdmin('integracoes:tuya:lido', comErro(async (_e, fluxo) => ({ ok: true, lido: await integ.tuyaLido(fluxo) })));
 soAdmin('integracoes:desconectar', comErro(async (_e, id) => {
   const { url, token } = await acessoAdmin();
   // Só entradas das integrações que o Solar cuida.
-  const minhas = await integ.entradas(url, token, 'xtend_tuya');
+  const minhas = [...(await integ.entradas(url, token, 'xtend_tuya')), ...(await integ.bambuImpressoras(url, token).catch(() => []))];
   if (!minhas.some((e) => e.entry_id === id)) throw new Error('Essa conexão não é do Solar.');
   await integ.removerEntrada(url, token, id);
   central.desconectar(); // a tela Casa relê sem os aparelhos

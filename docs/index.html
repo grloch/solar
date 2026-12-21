@@ -258,6 +258,11 @@
     <tr><td>Avisos</td><td>As rotinas da central avisam pelo script <i>Avisar pela assistente</i>
       (<code>script.solar_avisar</code>: texto e para quem, que pode ser <code>admins</code>, <code>todos</code> ou um
       morador). A criança chegando ou saindo avisa os administradores.</td></tr>
+    <tr><td>Bot próprio</td><td>Quem quiser um assistente só seu cria um bot no @BotFather, cola o token em
+      <i>Meu perfil</i>, <i>Bot próprio</i>, e manda /start para ele. Esse bot atende só o dono, com o nome do mordomo
+      dele, e sabe o mesmo que o bot da casa (dentro das permissões). Depois da primeira conversa, os avisos daquele
+      morador saem por ele; se o bot falhar, voltam pelo bot da casa. O Telegram precisa estar ligado antes, pelo link
+      do bot da casa.</td></tr>
   </table>
   <div class="nota">Um bot do Telegram só pode ser usado por um programa de cada vez. Se o token já é usado por
     outro sistema, crie um bot novo para o Solar no @BotFather. No Mac, a presença ainda não funciona (o Docker do
@@ -396,6 +401,7 @@
     <li>Meu perfil para cada morador: nome, senha, Telegram, as próprias chaves (como a do TMDB) e as permissões (2026-12-20)</li>
     <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
+    <li>Bot próprio de cada morador: atende só o dono, com o nome do mordomo dele, e os avisos dele passam a sair por ele (2026-12-21)</li>
     <li>Bot da casa com status, luzes e cenas em botões, respeitando as permissões de cada morador (2026-12-20)</li>
     <li>Pote de ração: última e próxima refeição, gráfico de refeições (7 dias a 2 anos) e avisos de pote sem servir e de problema ao entregar a comida (2026-12-20)</li>
     <li>Modo de desenvolvimento que recarrega sozinho ao salvar, e a documentação do projeto para quem desenvolve (2026-12-20)</li>
@@ -404,7 +410,7 @@
   <h3>Próximo (em ordem)</h3>
   <ol>
     <li><b>Assistente no pacote</b>: presença, bot da casa (com luzes, cenas, status e visitas) e avisos já vêm no
-      pacote; faltam o bot próprio de cada morador e o painel na parede.</li>
+      pacote; falta o painel na parede.</li>
     <li><b>Perfis na assistente</b>: o bot já respeita o perfil (a criança só comanda o que pode); falta o painel.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>

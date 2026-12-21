@@ -921,6 +921,15 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(recusa(() => co.servicoDaAcao('marcar', {})) && recusa(() => co.servicoDaAcao('outra')), 'compras: pedido sem item ou desconhecido é recusado');
 }
 
+// 31. Bot próprio de cada morador: só tokens com cara de token, sem repetir o da casa nem o de outro morador.
+{
+  const { tokensProprios } = await import(new URL('../pacote/assistente/telegram.mjs', import.meta.url));
+  const t = (n) => `${n}:${'x'.repeat(35)}`;
+  const lista = [{ id: 'a', t: t(11111) }, { id: 'b', t: t(22222) }, { id: 'c', t: t(11111) }, { id: 'd', t: 'qualquer-coisa' }, { id: 'e', t: t(99999) }, { id: 'f', t: '' }];
+  const r = tokensProprios(lista, (m) => m.t, t(99999));
+  ok(r.get('a') === t(11111) && r.get('b') === t(22222) && r.size === 2, 'bot próprio: repetido, o da casa e token inválido ficam de fora');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

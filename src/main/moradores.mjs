@@ -58,7 +58,7 @@ export const CAMPOS_MORADOR = [
   { chave: 'assistente', rotulo: 'Nome do mordomo dele', ajuda: 'Em branco, usa o nome da assistente da casa.' },
   // Não se digita: liga-se pelo link de uso único (telegram.mjs). A tela mostra se está ligado.
   { chave: 'telegram_chat', rotulo: 'Telegram', ajuda: 'Para onde vão os avisos dele e de onde ele fala com o bot.', env: 'TELEGRAM_CHAT', vinculo: true },
-  { chave: 'telegram_token', rotulo: 'Bot próprio (opcional)', ajuda: 'Token de um bot só dele; em branco, usa o bot da casa.', segredo: true },
+  { chave: 'telegram_token', rotulo: 'Bot próprio (opcional)', ajuda: 'Token de um bot só dele (crie no @BotFather e mande /start para ele); em branco, usa o bot da casa. Não use um bot que já roda em outro programa.', segredo: true },
   { chave: 'agendas', rotulo: 'Agendas (links .ics, um por linha)', multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
   { chave: 'todoist_token', rotulo: 'Token do Todoist', segredo: true, env: 'TODOIST_TOKEN' },
   { chave: 'gmail_usuario', rotulo: 'Gmail', env: 'GMAIL_USUARIO' },

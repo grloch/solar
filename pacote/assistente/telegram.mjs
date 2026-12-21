@@ -5,15 +5,25 @@
 // /visita (visitas.mjs). Cada um vê no menu só os comandos que pode usar.
 //
 // Os avisos saem por uma fila: sem internet, guarda e tenta de novo (a fila vive na memória).
+//
+// Bot próprio: um morador pode pôr o token de um bot só dele (Meu perfil, "Bot próprio"). A assistente ouve esse bot
+// também; ele atende só o dono, com o nome do mordomo dele, e os avisos do morador passam a sair por ele depois que o
+// dono falar com ele uma vez (antes, ou se falhar, pelo bot da casa). Cada mensagem é tratada "dentro" do bot por onde
+// chegou (noBot), e a resposta sai pelo mesmo bot. O token nunca vai para o registro.
 import crypto from 'node:crypto';
-import { moradores, destinatarios, quemEstaEmCasa, registrar, ha, lerJson, lerDados, gravarDados, apagarDados, admins, ASSISTENTE, CASA } from './casa.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { moradores, destinatarios, quemEstaEmCasa, registrar, ha, lerJson, lerDados, gravarDados, apagarDados, admins, segredosDe, ASSISTENTE, CASA } from './casa.mjs';
 import { permissoesDe } from './regras.mjs';
 import { agir, anotar, casaDo, mostrar, oQuePode } from './comandos.mjs';
 import * as visitas from './visitas.mjs';
 
 const TOKEN = process.env.TELEGRAM_TOKEN || '';
 // TELEGRAM_API: outro endereço da API (testes com um Telegram falso).
-const API = `${process.env.TELEGRAM_API || 'https://api.telegram.org'}/bot${TOKEN}/`;
+const apiDe = (token) => `${process.env.TELEGRAM_API || 'https://api.telegram.org'}/bot${token}/`;
+// O bot por onde a mensagem de agora chegou: { token, dono } (dono: o morador do bot próprio; vazio no da casa).
+const noBot = new AsyncLocalStorage();
+const tokenAtual = () => noBot.getStore()?.token || TOKEN;
+const donoAtual = () => noBot.getStore()?.dono || '';
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Comandos do bot: geram o menu do "/" e o /help (o /ajuda também vale).
@@ -50,8 +60,9 @@ async function comandosDoConvidado(c) {
 // Comandos que mostram uma parte da casa (comandos.mjs), e as palavras que também chamam cada um.
 const MOSTRAR = { '/status': 'status', status: 'status', 'relatório': 'status', relatorio: 'status', '/luzes': 'luzes', luzes: 'luzes', '/cenas': 'cenas', cenas: 'cenas', '/compras': 'compras', compras: 'compras' };
 
-async function chamar(metodo, corpo) {
-  const r = await fetch(API + metodo, {
+async function chamar(metodo, corpo, token = tokenAtual()) {
+  if (!token) throw Object.assign(new Error(`${metodo}: sem bot`), { definitivo: true });
+  const r = await fetch(apiDe(token) + metodo, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(corpo || {}),
@@ -61,24 +72,30 @@ async function chamar(metodo, corpo) {
   if (!j.ok) {
     const e = new Error(`${metodo}: ${j.description}`);
     e.definitivo = r.status >= 400 && r.status < 500 && r.status !== 429;
+    e.conflito = r.status === 409; // outro programa já ouve este bot
     throw e;
   }
   return j.result;
 }
 
 // ---------- Fila de envio ----------
-const fila = []; // { chat, texto }
+const fila = []; // { chat, texto, token }
 let enviando = false;
 async function esvaziar() {
-  if (enviando || !TOKEN) return;
+  if (enviando) return;
   enviando = true;
   try {
     while (fila.length) {
+      const item = fila[0];
       try {
-        await chamar('sendMessage', { chat_id: fila[0].chat, text: fila[0].texto });
+        await chamar('sendMessage', { chat_id: item.chat, text: item.texto }, item.token);
       } catch (e) {
         if (!e.definitivo) throw e;
-        registrar('telegram: aviso descartado:', e.message); // chat errado etc.: tentar de novo não resolve
+        if (item.token !== TOKEN && TOKEN) {
+          // O bot próprio não conseguiu (o dono bloqueou, token trocado): volta a usar o da casa.
+          proprioFalhou(item.token);
+          fila.push({ ...item, token: TOKEN });
+        } else registrar('telegram: aviso descartado:', e.message); // chat errado etc.: tentar de novo não resolve
       }
       fila.shift();
     }
@@ -88,11 +105,13 @@ async function esvaziar() {
     enviando = false;
   }
 }
-setInterval(esvaziar, 30000);
+setInterval(esvaziar, 30000).unref(); // a assistente fica de pé pelos laços dos bots; o unref deixa o teste importar o arquivo
 
+// Dentro de uma conversa, responde pelo bot dela; fora (avisos), pelo bot próprio do morador, se ele já falou com
+// esse bot, ou pelo da casa.
 export function enviar(chat, texto) {
   if (!chat) return;
-  fila.push({ chat: String(chat), texto });
+  fila.push({ chat: String(chat), texto, token: noBot.getStore()?.token || tokenPara(String(chat)) });
   esvaziar();
 }
 
@@ -107,7 +126,7 @@ function teclado(botoes, chat) {
     linha.map((b) => {
       if (b.dado) return { text: b.texto, callback_data: b.dado }; // fixo: vale mesmo depois de a assistente reiniciar
       const k = `a${(proxima++).toString(36)}`;
-      acoes.set(k, { acao: b.acao, chat: String(chat) });
+      acoes.set(k, { acao: b.acao, chat: String(chat), token: tokenAtual() });
       return { text: b.texto, callback_data: k };
     }),
   );
@@ -150,27 +169,29 @@ function usarCodigo(codigo, chat) {
   return m;
 }
 
-// O menu do "/" de cada chat: só o que o morador pode. Refeito quando muda (permissões, aparelhos).
-const menus = new Map(); // chat -> o que foi mandado
+// O menu do "/" de cada chat: só o que o morador pode. Refeito quando muda (permissões, aparelhos). Cada bot tem o
+// seu (a chave leva o número do bot, a parte pública do token).
+const menus = new Map(); // bot:chat -> o que foi mandado
+const chaveDoMenu = (chat) => `${tokenAtual().split(':')[0]}:${chat}`;
 async function arrumarMenu(m) {
   const chat = chatDe(m);
   if (!chat) return;
   const lista = menu(await comandosDe(m));
   const assinatura = JSON.stringify(lista);
-  if (menus.get(chat) === assinatura) return;
+  if (menus.get(chaveDoMenu(chat)) === assinatura) return;
   await chamar('setMyCommands', { commands: lista, scope: { type: 'chat', chat_id: chat } });
-  menus.set(chat, assinatura);
+  menus.set(chaveDoMenu(chat), assinatura);
 }
 async function arrumarMenuConvidado(c) {
   if (!c.chat) return;
   const lista = menu(await comandosDoConvidado(c));
   const assinatura = JSON.stringify(lista);
-  if (menus.get(c.chat) === assinatura) return;
+  if (menus.get(chaveDoMenu(c.chat)) === assinatura) return;
   await chamar('setMyCommands', { commands: lista, scope: { type: 'chat', chat_id: c.chat } });
-  menus.set(c.chat, assinatura);
+  menus.set(chaveDoMenu(c.chat), assinatura);
 }
 async function tirarMenu(chat) {
-  menus.delete(chat);
+  menus.delete(chaveDoMenu(chat));
   await chamar('deleteMyCommands', { scope: { type: 'chat', chat_id: chat } }).catch(() => {});
 }
 // Quem o administrador tirou da casa (o Solar grava telegram-removidos.json): chat -> quando saiu.
@@ -211,6 +232,62 @@ async function arrumarMenus() {
   }
   for (const m of moradores()) await arrumarMenu(m).catch((e) => registrar('telegram: menu de', m.nome + ':', e.message));
   for (const c of visitas.lista()) await arrumarMenuConvidado(c).catch((e) => registrar('telegram: menu de', c.nome + ':', e.message));
+  for (const [id, p] of proprios) {
+    const m = moradores().find((x) => x.id === id);
+    if (m && !p.conflito) await noBot.run({ token: p.token, dono: id }, () => arrumarMenu(m)).catch((e) => registrar('telegram: menu do bot próprio de', m.nome + ':', e.message));
+  }
+}
+
+// ---------- Bots próprios ----------
+// Os bots próprios que valem: token com cara de token, de quem tem o Telegram ligado, sem repetir o da casa nem o de
+// outro morador (o mesmo bot ouvido duas vezes derruba um dos dois). lista: moradores; tokenDe(m): o token dele.
+export function tokensProprios(lista, tokenDe, daCasa) {
+  const vistos = new Set([daCasa].filter(Boolean));
+  const r = new Map();
+  for (const m of lista) {
+    const t = String(tokenDe(m) || '').trim();
+    if (!/^\d{5,}:[\w-]{30,}$/.test(t) || vistos.has(t)) continue;
+    vistos.add(t);
+    r.set(m.id, t);
+  }
+  return r;
+}
+const BOTS = 'bots-proprios.json'; // morador -> quando falou com o bot próprio (daí em diante, os avisos vão por ele)
+const proprios = new Map(); // morador -> { token, nome, conflito }
+const ouvindo = new Set(); // tokens com laço de pé (um token tirado e posto de volta reaproveita o laço que ainda roda)
+const falaram = () => lerDados(BOTS, {}) || {};
+function marcarFalou(id, sim) {
+  const d = falaram();
+  if (Boolean(d[id]) === sim) return;
+  if (sim) d[id] = Date.now();
+  else delete d[id];
+  gravarDados(BOTS, d);
+}
+// O bot por onde vai um aviso a este chat: o próprio do morador, se ele já falou com esse bot e o bot está de pé.
+function tokenPara(chat) {
+  const m = moradorDoChat(chat);
+  const p = m && proprios.get(m.id);
+  return p && !p.conflito && falaram()[m.id] ? p.token : TOKEN;
+}
+function proprioFalhou(token) {
+  for (const [id, p] of proprios) {
+    if (p.token !== token || !falaram()[id]) continue;
+    marcarFalou(id, false);
+    registrar(`telegram: o bot próprio de ${p.nome} não entregou um aviso; os avisos voltam pelo bot da casa até ${p.nome} falar com ele de novo`);
+  }
+}
+// Liga os bots próprios novos e larga os que saíram ou mudaram de token (o laço de cada um confere e para).
+function conferirProprios() {
+  const lista = moradores().filter((m) => chatDe(m));
+  const quer = tokensProprios(lista, (m) => segredosDe(m).telegram_token, TOKEN);
+  for (const [id, p] of proprios) if (quer.get(id) !== p.token) proprios.delete(id);
+  for (const [id, token] of quer) {
+    if (proprios.has(id)) continue;
+    const m = lista.find((x) => x.id === id);
+    proprios.set(id, { token, nome: m.nome, conflito: false });
+    if (ouvindo.has(token)) continue;
+    ouvir({ token, dono: id }).catch((e) => registrar(`telegram: bot próprio de ${m.nome}:`, e.message));
+  }
 }
 
 async function casa() {
@@ -231,7 +308,17 @@ async function tratar(msg) {
   const texto = String(msg.text || '').trim();
   if (!chat || !texto) return;
   const comando = texto.split(/[\s@]/)[0].toLowerCase();
-  const codigo = comando === '/start' ? texto.split(/\s+/)[1] || '' : '';
+  const dono = donoAtual();
+  if (dono) {
+    // Bot próprio: só o dono. Na primeira conversa, os avisos dele passam a sair por aqui.
+    const d = moradores().find((m) => m.id === dono);
+    if (!d || chatDe(d) !== String(chat)) return msg.chat.type === 'private' ? enviar(chat, 'Este assistente é pessoal e só atende quem o criou.') : undefined;
+    if (!falaram()[dono]) {
+      marcarFalou(dono, true);
+      registrar(`telegram: ${d.nome} falou com o bot próprio; os avisos de ${d.nome} passam a sair por ele`);
+    }
+  }
+  const codigo = comando === '/start' && !dono ? texto.split(/\s+/)[1] || '' : '';
   if (codigo && /^v[\w-]{20,30}$/.test(codigo)) {
     const c = visitas.usarLink(codigo.slice(1), chat);
     if (c) return boasVindasConvidado(c);
@@ -259,7 +346,7 @@ async function tratar(msg) {
   if (parte) return responder(chat, await mostrar(parte, m).catch((e) => ({ texto: `Não consegui falar com a central da casa (${e.message}).` })));
   if (comando === '/start' || comando === '/ajuda' || comando === '/help') {
     arrumarMenu(m).catch(() => {});
-    return enviar(chat, `Oi, ${m.nome}! Eu sou ${ASSISTENTE}.\n` + meus.map((c) => `/${c.command}: ${c.description}`).join('\n'));
+    return enviar(chat, `Oi, ${m.nome}! Eu sou ${(dono && String(m.assistente || '').trim()) || ASSISTENTE}.\n` + meus.map((c) => `/${c.command}: ${c.description}`).join('\n'));
   }
   if (comando === '/casa') return enviar(chat, await casa().catch((e) => `Não consegui falar com a central da casa (${e.message}).`));
   if (['/visita', '/hospede', '/hóspede', '/visitas'].includes(comando)) {
@@ -406,7 +493,7 @@ async function tocouPedido(q, chatAdmin) {
 // ---------- Visitas e hóspedes (visitas.mjs) ----------
 let nomeDoBot = '';
 async function linkDe(c) {
-  if (!nomeDoBot) nomeDoBot = (await chamar('getMe')).username;
+  if (!nomeDoBot) nomeDoBot = (await chamar('getMe', {}, TOKEN)).username; // o link de visita é sempre do bot da casa
   return `https://t.me/${nomeDoBot}?start=v${c.codigo}`;
 }
 const rotulo = (c) => (c.tipo === 'hospede' ? 'hóspede' : 'visita');
@@ -499,14 +586,15 @@ async function tratarConvidado(c, chat, texto, comando) {
 
 // Um botão tocado: só vale para o chat que recebeu a lista, e o morador de agora (o cadastro pode ter mudado).
 async function tocou(q) {
-  if (/^[pif]:-?\d+(:[\w-]+)?$/.test(q.data || '')) return tocouPedido(q, String(q.message?.chat?.id));
-  if (/^v:[le]:[0-9a-f]{8}$/.test(q.data || '')) return tocouVisita(q, String(q.message?.chat?.id));
+  const daCasa = !donoAtual();
+  if (daCasa && /^[pif]:-?\d+(:[\w-]+)?$/.test(q.data || '')) return tocouPedido(q, String(q.message?.chat?.id));
+  if (daCasa && /^v:[le]:[0-9a-f]{8}$/.test(q.data || '')) return tocouVisita(q, String(q.message?.chat?.id));
   const guardada = acoes.get(q.data);
   const chat = q.message?.chat?.id;
   const convidado = moradorDoChat(chat) ? null : visitas.doChat(chat);
   const m = moradorDoChat(chat) || (convidado && visitas.comoMorador(convidado));
   const fim = (text) => chamar('answerCallbackQuery', { callback_query_id: q.id, text }).catch(() => {});
-  if (!guardada || !m || guardada.chat !== String(chat)) return fim('Este botão expirou. Peça a lista de novo.');
+  if (!guardada || !m || guardada.chat !== String(chat) || guardada.token !== tokenAtual()) return fim('Este botão expirou. Peça a lista de novo.');
   acoes.delete(q.data);
   try {
     const r = await agir(guardada.acao, m);
@@ -522,14 +610,6 @@ async function tocou(q) {
 
 export async function iniciarTelegram() {
   if (!TOKEN) return registrar('telegram: sem TELEGRAM_TOKEN (Chaves); bot desligado');
-  let offset = 0;
-  // Ao ligar, descarta o que ficou parado (não responde mensagens antigas).
-  try {
-    const velhas = await chamar('getUpdates', { offset: -1, timeout: 0 });
-    if (velhas.length) offset = velhas[velhas.length - 1].update_id + 1;
-  } catch (e) {
-    registrar('telegram:', e.message);
-  }
   // Quem não está ligado vê só a ajuda; cada morador, o menu dele (refeito a cada 10 min, se mudou).
   chamar('setMyCommands', { commands: menu(COMANDOS.filter((c) => c.command === 'help')) }).catch((e) => registrar('telegram: menu:', e.message));
   arrumarMenus();
@@ -551,18 +631,71 @@ export async function iniciarTelegram() {
     }
   };
   visitas.publicar(true).catch((e) => registrar('visitas: a central não soube:', e.message)).finally(() => setInterval(prazos, 30000));
-  registrar('telegram: bot da casa ligado');
-  for (;;) {
+  // Bots próprios: confere ao ligar e a cada minuto (o morador pode pôr, trocar ou tirar o token no Solar).
+  const proprio = () => {
     try {
-      const novas = await chamar('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
+      conferirProprios();
+    } catch (e) {
+      registrar('telegram: bots próprios:', e.message);
+    }
+  };
+  proprio();
+  setInterval(proprio, 60e3);
+  registrar('telegram: bot da casa ligado');
+  await ouvir({ token: TOKEN, dono: '' });
+}
+
+// O laço de um bot: pede as mensagens novas e trata cada uma dentro dele (noBot). O da casa não para nunca; o próprio
+// para quando o token sai do cadastro, e espera quando outro programa já ouve o mesmo bot (o mordomo, por exemplo).
+async function ouvir(bot) {
+  ouvindo.add(bot.token);
+  try {
+    await ouvirBot(bot);
+  } finally {
+    ouvindo.delete(bot.token);
+  }
+}
+async function ouvirBot(bot) {
+  const p = () => proprios.get(bot.dono);
+  const vivo = () => !bot.dono || p()?.token === bot.token;
+  const quem = bot.dono ? `bot próprio de ${p()?.nome}` : 'bot da casa';
+  let offset = 0;
+  // Ao ligar, descarta o que ficou parado (não responde mensagens antigas).
+  try {
+    const velhas = await chamar('getUpdates', { offset: -1, timeout: 0 }, bot.token);
+    if (velhas.length) offset = velhas[velhas.length - 1].update_id + 1;
+  } catch (e) {
+    registrar(`telegram (${quem}):`, e.message);
+  }
+  if (bot.dono) {
+    noBot.run(bot, () => chamar('setMyCommands', { commands: menu(COMANDOS.filter((c) => c.command === 'help')) })).catch(() => {});
+    const m = moradores().find((x) => x.id === bot.dono);
+    if (m) noBot.run(bot, () => arrumarMenu(m)).catch(() => {});
+    registrar(`telegram: ${quem} ligado`);
+  }
+  while (vivo()) {
+    try {
+      const novas = await chamar('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }, bot.token);
+      if (bot.dono && p()) p().conflito = false;
       for (const u of novas) {
         offset = u.update_id + 1;
-        if (u.message) await tratar(u.message).catch((e) => registrar('telegram: erro tratando mensagem:', e.message));
-        if (u.callback_query) tocou(u.callback_query).catch((e) => registrar('telegram: erro no botão:', e.message));
+        if (!vivo()) break;
+        await noBot.run(bot, async () => {
+          if (u.message) await tratar(u.message).catch((e) => registrar('telegram: erro tratando mensagem:', e.message));
+          if (u.callback_query) tocou(u.callback_query).catch((e) => registrar('telegram: erro no botão:', e.message));
+        });
       }
     } catch (e) {
-      registrar('telegram:', e.message); // sem internet, token trocado...
+      if (bot.dono && p() && (e.conflito || e.definitivo)) {
+        // Outro programa ouve este bot, ou o token não vale: os avisos vão pelo bot da casa enquanto isso.
+        if (!p().conflito) registrar(`telegram: ${quem} ${e.conflito ? 'já é ouvido por outro programa (o mordomo?)' : 'recusou o token'}; os avisos vão pelo bot da casa e tento de novo em 10 minutos`);
+        p().conflito = true;
+        await espera(10 * 60e3);
+        continue;
+      }
+      registrar(`telegram (${quem}):`, e.message); // sem internet, token trocado...
       await espera(15000);
     }
   }
+  if (bot.dono) registrar('telegram: um bot próprio parou de ser ouvido (o token saiu ou mudou)');
 }

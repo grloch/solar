@@ -167,6 +167,9 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 - **Bambu na rede**: com a rede do Windows como "Pública", o firewall descarta os anúncios SSDP das impressoras; por isso
   o `bambu-rede.mjs` também abre conexão na porta 8883 (o certificado traz o número de série). O código de acesso não
   aparece em lugar nenhum da rede: só no visor.
+- **Bot próprio do morador** (`telegram_token`): a assistente ouve cada um num laço próprio, e a mensagem é tratada
+  "dentro" do bot por onde chegou (`noBot`). Token já ouvido por outro programa dá 409 no `getUpdates`: o bot próprio
+  espera 10 min e os avisos seguem pelo bot da casa; nunca repetir o token da casa num morador.
 - **Xiaomi só pela nuvem**; **Alexa** não é usada.
 - **Segredos do dev**: `segredos.bin` é cifrado pelo `safeStorage` com a chave do `Local State` da
   mesma pasta de dados; copiar um sem o outro dá "Sem acesso à central".

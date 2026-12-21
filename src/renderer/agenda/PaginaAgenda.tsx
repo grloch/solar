@@ -184,7 +184,7 @@ export default function PaginaAgenda({ irPerfil }: { irPerfil: () => void }) {
           </div>
           {dados && dados.agendas.length > 1 && <div className="agenda-legenda">{dados.agendas.filter((g) => !a.ocultas.includes(g.id)).map((g) => <span key={g.id}><span className="ponto-agenda" style={{ background: cores[g.id] }} />{g.nome}</span>)}</div>}
         </nav>
-        <div className={`agenda-conteudo ${visao}`} onScroll={aoRolar} tabIndex={visao === 'mes' ? 0 : undefined} aria-label={visao === 'mes' ? 'Meses' : undefined}>
+        <div key={visao} className={`agenda-conteudo troca ${visao}`} onScroll={aoRolar} tabIndex={visao === 'mes' ? 0 : undefined} aria-label={visao === 'mes' ? 'Meses' : undefined}>
           {!dados ? (erro ? <p className="erro">{erro}</p> : <Carregando />) : (
             <>
               <AvisosDaAgenda dados={dados} irPerfil={irPerfil} />

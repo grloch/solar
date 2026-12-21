@@ -1,5 +1,5 @@
 // Peças usadas em várias telas.
-import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Mensagem } from './solar';
 
@@ -44,6 +44,9 @@ const ICONES = {
   nuvem: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
   chuva: 'M17.51 5.03C17 2.44 14.73 0.5 12 0.5 9.83 0.5 7.95 1.73 7.01 3.53 4.75 3.77 3 5.68 3 8c0 2.48 2.02 4.5 4.5 4.5h9.75c2.07 0 3.75 -1.68 3.75 -3.75 0 -1.98 -1.54 -3.58 -3.49 -3.72zM8 14.5h1.6l-1.3 4.8H6.7zM12.5 14.5h1.6l-1.3 4.8H11.2zM17 14.5h1.6l-1.3 4.8H15.7z',
   tempestade: 'M17.51 5.03C17 2.44 14.73 0.5 12 0.5 9.83 0.5 7.95 1.73 7.01 3.53 4.75 3.77 3 5.68 3 8c0 2.48 2.02 4.5 4.5 4.5h9.75c2.07 0 3.75 -1.68 3.75 -3.75 0 -1.98 -1.54 -3.58 -3.49 -3.72zM13 13.5l-3.5 5.5h2.6l-1.1 4 4.5-6.2h-2.7l1.2-3.3z',
+  agenda: 'M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z',
+  circulo: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z',
+  feito: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
 };
 export type NomeIcone = keyof typeof ICONES;
 export const Icone = ({ nome }: { nome: NomeIcone }) => (
@@ -61,7 +64,9 @@ export const Chave = ({ ligada, mudar, nome, travada }: { ligada: boolean; mudar
 );
 
 // Janelinha sobre a tela: fecha no Esc, no botão ou clicando fora.
-export function Dialogo({ id, titulo, fechar, children }: { id: string; titulo: string; fechar: () => void; children: ReactNode }) {
+// largo: a janela de detalhe (série, filme), maior e com largura fixa até o limite da tela; fundo: a capa por trás,
+// dissolvendo no conteúdo.
+export function Dialogo({ id, titulo, fechar, children, largo, fundo }: { id: string; titulo: string; fechar: () => void; children: ReactNode; largo?: boolean; fundo?: string | null }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => ref.current?.showModal(), []);
   const sair = () => {
@@ -69,7 +74,15 @@ export function Dialogo({ id, titulo, fechar, children }: { id: string; titulo: 
     fechar();
   };
   return (
-    <dialog id={id} ref={ref} className="luz-painel" aria-label={titulo} onClose={fechar} onClick={(e) => e.target === ref.current && sair()}>
+    <dialog
+      id={id}
+      ref={ref}
+      className={`luz-painel ${largo ? 'largo' : ''} ${fundo ? 'com-fundo' : ''}`}
+      style={fundo ? ({ '--fundo': `url("${fundo.replace(/["\\]/g, '')}")` } as CSSProperties) : undefined}
+      aria-label={titulo}
+      onClose={fechar}
+      onClick={(e) => e.target === ref.current && sair()}
+    >
       <div className="luz-topo"><h2>{titulo}</h2><button data-fechar onClick={sair}>Fechar</button></div>
       {children}
     </dialog>

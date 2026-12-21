@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 let falhas = 0;
@@ -549,6 +550,135 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const t = pv.comoDaCentral(pv.emUtc(resp), { nome: 'Cidade Inventada' });
   ok(t.condicao === 'clear-night' && t.noite && t.umidade === 60 && t.lugar === 'Cidade Inventada' && t.horas.length === 1 && Math.abs(new Date(t.horas[0].quando).getTime() - futuro.getTime()) < 60e3 && t.horas[0].condicao === 'sunny' && t.horas[0].chuva === 0.4, 'tempo: Open-Meteo no formato da central, com as horas no fuso certo', t.horas);
   ok(t.dias[0].max === 30 && t.dias[0].condicao === 'rainy' && new Date(t.dias[0].quando).getDate() === daqui.getDate() && t.nasce && !t.poe, 'tempo: dias ao meio-dia e só o próximo nascer e pôr do sol');
+}
+
+// 21. Hoje: as tarefas do Todoist (src/main/todoist.mjs), com o token de quem usa.
+{
+  const td = await import(new URL('../src/main/todoist.mjs', import.meta.url));
+  const real = globalThis.fetch;
+  const pedidos = [];
+  try {
+    globalThis.fetch = async (url, op) => {
+      pedidos.push(`${op?.method || 'GET'} ${url.replace('https://api.todoist.com', '')}`);
+      if (op?.headers?.Authorization !== 'Bearer tok-bom') return new Response('', { status: 401 });
+      if (url.includes('/tasks?') && !url.includes('cursor')) return Response.json({ results: [{ id: 'a1', content: 'Pagar a conta', due: { date: '2026-12-22' }, priority: 1 }, { id: 'a2', content: 'Sem data', priority: 1 }], next_cursor: 'c2' });
+      if (url.includes('cursor=c2')) return Response.json({ results: [{ id: 'a3', content: 'Atrasada', due: { date: '2026-12-01' }, priority: 4 }, { id: 'a4', content: 'Feita', checked: true }], next_cursor: null });
+      if (url.endsWith('/close')) return new Response(null, { status: 204 });
+      return new Response('', { status: 404 });
+    };
+    const t = await td.tarefas('tok-bom');
+    ok(JSON.stringify(t.map((x) => x.id)) === '["a3","a1","a2"]' && t[0].urgente && t[1].vence === '2026-12-22', 'hoje: tarefas de todas as páginas, sem as feitas, pela data', t);
+    await td.concluir('tok-bom', 'a1');
+    ok(pedidos.includes('POST /api/v1/tasks/a1/close'), 'hoje: concluir uma tarefa');
+    let msg = '';
+    try {
+      await td.tarefas('tok-ruim');
+    } catch (e) {
+      msg = e.message;
+    }
+    ok(msg.includes('recusou o token') && !msg.includes('tok-ruim'), 'hoje: token recusado avisa, sem mostrar o token', msg);
+    let recusou = false;
+    try {
+      await td.concluir('tok-bom', '../projects');
+    } catch {
+      recusou = true;
+    }
+    ok(recusou, 'hoje: id de tarefa estranho é recusado');
+    globalThis.fetch = async (url) => (url.includes('/api/v1/') ? new Response('', { status: 410 }) : Response.json([{ id: 9, content: 'Da API antiga', due: { date: '2026-12-21', datetime: '2026-12-21T13:00:00Z' } }]));
+    const v2 = await td.tarefas('tok-bom');
+    ok(v2.length === 1 && v2[0].id === '9' && v2[0].vence === '2026-12-21T13:00:00Z', 'hoje: a API antiga serve de reserva', v2);
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+// 22. Séries e filmes (src/main/series.mjs, do mordomo): contexto, novidades, onde assistir e a lista de cada um.
+{
+  const se = await import(new URL('../src/main/series.mjs', import.meta.url));
+  const base = { nome: 'Série Inventada', status: 'Returning Series', temporadas: 2, temps: [{ numero: 1, data: '2025-01-10', episodios: 8 }, { numero: 2, data: '2026-12-01', episodios: 10 }], ultimo: { data: '2026-12-15', temporada: 2, episodio: 3 } };
+  ok(se.contexto({ ...base, proximo: { data: '2026-12-22', temporada: 2, episodio: 4 } }, '2026-12-21').texto === 'Temporada 2 em exibição · episódio 4 de 10', 'séries: em exibição, episódio N de M');
+  ok(se.contexto({ ...base, proximo: { data: '2026-12-22', temporada: 2, episodio: 10 } }, '2026-12-21').texto.includes('final da temporada'), 'séries: o final da temporada');
+  ok(se.contexto({ ...base, status: 'Ended' }).tipo === 'terminou' && se.contexto({ ...base, temps: [...base.temps, { numero: 3, data: null }] }, '2026-12-21').tipo === 'confirmada', 'séries: terminou e temporada confirmada sem data');
+  const antes = { ...base, proximo: null };
+  ok(se.comparar(antes, { ...base, temporadas: 3, proximo: { data: '2027-03-05', temporada: 3, episodio: 1 } })[0]?.includes('temporada 3 estreia em 05/03/2027') && se.comparar(null, base).length === 0 && se.comparar(antes, { ...base, temporadas: 3, proximo: null })[0]?.includes('renovada'), 'séries: novidades de estreia e renovação (a primeira leitura só guarda)');
+  const l = se.links({ nome: 'Série Inventada', onde: ['Netflix', 'Netflix Amazon Channel', 'Serviço Novo'], linkTmdb: 'https://www.themoviedb.org/x', ultimo: base.ultimo });
+  ok(l.length === 2 && l[0].url.startsWith('https://www.netflix.com/search?q=S%C3%A9rie') && l[1].url === 'https://www.themoviedb.org/x' && se.links({ ...base, onde: ['Netflix'], ultimo: null }).length === 0, 'séries: onde assistir (sem os "Channel", só depois de lançar)', l);
+  let d = se.comSerie({}, { id: 77, nome: 'Série Inventada' });
+  let repetida = false;
+  try {
+    se.comSerie(d, { id: 77, nome: 'Série Inventada' });
+  } catch {
+    repetida = true;
+  }
+  ok(d.series.length === 1 && repetida && se.semSerie({ ...d, estado: { 77: base }, novidades: [{ id: 77 }] }, 77).series.length === 0 && se.arquivoDe('a1-b/../x') === 'series/a1bx.json', 'séries: acompanhar, repetir avisa, parar tira tudo dela');
+  const real = globalThis.fetch;
+  try {
+    const hoje = new Date();
+    const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    globalThis.fetch = async (url, op) => {
+      if (url.includes('tvmaze')) return new Response('', { status: 404 });
+      if (op?.headers?.Authorization !== 'Bearer tmdb-bom') return new Response('', { status: 401 });
+      if (url.includes('/movie/now_playing')) return Response.json({ total_pages: 1, results: [{ id: 5, title: 'Filme Inventado', poster_path: '/f.jpg', popularity: 9, vote_count: 50, vote_average: 7.26 }, { id: 6, title: 'Sem pôster', poster_path: null }] });
+      if (url.includes('/tv/77')) return Response.json({ name: 'Série Inventada', status: 'Returning Series', seasons: [{ season_number: 1, episode_count: 8 }], next_episode_to_air: { air_date: iso, season_number: 1, episode_number: 5, name: 'Ep' }, 'watch/providers': { results: { BR: { flatrate: [{ provider_name: 'Serviço Novo' }] } } }, external_ids: {} });
+      return new Response('', { status: 404 });
+    };
+    const r = await se.atualizar('tmdb-bom', d);
+    const t = se.paraTela(r.dados, r.erro);
+    ok(!r.erro && t.cartaz.length === 1 && t.cartaz[0].nota === 7.3 && t.series[0].contexto.tipo === 'exibindo' && t.hoje.length === 1 && t.hoje[0].episodio === 5, 'séries: lê o TMDB (cartaz e a série) e acha o episódio de hoje', r.erro || t);
+    const r2 = await se.atualizar('tmdb-ruim', se.comSerie({}, { id: 77, nome: 'x' }));
+    ok(r2.erro?.includes('recusou o token') && !r2.erro.includes('tmdb-ruim'), 'séries: token recusado vira aviso, sem mostrar o token', r2.erro);
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+// 23. Cinema perto de casa (src/main/cinema.mjs, do mordomo): sessões do Ingresso.com, com o link do checkout.
+{
+  const ci = await import(new URL('../src/main/cinema.mjs', import.meta.url));
+  ok(Math.abs(ci.km({ lat: -10, lng: -40 }, { lat: -10.1, lng: -40 }) - 11.1) < 0.2, 'cinema: distância em km');
+  const ses = (time, tipo, url = `https://checkout.ingresso.com/?sessionId=${time.replace(':', '')}`) => ({ time, types: [{ name: tipo }, { name: 'Normal' }], siteURL: url });
+  const filme = (id, title, rooms) => ({ id, title, contentRating: '12 anos', duration: '125', images: [{ type: 'PosterPortrait', url: `https://ingresso-a.akamaihd.net/img/${id}.jpg` }], rooms });
+  const sessoes = {
+    a: [
+      { date: '2026-01-09', movies: [filme('1', 'Velho', [{ sessions: [ses('20:00', 'Dublado')] }])] },
+      { date: '2026-01-10', movies: [filme('1', 'Filme Um', [{ sessions: [ses('21:00', 'Legendado'), ses('14:00', 'Dublado')] }]), filme('2', 'Filme Dois', [{ sessions: [ses('16:00', '3D', 'https://golpe.example/x')] }])] },
+    ],
+    b: [{ date: '2026-01-10', movies: [filme('1', 'Filme Um', [{ sessions: [ses('19:30', 'IMAX'), ses('19:30', 'IMAX'), { time: 'xx' }] }])] }],
+  };
+  const dias = ci.juntar([{ id: 'b', km: 12 }, { id: 'a', km: 3 }], sessoes, '2026-01-10');
+  const um = dias[0]?.filmes.find((f) => f.titulo === 'Filme Um');
+  ok(dias.length === 1 && dias[0].data === '2026-01-10' && um?.titulo === 'Filme Um' && um.cinemas[0].id === 'a' && um.cinemas[0].sessoes.map((x) => x.hora).join() === '14:00,21:00' && um.cinemas[0].sessoes[0].tipos.join() === 'dub' && um.duracao === 125 && um.poster?.startsWith('https://ingresso-a.akamaihd.net/'), 'cinema: junta por dia e filme, o cinema mais perto primeiro, horários em ordem, sem dia passado', dias);
+  ok(dias[0].filmes.map((f) => f.titulo).join() === 'Filme Dois,Filme Um' && dias[0].filmes[0].cinemas[0].sessoes[0].url === null && um.cinemas[0].sessoes[0].url.startsWith('https://checkout.ingresso.com/'), 'cinema: só links do Ingresso vão para o navegador');
+  const real = globalThis.fetch;
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'solar-cinema-'));
+  try {
+    const hoje = new Date();
+    const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+    let pedidos = 0;
+    let pais = 'br';
+    globalThis.fetch = async (url) => {
+      pedidos++;
+      const u = String(url);
+      if (u.includes('nominatim')) return Response.json({ address: { country_code: pais, 'ISO3166-2-lvl4': 'BR-ZZ' } });
+      if (u.endsWith('/states/ZZ')) return Response.json({ cities: [{ id: '7' }, { id: '8' }] });
+      if (u.includes('/theaters/city/7')) return Response.json([{ id: 11, name: 'Cine Perto - Cidade', geolocation: { lat: -10.01, lng: -40 } }, { id: 12, name: 'Cine Longe', geolocation: { lat: -12, lng: -40 } }]);
+      if (u.includes('/theaters/city/8')) return new Response('', { status: 500 });
+      if (u.includes('/sessions/city/7/theater/11')) return Response.json([{ date: iso, movies: [filme('5', 'Filme Cinco', [{ sessions: [ses('23:59', 'Dublado')] }])] }]);
+      return new Response('', { status: 404 });
+    };
+    const ler = ci.criarCinema(path.join(pasta, 'cinema.json'));
+    const r = await ler({ latitude: -10, longitude: -40 });
+    ok(!r.erro && r.cinemas.length === 1 && r.cinemas[0].km < 2 && !('cidade' in r.cinemas[0]) && r.dias[0]?.filmes[0]?.titulo === 'Filme Cinco', 'cinema: acha os cinemas do raio e as sessões (uma cidade fora não derruba)', r);
+    const antes = pedidos;
+    await ler({ latitude: -10, longitude: -40 });
+    ok(pedidos === antes, 'cinema: dentro de 3 horas, usa a última leitura');
+    pais = 'pt';
+    const fora = await ci.criarCinema(path.join(pasta, 'outro.json'))({ latitude: 38.7, longitude: -9.1 });
+    ok(fora.foraDoBrasil && fora.dias.length === 0 && !fora.erro, 'cinema: fora do Brasil, sem sessões e sem erro');
+  } finally {
+    globalThis.fetch = real;
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
 }
 
 if (falhas) {

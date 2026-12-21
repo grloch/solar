@@ -146,7 +146,7 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Agente no Windows (CPU, mídia, Bluetooth) | A fazer | Avaliar o que é útil para outras casas |
 | Agenda (.ics de cada morador, na Casa e na página Agenda) | Feito | `src/main/agenda.mjs`; o link nunca sai do processo principal |
 | Tempo (gráfico de 24 h, próximos dias e 30 dias pelo Open-Meteo, na Casa e na página Tempo) | Feito | `src/main/previsao.mjs` e `central.tempo()`; sem chave, coordenadas da central arredondadas |
-| Extras (séries, cinema, eventos, Duolingo, Todoist) | A fazer | Por morador, com os segredos dele (link pessoal) |
+| Extras (séries, cinema, eventos, Duolingo, Todoist) | Séries, cinema (sessões do Ingresso.com) e Todoist feitos (2026-12-21); eventos e Duolingo a fazer | Por morador, com os segredos dele (link pessoal) |
 
 ## Aprendizados herdados
 

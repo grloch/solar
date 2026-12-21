@@ -4,6 +4,8 @@ import { NO_PC } from './mordomo/paginas';
 import Previa from './mordomo/Previa';
 import PaginaAgenda from './agenda/PaginaAgenda';
 import PaginaTempo from './tempo/PaginaTempo';
+import PaginaHoje from './hoje/PaginaHoje';
+import PaginaSeries from './series/PaginaSeries';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
@@ -79,7 +81,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const [abertas, setAbertas] = useState<string[]>([]); // telas que continuam vivas depois de abertas
   const [onde, setOnde] = useState(''); // a subpágina aberta (uma rotina, um perfil), para mostrar no menu
   const sub = ehSubaba(aba);
-  const daCasa = aba === 'casa' || aba === 'dispositivos';
+  const daCasa = aba === 'casa' || aba === 'dispositivos' || aba === 'm:hoje'; // a Hoje usa a casa (o que pede atenção)
 
   const abrir = (id: string) => {
     const nova = id === 'avancado' && !ehSubaba(aba) ? ultimaSubaba : id;
@@ -128,11 +130,13 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
         {aba === 'casa' && <Casa nome={sessao.nome} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} irTempo={() => abrir('m:tempo')} />}
         {aba === 'm:tempo' && <PaginaTempo />}
+        {aba === 'm:series' && <PaginaSeries irPerfil={() => abrir('perfil')} />}
+        {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
         {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

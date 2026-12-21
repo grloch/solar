@@ -1,5 +1,5 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
-// o título, o que cada uma vai mostrar e o lugar dela (a Agenda e o Tempo já são de verdade: src/renderer/agenda e src/renderer/tempo). "pc": aparece no Solar do computador; as outras são só do
+// o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo e Séries e filmes já são de verdade: src/renderer/hoje, agenda, tempo e series). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
@@ -16,7 +16,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     id: 'hoje',
     nome: 'Hoje',
     resumo: 'O que fazer no dia e o que pede atenção, num lugar só.',
-    mostra: ['Compromissos de hoje, das agendas de cada morador', 'Lembretes do dia', 'O que pede atenção: avisos da central, pilhas, areia, chuva', 'Tarefas abertas (Todoist), que se concluem com um clique'],
+    mostra: ['Compromissos de hoje, com o tempo somado', 'Tarefas abertas (Todoist), que se concluem com um clique', 'O que pede atenção: portas, pilhas, areia, chuva, agendas com problema'],
     pc: true,
   },
   {
@@ -43,8 +43,8 @@ export const PAGINAS: PaginaDoMordomo[] = [
   {
     id: 'series',
     nome: 'Séries e filmes',
-    resumo: 'Lançamentos das séries que cada um segue, cinema e eventos perto de casa.',
-    mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões de cinema perto de casa', 'Eventos da região'],
+    resumo: 'Lançamentos das séries que cada um segue e as sessões dos cinemas perto de casa.',
+    mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões dos cinemas perto de casa, com o horário levando à compra'],
     pc: true,
   },
   {

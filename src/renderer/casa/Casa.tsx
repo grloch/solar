@@ -1,8 +1,8 @@
 // Casa: o painel do mordomo no computador. Relógio, tempo e o que pede atenção; os aparelhos ficam em Dispositivos.
 import { useEffect, useState } from 'react';
-import { Carregando, Icone, Msg, Tela, type NomeIcone } from '../comum';
+import { Carregando, Icone, Msg, Tela } from '../comum';
 import { iconeDe, nomeDe } from '../tempo/condicoes';
-import { ABERTURAS, textoEstado, type Item } from './aparelhos';
+import { useAtencao } from './atencao';
 import { useCasa, type Previsao } from './loja';
 import { inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
 import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from '../agenda/Lista';
@@ -43,25 +43,16 @@ function Tempo({ t, abrir }: { t: Previsao; abrir: () => void }) {
   );
 }
 
-type Linha = [Item, NomeIcone, string];
-const aberto = (i: Item) => (i.dominio === 'binary_sensor' && ABERTURAS.includes(i.classe) && i.estado === 'on') || (i.dominio === 'cover' && i.estado === 'open') || (i.dominio === 'lock' && i.estado === 'unlocked' && !i.naPorta);
-const pilhaFraca = (i: Item) => i.dominio === 'sensor' && i.classe === 'battery' && i.estado !== '' && Number(i.estado) <= 20;
-
 function Agora() {
   const casa = useCasa();
-  const itens = [...casa.itens.values()].map(casa.visto).filter((i) => i.disponivel);
-  const atencao: Linha[] = [
-    ...itens.filter(aberto).map((i): Linha => [i, i.dominio === 'lock' ? 'cadeado' : 'porta', textoEstado(i)]),
-    ...itens.filter((i) => i.dominio === 'caixa' && i.pet?.alarmes?.length).map((i): Linha => [i, 'pata', i.pet!.alarmes!.join(', ')]),
-    ...itens.filter(pilhaFraca).map((i): Linha => [i, 'bateria', `${i.estado}%`]),
-  ];
+  const atencao = useAtencao();
   return (
     <section className="casa-agora">
       <h3>Agora na casa</h3>
       <div className="quem">{casa.moradores.map((m) => <span key={m.id} className={m.emCasa ? 'em-casa' : ''}>{m.nome} · {m.emCasa ? 'em casa' : 'fora'}</span>)}</div>
       {atencao.length ? (
         <ul>
-          {atencao.map(([i, ic, texto]) => <li key={i.id} className="atencao"><Icone nome={ic} /><span>{i.nome}</span><small>{texto}</small></li>)}
+          {atencao.map((a) => <li key={a.id} className="atencao"><Icone nome={a.icone} /><span>{a.texto}</span><small>{a.detalhe}</small></li>)}
         </ul>
       ) : <p className="sub">Tudo em ordem.</p>}
     </section>

@@ -278,6 +278,32 @@ button.bloco-acao:hover, .bloco-ajustes:hover { background: rgba(255, 255, 255, 
 .bloco.esperando { opacity: 0.7; }
 .luz-painel { width: 380px; padding: 20px 22px; border: 1px solid var(--borda); border-radius: 14px; background: var(--painel); color: var(--texto); }
 .luz-painel::backdrop { background: rgba(0, 0, 0, 0.6); }
+/* A janela de detalhe (série, filme): grande, largura fixa até o limite da tela, conteúdo que se ajeita. Começa sempre
+   no mesmo ponto (12% da altura da janela), e não no meio: o topo não pula de um filme para outro. O título, a capa e o
+   fundo ficam parados; só a coluna do texto e dos horários rola. A capa fica por trás, com altura máxima, dissolvendo
+   na diagonal até o fundo da janela. */
+.luz-painel.largo { width: 920px; max-width: calc(100vw - 48px); margin: 12vh auto auto; max-height: calc(88vh - 24px); padding: 26px 30px; overflow: hidden; }
+.luz-painel.largo[open] { display: flex; flex-direction: column; }
+.luz-painel.largo .luz-topo { flex: none; }
+.luz-painel.largo .series-detalhe { flex: 1; min-height: 0; max-width: none; gap: 28px; }
+.luz-painel.largo .series-detalhe > .series-capa { width: 220px; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55); }
+.luz-painel.largo .series-detalhe > div { flex: 1; min-width: 0; align-self: stretch; overflow: hidden auto; line-height: 1.5; padding-right: 6px; }
+.luz-painel.com-fundo { isolation: isolate; }
+.luz-painel.com-fundo::before {
+  content: ''; position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none;
+  width: 70%; height: min(100%, 440px);
+  background: var(--fundo) center 20% / cover no-repeat; opacity: 0.5;
+  /* A diagonal, mais um esmaecer na borda direita e na de baixo: sem eles, os cantos da camada marcariam uma linha reta. */
+  mask-image: linear-gradient(135deg, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 70%), linear-gradient(to right, #000 55%, transparent), linear-gradient(to bottom, #000 55%, transparent);
+  mask-composite: intersect;
+}
+@media (max-width: 720px) {
+  .luz-painel.largo[open] { display: block; overflow: hidden auto; }
+  .luz-painel.largo .series-detalhe { flex-direction: column; }
+  .luz-painel.largo .series-detalhe > .series-capa { width: 150px; }
+  .luz-painel.largo .series-detalhe > div { overflow: visible; }
+  .luz-painel.com-fundo::before { width: 100%; }
+}
 .luz-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .luz-topo h2 { margin: 0; }
 #luz-ligar { width: 100%; }
@@ -433,20 +459,22 @@ input.chave:disabled { opacity: 0.6; cursor: default; }
    rotina, um aparelho, um perfil) vem da direita. A vista da central (.cheia) fica fora: o programa mede o
    lugar dela na janela, e o deslize daria a medida errada. */
 @media (prefers-reduced-motion: no-preference) {
-  .tela:not(.cheia, .subpagina), .pagina, .login-tela, .passo { animation: entrar 0.22s ease-out; }
+  .tela:not(.cheia, .subpagina), .pagina, .login-tela, .passo { animation: entrar 0.32s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .troca { animation: trocar 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
   .subpagina { animation: entrar-lado 0.24s ease-out; }
   .submenu, .aqui, [data-acesso] { animation: entrar-menu 0.2s ease-out; }
   .faixa { animation: aparecer 0.2s ease-out; }
-  .luz-painel[open] { animation: abrir 0.18s ease-out; }
+  .luz-painel[open] { animation: abrir 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
   .luz-painel[open]::backdrop { animation: aparecer 0.18s ease-out; }
   .conteudo { transition: background-color 0.3s ease; }
   .aba, .submenu button, .bloco, .bloco-acao, .rotina-linha, .cartao { transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease; }
 }
 @keyframes aparecer { from { opacity: 0; } }
-@keyframes entrar { from { opacity: 0; transform: translateY(10px); } }
+@keyframes entrar { from { opacity: 0; transform: translateY(18px); } }
+@keyframes trocar { from { opacity: 0; transform: translateX(14px); } }
 @keyframes entrar-lado { from { opacity: 0; transform: translateX(24px); } }
 @keyframes entrar-menu { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes abrir { from { opacity: 0; transform: scale(0.96); } }
+@keyframes abrir { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
 /* Tons de branco e todas as luzes */
 .tons { display: flex; gap: 8px; margin-top: 10px; }
 .tons button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -673,3 +701,68 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .local-achados button:hover, .local-achados button:focus-visible { background: rgba(255, 255, 255, 0.06); }
 .local-achados .apagado { font-size: 13px; }
 .tempo-lugar { color: var(--apagado); font-weight: 400; }
+
+/* Hoje (do mordomo): duas colunas, o que fazer (agenda e tarefas) e o que pede atenção. */
+.hoje { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.hoje-secao { margin-bottom: 26px; }
+.hoje-secao h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.hoje-extra { text-transform: none; letter-spacing: 0; }
+.hoje-titulo-link { padding: 0; border: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hoje-titulo-link:hover, .hoje-titulo-link:focus-visible { color: var(--texto); }
+.hoje-lista { list-style: none; margin: 0; padding: 0; }
+.hoje-item { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.hoje-linha { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 8px; margin: 0 -8px; border: none; border-radius: 6px; background: transparent; color: var(--texto); font: inherit; text-align: left; }
+button.hoje-linha { cursor: pointer; }
+button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255, 255, 255, 0.05); }
+.hoje-linha .icone { color: var(--apagado); }
+.hoje-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoje-detalhe { flex: none; color: var(--apagado); font-size: 13px; }
+.hoje-hora { flex: none; min-width: 52px; text-align: right; color: var(--apagado); font-size: 13px; font-variant-numeric: tabular-nums; }
+.hoje-item.urgente .hoje-detalhe, .hoje-item.urgente .hoje-hora, .hoje-item.urgente .icone { color: var(--aviso); }
+.hoje-item.feito .hoje-texto { text-decoration: line-through; color: var(--apagado); }
+.hoje-item.feito .icone { color: var(--ok); }
+.hoje-desfazer { flex: none; padding: 4px 12px; font-size: 12px; }
+@media (max-width: 900px) { .hoje { grid-template-columns: minmax(0, 1fr); } }
+
+/* Séries e filmes (do mordomo): as visões à esquerda (as da Agenda), pôsteres do TMDB. */
+.series-conteudo { min-width: 0; }
+.series-capa { flex: none; display: block; width: 62px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover; background: var(--painel2); }
+.series-capa.vazia { border: 1px dashed var(--borda); }
+.series-acompanhar { margin-bottom: 20px; }
+.series-achadas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.series-achadas button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--borda); border-radius: 8px; background: var(--painel); color: var(--texto); font: inherit; text-align: left; }
+.series-achadas button:hover, .series-achadas button:focus-visible { background: var(--painel2); }
+.series-achadas .series-capa { width: 46px; }
+.series-achadas small { display: block; margin-top: 4px; color: var(--sol); }
+.series-hoje, .series-novidades { margin: 0 0 20px; }
+.series-hoje h3, .series-novidades h3 { margin: 0 0 8px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.series-hoje p, .series-novidades p { margin: 4px 0; }
+.series-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-bottom: 24px; }
+.series-serie { display: flex; align-items: flex-start; gap: 14px; padding: 10px; border: none; border-radius: 10px; background: var(--painel); color: var(--texto); font: inherit; text-align: left; }
+.series-serie:hover, .series-serie:focus-visible { background: var(--painel2); }
+.series-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.series-info b { font-size: 15px; }
+.series-contexto { color: var(--apagado); }
+.series-contexto.estreia, .series-contexto.exibindo { color: var(--ok); }
+.series-contexto.cancelada, .series-contexto.terminou { color: #777; }
+.series-perto { color: var(--sol); font-weight: 600; }
+.series-onde { color: var(--apagado); font-size: 12px; }
+.series-detalhe { display: flex; gap: 18px; align-items: flex-start; max-width: 620px; }
+.series-detalhe .series-capa { width: 120px; }
+.series-detalhe p { margin: 0 0 10px; }
+.series-botoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.series-botoes button, .series-largar { padding: 6px 14px; font-size: 13px; }
+.series-cartaz { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; margin-top: 12px; }
+.series-filme { display: flex; flex-direction: column; gap: 4px; padding: 0; border: none; background: none; color: var(--texto); font: inherit; font-size: 13px; text-align: left; }
+.series-filme .series-capa { width: 100%; border-radius: 8px; }
+.series-filme:hover .series-capa, .series-filme:focus-visible .series-capa { outline: 2px solid var(--sol); }
+.cinema-dias { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.cinema-dias .agenda-visao { width: auto; padding: 8px 16px; }
+.cinema-fonte { margin-top: 20px; font-size: 12px; }
+.cinema-horarios { min-width: 0; }
+.cinema-cine { margin: 0 0 16px; }
+.cinema-cine-nome { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cinema-sessoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cinema-sessoes button { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cinema-sessoes button small { font-size: 10px; color: var(--apagado); }
+.cinema-sessoes button:disabled { opacity: 0.45; }

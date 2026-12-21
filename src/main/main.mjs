@@ -17,6 +17,10 @@ import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
 import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
+import { criarCinema } from './cinema.mjs';
+import * as todoist from './todoist.mjs';
+import * as series from './series.mjs';
+import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
@@ -504,6 +508,106 @@ ipcMain.handle('perfil:agendas-apagar', async (_e, id) => {
     return { ok: false, mensagem: e.message };
   }
 });
+// Página Hoje: as tarefas do Todoist de quem está usando (o token é dele, em Meu perfil). Sem token, a tela convida
+// a colocar; no Solar conectado pela rede os segredos não vêm, então a tela só avisa.
+async function tokenDoTodoist() {
+  if (rede.ehRede(lerConfig())) return { rede: true };
+  const { m } = await euMorador();
+  return { token: String(m.todoist_token || '').trim() };
+}
+const semTokenNaSaida = (e) => String(e?.name === 'TimeoutError' ? 'o Todoist não respondeu a tempo' : e?.message || e).replace(/Bearer \S+/g, '');
+ipcMain.handle('hoje:tarefas', async () => {
+  try {
+    const { token, rede: deLonge } = await tokenDoTodoist();
+    if (deLonge) return { ok: true, rede: true, tarefas: [] };
+    if (!token) return { ok: true, semToken: true, tarefas: [] };
+    return { ok: true, tarefas: await todoist.tarefas(token) };
+  } catch (e) {
+    return { ok: false, mensagem: `Não deu para ler as tarefas: ${semTokenNaSaida(e)}.` };
+  }
+});
+for (const [canal, fazer, falhou] of [
+  ['hoje:concluir', todoist.concluir, 'concluir'],
+  ['hoje:reabrir', todoist.reabrir, 'desfazer'],
+])
+  ipcMain.handle(canal, async (_e, id) => {
+    try {
+      const { token } = await tokenDoTodoist();
+      if (!token) throw new Error('sem o token do Todoist');
+      await fazer(token, id);
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, mensagem: `Não deu para ${falhou}: ${semTokenNaSaida(e)}.` };
+    }
+  });
+
+// Séries e filmes: a lista de cada morador fica na casa (series/<id>.json), lida no TMDB com o token dele.
+const seriesGuardadas = new Map(); // morador -> dados (o arquivo, para não reler a casa a cada vez)
+async function seriesDe(m) {
+  if (!seriesGuardadas.has(m.id)) {
+    let d = null;
+    try {
+      d = JSON.parse((await lerDaCasa(lerConfig().destino, series.arquivoDe(m.id))) || 'null');
+    } catch {}
+    seriesGuardadas.set(m.id, d || {});
+  }
+  return seriesGuardadas.get(m.id);
+}
+async function gravarSeries(m, d) {
+  seriesGuardadas.set(m.id, d);
+  await escreverNaCasa(lerConfig().destino, series.arquivoDe(m.id), JSON.stringify(d) + '\n', { privado: true });
+}
+async function comTmdb() {
+  if (rede.ehRede(lerConfig())) return { rede: true };
+  const { m } = await euMorador();
+  return { m, token: String(m.tmdb_token || '').trim() };
+}
+const erroSemSegredo = (e) => String(e?.message || e).replace(/api_key=\w+|Bearer \S+/g, '');
+ipcMain.handle('series:ler', async (_e, { forcar = false } = {}) => {
+  try {
+    const { m, token, rede: deLonge } = await comTmdb();
+    if (deLonge) return { ok: true, rede: true };
+    if (!token) return { ok: true, semToken: true };
+    const antes = await seriesDe(m);
+    const { dados, erro } = await series.atualizar(token, antes, { forcar: Boolean(forcar) });
+    if (JSON.stringify(dados) !== JSON.stringify(antes)) await gravarSeries(m, dados);
+    return { ok: true, ...series.paraTela(dados, erro) };
+  } catch (e) {
+    return { ok: false, mensagem: erroSemSegredo(e) };
+  }
+});
+ipcMain.handle('series:procurar', async (_e, nome) => {
+  try {
+    const { token } = await comTmdb();
+    if (!token) throw new Error('sem o token do TMDB');
+    return { ok: true, achadas: await series.procurar(token, nome) };
+  } catch (e) {
+    return { ok: false, mensagem: `Não deu para procurar: ${erroSemSegredo(e)}.` };
+  }
+});
+ipcMain.handle('series:seguir', async (_e, serie) => {
+  try {
+    const { m, token } = await comTmdb();
+    if (!token) throw new Error('sem o token do TMDB');
+    const { dados, erro } = await series.atualizar(token, series.comSerie(await seriesDe(m), serie));
+    await gravarSeries(m, dados);
+    return { ok: true, mensagem: erro ? `Acompanhando ${serie.nome}; os detalhes vêm na próxima leitura (${erro}).` : `Acompanhando ${serie.nome}.`, ...series.paraTela(dados, erro) };
+  } catch (e) {
+    return { ok: false, mensagem: erroSemSegredo(e) };
+  }
+});
+ipcMain.handle('series:largar', async (_e, id) => {
+  try {
+    const { m } = await comTmdb();
+    if (!m) throw new Error('Isso se faz no Solar que cuida da casa.');
+    const dados = series.semSerie(await seriesDe(m), id);
+    await gravarSeries(m, dados);
+    return { ok: true, ...series.paraTela(dados, null) };
+  } catch (e) {
+    return { ok: false, mensagem: erroSemSegredo(e) };
+  }
+});
+
 // O local do tempo: procurar a cidade pelo nome e escolher (ou voltar ao da casa, com null).
 ipcMain.handle('perfil:local-buscar', async (_e, texto) => {
   try {
@@ -811,6 +915,18 @@ ipcMain.handle('tempo:30', async () => {
     }
     const r = await previsoes30.get(chave)();
     return { ok: true, dias: r?.dias || [], em: r?.em || null };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Cinemas perto de quem usa (o local do tempo, ou o da casa): sessões do Ingresso.com, com o link do checkout. Não
+// precisa de segredo nenhum, então funciona também no Solar conectado pela rede.
+let cinema = null;
+ipcMain.handle('cinema:ler', async (_e, { forcar = false } = {}) => {
+  try {
+    cinema ??= criarCinema(path.join(app.getPath('userData'), 'cinema.json'));
+    const lugar = (await localDeQuemUsa()) || (await central.lugarDaCasa());
+    return { ok: true, ...(await cinema(lugar, { forcar: Boolean(forcar) })) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

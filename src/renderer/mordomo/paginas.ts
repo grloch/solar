@@ -1,6 +1,7 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
 // o título, o que cada uma vai mostrar e o lugar dela. "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
+// As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
   id: string;
   nome: string;
@@ -70,8 +71,8 @@ export const PAGINAS: PaginaDoMordomo[] = [
   },
   {
     id: 'midia',
-    nome: 'Mídia',
-    resumo: 'O que está tocando, com os controles e o visualizador.',
+    nome: 'Spotify e mídia',
+    resumo: 'O que está tocando (Spotify ou o que toca no computador), com os controles e o visualizador.',
     mostra: ['Música e capa', 'Tocar, pausar, avançar', 'Visualizador do som'],
     pc: false,
     porQue: 'No computador, o próprio tocador já está à mão.',

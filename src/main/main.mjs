@@ -16,10 +16,11 @@ import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
+import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
+import { definirLocal, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
@@ -428,6 +429,7 @@ ipcMain.handle('perfil:ler', async () => {
       nome: m.nome,
       login: m.usuario_ha || '',
       telegram: Boolean(String(m.telegram_chat || '').trim()),
+      local: m.local_tempo || null,
       perfil: { id: m.perfil, nome: perfis[m.perfil]?.rotulo || m.perfil, descricao: perfis[m.perfil]?.descricao || '' },
       campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => ({ chave, rotulo: rotulo.replace('do mordomo dele', 'do seu mordomo'), ajuda, segredo, multilinha })),
       valores: Object.fromEntries(CAMPOS_PESSOAIS.filter((c) => !c.segredo).map((c) => [c.chave, m[c.chave] || ''])),
@@ -498,6 +500,27 @@ ipcMain.handle('perfil:agendas-apagar', async (_e, id) => {
     const { m } = await euMorador();
     await gravarAgendas(m, semAgenda(m, String(id || '')));
     return { ok: true, mensagem: 'Agenda apagada.' };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// O local do tempo: procurar a cidade pelo nome e escolher (ou voltar ao da casa, com null).
+ipcMain.handle('perfil:local-buscar', async (_e, texto) => {
+  try {
+    return { ok: true, lugares: await buscarLugares(texto) };
+  } catch (e) {
+    return { ok: false, mensagem: `Não deu para procurar agora (${e.message}).` };
+  }
+});
+ipcMain.handle('perfil:local', async (_e, lugar) => {
+  try {
+    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    const { m } = await euMorador();
+    const local = localLimpo(lugar);
+    await definirLocal(lerConfig().destino, m.id, local);
+    moradoresCache = null;
+    enviar('casa:recarregar', {});
+    return { ok: true, mensagem: local ? `O tempo agora é o de ${local.nome}.` : 'O tempo voltou a ser o da casa.' };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -766,9 +789,28 @@ soAdmin('casa:esconder', async (_e, id, sim) => {
     return { ok: false, mensagem: e.message };
   }
 });
+// O local do tempo de quem está usando (Meu perfil); sem ele, o da casa (a previsão da central).
+const localDeQuemUsa = async () => (await contexto().catch(() => ({}))).eu?.local_tempo || null;
 ipcMain.handle('casa:tempo', async () => {
   try {
-    return { ok: true, tempo: await central.tempo() };
+    const local = await localDeQuemUsa();
+    return { ok: true, tempo: local ? await tempoDoLugar(local) : await central.tempo() };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Os próximos 30 dias (página do Tempo), pelo Open-Meteo, no local de quem usa ou no que a central conhece.
+const previsoes30 = new Map(); // "casa" ou "lat,lon" -> a função que dá os 30 dias
+ipcMain.handle('tempo:30', async () => {
+  try {
+    const local = await localDeQuemUsa();
+    const chave = local ? `${local.latitude},${local.longitude}` : 'casa';
+    if (!previsoes30.has(chave)) {
+      const arquivo = path.join(app.getPath('userData'), local ? `previsao30-${chave.replace(/[^0-9.-]/g, '_')}.json` : 'previsao30.json');
+      previsoes30.set(chave, criarPrevisao(local ? async () => local : central.lugarDaCasa, arquivo));
+    }
+    const r = await previsoes30.get(chave)();
+    return { ok: true, dias: r?.dias || [], em: r?.em || null };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

@@ -3,6 +3,7 @@ import MeuPerfil from './MeuPerfil';
 import { NO_PC } from './mordomo/paginas';
 import Previa from './mordomo/Previa';
 import PaginaAgenda from './agenda/PaginaAgenda';
+import PaginaTempo from './tempo/PaginaTempo';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
@@ -125,12 +126,13 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       </nav>
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
         {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
-        {aba === 'casa' && <Casa nome={sessao.nome} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} />}
+        {aba === 'casa' && <Casa nome={sessao.nome} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} irTempo={() => abrir('m:tempo')} />}
+        {aba === 'm:tempo' && <PaginaTempo />}
         {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && aba !== 'm:agenda' && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

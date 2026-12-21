@@ -513,6 +513,44 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(juntar(antes, [{ id: 'a1', agendas: '' }], 'u1')[0].agendas && juntar(antes, [{ id: 'a1', agendas: '', limpar: ['agendas'] }], 'u1')[0].agendas === '' && juntar(antes, [{ id: 'a1', agendas: '', limpar: ['agendas'] }], 'outro')[0].agendas, 'minhas agendas: apagar a última limpa (em branco, sem pedir, mantém; de outro morador, nunca)');
 }
 
+// 20. Tempo: a previsão de 30 dias (src/main/previsao.mjs, do mordomo), 16 dias de previsão e o resto de tendência.
+{
+  const pv = await import(new URL('../src/main/previsao.mjs', import.meta.url));
+  ok(pv.condicao(0) === 'sunny' && pv.condicao(2) === 'partlycloudy' && pv.condicao(45) === 'fog' && pv.condicao(61) === 'rainy' && pv.condicao(65) === 'pouring' && pv.condicao(96) === 'lightning-rainy' && pv.condicao(null) === null, 'tempo: código WMO vira a condição da central');
+  ok(pv.mediana([3, null, 1, 2]) === 2 && pv.mediana([1, 2, 3, 4]) === 2.5 && pv.mediana([null]) === null, 'tempo: mediana das simulações');
+  const datas = Array.from({ length: 45 }, (_, i) => new Date(Date.UTC(2026, 11, 20 + i)).toISOString().slice(0, 10));
+  const prev = { daily: { time: datas.slice(0, 16), weather_code: datas.slice(0, 16).map(() => 61), temperature_2m_max: datas.slice(0, 16).map(() => 30.04), temperature_2m_min: datas.slice(0, 16).map(() => 19), precipitation_sum: datas.slice(0, 16).map(() => 2), precipitation_probability_max: datas.slice(0, 16).map(() => 80) } };
+  const membro = (v) => datas.map(() => v);
+  const longo = { daily: { time: datas, temperature_2m_max_member01: membro(28), temperature_2m_max_member02: membro(32), temperature_2m_min_member01: membro(18), temperature_2m_min_member02: membro(20), precipitation_sum_member01: membro(0), precipitation_sum_member02: membro(5) } };
+  const d = pv.juntar(prev, longo);
+  ok(d.length === 30 && d[0].max === 30 && d[0].condicao === 'rainy' && !d[0].tendencia && d[15].data === datas[15] && d[16].tendencia && d[16].data === datas[16] && d[16].max === 30 && d[16].chance === 50 && d[16].condicao === null, 'tempo: 16 dias de previsão e depois tendência (mediana e chance), 30 no total', d[16]);
+  ok(pv.juntar(prev, null).length === 16, 'tempo: sem a previsão longa, só os 16 dias');
+
+  // Local escolhido em Meu perfil: só nome, região, coordenadas (2 casas) e fuso; horas do lugar viram UTC.
+  const l = pv.localLimpo({ nome: 'Cidade Inventada', regiao: 'Estado, País', latitude: -10.123456, longitude: -40.98765, fuso: 'America/Sao_Paulo', extra: 'x' });
+  ok(JSON.stringify(l) === '{"nome":"Cidade Inventada","regiao":"Estado, País","latitude":-10.12,"longitude":-40.99,"fuso":"America/Sao_Paulo"}' && pv.localLimpo(null) === null, 'tempo: o local guardado é só o necessário, arredondado', l);
+  let ruim = false;
+  try {
+    pv.localLimpo({ nome: 'x', latitude: 200, longitude: 0 });
+  } catch {
+    ruim = true;
+  }
+  ok(ruim, 'tempo: local sem coordenadas válidas é recusado');
+  const daqui = new Date();
+  const hoje = `${daqui.getFullYear()}-${String(daqui.getMonth() + 1).padStart(2, '0')}-${String(daqui.getDate()).padStart(2, '0')}`;
+  const futuro = new Date(Date.now() + 5 * 36e5);
+  const horaLocal = (d, off) => new Date(d.getTime() + off * 1000).toISOString().slice(0, 16); // como o Open-Meteo escreve
+  const resp = {
+    utc_offset_seconds: -3 * 3600,
+    current: { temperature_2m: 25, relative_humidity_2m: 60, wind_speed_10m: 9, weather_code: 0, is_day: 0, uv_index: 0 },
+    hourly: { time: [horaLocal(futuro, -10800)], temperature_2m: [21], weather_code: [0], precipitation: [0.4], wind_speed_10m: [7], is_day: [1] },
+    daily: { time: [hoje], weather_code: [61], temperature_2m_max: [30], temperature_2m_min: [19], precipitation_sum: [3], wind_speed_10m_max: [20], sunrise: [horaLocal(new Date(Date.now() + 2 * 36e5), -10800)], sunset: [horaLocal(new Date(Date.now() - 2 * 36e5), -10800)] },
+  };
+  const t = pv.comoDaCentral(pv.emUtc(resp), { nome: 'Cidade Inventada' });
+  ok(t.condicao === 'clear-night' && t.noite && t.umidade === 60 && t.lugar === 'Cidade Inventada' && t.horas.length === 1 && Math.abs(new Date(t.horas[0].quando).getTime() - futuro.getTime()) < 60e3 && t.horas[0].condicao === 'sunny' && t.horas[0].chuva === 0.4, 'tempo: Open-Meteo no formato da central, com as horas no fuso certo', t.horas);
+  ok(t.dias[0].max === 30 && t.dias[0].condicao === 'rainy' && new Date(t.dias[0].quando).getDate() === daqui.getDate() && t.nasce && !t.poe, 'tempo: dias ao meio-dia e só o próximo nascer e pôr do sol');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
 import LigarTelegram from './LigarTelegram';
 import MinhasAgendas from './agenda/MinhasAgendas';
+import LocalDoTempo, { type Local } from './tempo/LocalDoTempo';
 import { chamar, limparErro, useMensagem, type Resposta } from './solar';
 
 interface Campo {
@@ -22,6 +23,7 @@ interface Perfil {
   nome: string;
   login: string;
   telegram: boolean;
+  local: Local | null;
   perfil: { id: string; nome: string; descricao: string };
   campos: Campo[];
   valores: Record<string, string>;
@@ -119,6 +121,7 @@ export default function MeuPerfil() {
       {telegram && <LigarTelegram fechar={() => { abrirTelegram(false); ler(); }} mudou={ler} />}
 
       <MinhasAgendas rede={dados.rede} />
+      <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
 
       <section className="grupo">
         <h3>Minhas chaves</h3>

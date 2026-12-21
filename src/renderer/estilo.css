@@ -170,11 +170,12 @@ summary { cursor: pointer; }
 .casa-hora { font-size: clamp(64px, 11vw, 152px); font-weight: 200; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; min-height: 1em; }
 .casa-data { margin-top: 8px; font-size: 20px; color: var(--apagado); }
 .casa-ola { margin-top: 12px; font-size: 18px; font-weight: 600; color: var(--sol); }
-.casa-tempo { margin-top: 18px; }
+.casa-tempo { display: block; margin-top: 18px; margin-left: -10px; padding: 8px 10px; border: none; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.casa-tempo:hover, .casa-tempo:focus-visible { background: rgba(255, 255, 255, 0.05); }
 .tempo-agora { display: flex; align-items: center; gap: 12px; }
 .tempo-agora .icone { width: 32px; height: 32px; color: var(--apagado); }
 .tempo-graus { font-size: 34px; font-weight: 300; }
-.casa-tempo .aviso { margin: 6px 0 0; color: var(--aviso); }
+.casa-tempo .aviso { display: block; margin: 6px 0 0; color: var(--aviso); }
 .tempo-horas { display: flex; gap: 20px; margin-top: 12px; }
 .tempo-horas span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tempo-horas small { margin: 0; }
@@ -591,3 +592,84 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .agendas-confirmar span { color: var(--apagado); font-size: 13px; }
 .agendas-novas { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
 .agendas-novas textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+/* Tempo (do mordomo): agora no topo, o gráfico das próximas 24 horas na altura da tela, os dias e os 30 dias. */
+.tempo-cabecalho { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; }
+.tempo-cabecalho h2 { margin: 0; }
+.tempo-bloco { display: inline-flex; align-items: center; gap: 8px; }
+.tempo-bloco > .icone { width: 34px; height: 34px; color: var(--apagado); }
+.tempo-bloco.pequeno > .icone { width: 16px; height: 16px; }
+.tempo-linhas { display: flex; flex-direction: column; line-height: 1.35; font-size: 14px; white-space: nowrap; }
+.tempo-temperatura { font-size: 20px; }
+.apagado { color: var(--apagado); }
+.tempo-antigo { padding: 3px 12px; border-radius: 999px; background: var(--aviso); color: #111; font-size: 12px; font-weight: 700; }
+.tempo-pagina { height: calc(100vh - 190px); min-height: 380px; display: flex; flex-direction: column; }
+.tempo-barra { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+.tempo-detalhe { display: flex; align-items: center; gap: 8px; font-size: 15px; white-space: nowrap; }
+.tempo-detalhe .icone { color: var(--apagado); }
+.tempo-quando { min-width: 110px; color: var(--sol); font-weight: 600; }
+.tempo-camadas { display: flex; gap: 6px; margin-left: auto; }
+.tempo-camada { width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 999px; background: none; color: #666; }
+.tempo-camada.ativo { background: var(--painel2); }
+.tempo-horas-grafico { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tempo-grafico { position: relative; flex: 1; min-height: 80px; }
+.tempo-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tempo-linha { fill: none; stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tempo-ponto { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; }
+.tempo-ponto.sel { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--texto); box-shadow: 0 0 0 2px var(--fundo); }
+.tempo-rotulo { position: absolute; transform: translate(-50%, -26px); color: var(--apagado); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tempo-rotulo.sel { color: var(--texto); font-weight: 700; }
+.tempo-barra-chuva { position: absolute; width: 10px; margin-left: -5px; border-radius: 3px 3px 0 0; }
+.tempo-barra-chuva.sel { filter: brightness(1.4); }
+.tempo-colunas { display: flex; }
+.tempo-coluna { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0 3px; border: none; border-radius: 6px; background: none; color: var(--apagado); font: inherit; }
+.tempo-coluna:hover, .tempo-coluna:focus-visible { background: rgba(255, 255, 255, 0.05); }
+.tempo-coluna.sel { background: var(--painel2); color: var(--texto); }
+.tempo-coluna .icone { width: 16px; height: 16px; }
+.tempo-hora { height: 15px; font-size: 12px; white-space: nowrap; }
+.tempo-hora.virada { color: var(--sol); font-weight: 700; }
+.tempo-dias { display: flex; gap: 6px; margin-top: 8px; }
+.tempo-dia { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0; border: none; border-radius: 8px; background: var(--painel); color: var(--texto); font: inherit; font-size: 14px; }
+.tempo-dia:hover:not(:disabled), .tempo-dia:focus-visible { background: var(--painel2); }
+.tempo-dia.ativo { background: var(--painel2); box-shadow: inset 0 -2px 0 var(--sol); }
+.tempo-dia:disabled { cursor: default; opacity: 1; }
+.tempo-dia small { margin: 0; color: var(--apagado); font-size: 12px; }
+.tempo-linha-dia { display: flex; align-items: center; gap: 6px; }
+.tempo-linha-dia .icone { width: 18px; height: 18px; color: var(--apagado); }
+.tempo30 { padding: 22px 0 8px; }
+.tempo30 h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 10px; font-size: 16px; }
+.tempo30 .nota { color: #777; font-size: 12px; font-weight: 400; }
+.tempo30-mes + .tempo30-mes { margin-top: 16px; }
+.tempo30-mes h4 { margin: 0 0 6px; color: var(--apagado); font-size: 14px; font-weight: 600; }
+.tempo30-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.tempo30-semana { color: #777; font-size: 12px; text-align: center; }
+.tempo30-dia { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px; border-radius: 8px; background: var(--painel); font-size: 14px; min-width: 0; }
+.tempo30-dia.ensolarado { background: linear-gradient(to bottom, #2e2208, var(--painel) 85%); }
+.tempo30-dia.parcial { background: linear-gradient(to bottom, #1f1d14, var(--painel) 85%); }
+.tempo30-dia.nublado { background: linear-gradient(to bottom, #1e2024, var(--painel) 85%); }
+.tempo30-dia.chuvoso { background: linear-gradient(to bottom, #0f1e33, var(--painel) 85%); }
+.tempo30-dia.tempestade { background: linear-gradient(to bottom, #221636, var(--painel) 85%); }
+.tempo30-dia.hoje { box-shadow: inset 0 0 0 1px var(--sol); }
+.tempo30-dia.tendencia .tempo30-temps::before { content: '≈ '; color: #777; }
+.tempo30-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tempo30-numero { color: var(--apagado); font-size: 13px; }
+.tempo30-topo .icone { width: 22px; height: 22px; color: var(--apagado); }
+.tempo30-temps { text-align: center; white-space: nowrap; }
+.tempo30-vazio { padding: 18px 0; }
+@media (max-width: 900px) {
+  .tempo-dias { overflow-x: auto; }
+  .tempo-dia { flex: 0 0 110px; }
+  .tempo-barra { flex-wrap: wrap; }
+  .tempo30-dia { padding: 5px 6px 7px; }
+}
+
+/* Local do tempo (Meu perfil). */
+.local-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
+.local-atual button { padding: 5px 14px; font-size: 13px; }
+.local-busca { display: flex; gap: 8px; max-width: 520px; }
+.local-busca input { flex: 1; }
+.local-achados { list-style: none; margin: 10px 0 0; padding: 0; max-width: 520px; }
+.local-achados button { width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border: none; border-radius: 6px; background: transparent; color: var(--texto); font: inherit; text-align: left; }
+.local-achados button:hover, .local-achados button:focus-visible { background: rgba(255, 255, 255, 0.06); }
+.local-achados .apagado { font-size: 13px; }
+.tempo-lugar { color: var(--apagado); font-weight: 400; }

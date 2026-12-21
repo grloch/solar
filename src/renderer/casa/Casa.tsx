@@ -1,6 +1,7 @@
 // Casa: o painel do mordomo no computador. Relógio, tempo e o que pede atenção; os aparelhos ficam em Dispositivos.
 import { useEffect, useState } from 'react';
 import { Carregando, Icone, Msg, Tela, type NomeIcone } from '../comum';
+import { iconeDe, nomeDe } from '../tempo/condicoes';
 import { ABERTURAS, textoEstado, type Item } from './aparelhos';
 import { useCasa, type Previsao } from './loja';
 import { inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
@@ -26,23 +27,19 @@ function Relogio({ nome }: { nome: string }) {
   );
 }
 
-const CONDICOES: Record<string, [NomeIcone, string]> = {
-  sunny: ['sol', 'Ensolarado'], 'clear-night': ['lua', 'Céu limpo'], partlycloudy: ['nuvem', 'Parcialmente nublado'], cloudy: ['nuvem', 'Nublado'],
-  fog: ['nuvem', 'Neblina'], rainy: ['chuva', 'Chuva'], pouring: ['chuva', 'Chuva forte'], snowy: ['nuvem', 'Neve'], 'snowy-rainy': ['chuva', 'Chuva com neve'], hail: ['chuva', 'Granizo'],
-  lightning: ['tempestade', 'Raios'], 'lightning-rainy': ['tempestade', 'Tempestade'], windy: ['vento', 'Ventando'], 'windy-variant': ['vento', 'Ventando'], exceptional: ['nuvem', 'Tempo severo'],
-};
-function Tempo({ t }: { t: Previsao }) {
-  const [ic, nome] = CONDICOES[t.condicao] || ['nuvem', ''];
+// O tempo de agora e das próximas horas; clicar abre a página do Tempo.
+function Tempo({ t, abrir }: { t: Previsao; abrir: () => void }) {
+  const [ic, nome] = [iconeDe(t.condicao), nomeDe(t.condicao)];
   const horas = t.horas.filter((h) => new Date(h.quando).getTime() > Date.now());
   const chuva = horas.slice(0, 12).find((h) => h.chuva >= 0.5); // a partir de 0,5 mm na hora conta como chuva
   return (
-    <div className="casa-tempo">
-      <div className="tempo-agora"><Icone nome={ic} /><span className="tempo-graus">{Number.isFinite(t.temperatura) && `${Math.round(t.temperatura)}°`}</span><span className="sub">{nome}</span></div>
-      {chuva && <p className="aviso">Chuva provável às {horaMinuto(new Date(chuva.quando))}</p>}
+    <button className="casa-tempo" onClick={abrir} title="Abrir o Tempo" aria-label={`Tempo: ${nome}, ${Math.round(t.temperatura)} graus. Abrir o Tempo`}>
+      <div className="tempo-agora"><Icone nome={ic} /><span className="tempo-graus">{Number.isFinite(t.temperatura) && `${Math.round(t.temperatura)}°`}</span><span className="sub">{nome}{t.lugar && ` · ${t.lugar}`}</span></div>
+      {chuva && <span className="aviso">Chuva provável às {horaMinuto(new Date(chuva.quando))}</span>}
       <div className="tempo-horas">
-        {horas.slice(0, 6).map((h) => <span key={h.quando}><small>{new Date(h.quando).getHours()}h</small><Icone nome={(CONDICOES[h.condicao] || ['nuvem'])[0]} />{Math.round(h.temperatura)}°</span>)}
+        {horas.slice(0, 6).map((h) => <span key={h.quando}><small>{new Date(h.quando).getHours()}h</small><Icone nome={iconeDe(h.condicao)} />{Math.round(h.temperatura)}°</span>)}
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -94,7 +91,7 @@ function AgendaDaCasa({ irAgenda, irPerfil }: { irAgenda: () => void; irPerfil: 
   );
 }
 
-export default function Casa({ nome, irAgenda, irPerfil }: { nome: string; irAgenda: () => void; irPerfil: () => void }) {
+export default function Casa({ nome, irAgenda, irPerfil, irTempo }: { nome: string; irAgenda: () => void; irPerfil: () => void; irTempo: () => void }) {
   const casa = useCasa();
   useEffect(() => {
     const t = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);
@@ -105,7 +102,7 @@ export default function Casa({ nome, irAgenda, irPerfil }: { nome: string; irAge
     <Tela id="casa">
       <div className="casa-painel">
         <div className="casa-topo">
-          <div><Relogio nome={nome} />{casa.tempo && <Tempo t={casa.tempo} />}</div>
+          <div><Relogio nome={nome} />{casa.tempo && <Tempo t={casa.tempo} abrir={irTempo} />}</div>
           {casa.carregada && <Agora />}
         </div>
         <AgendaDaCasa irAgenda={irAgenda} irPerfil={irPerfil} />

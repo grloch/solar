@@ -4,10 +4,35 @@ import { useSyncExternalStore } from 'react';
 import { SEM_MENSAGEM, chamar, limparErro, ouvir, type Mensagem, type Resposta } from '../solar';
 import { LIGA_DESLIGA, PETS, ligado, type Comodo, type Item } from './aparelhos';
 
+export interface Hora {
+  quando: string;
+  condicao: string;
+  temperatura: number;
+  chuva: number;
+  vento?: number;
+}
+export interface Dia {
+  quando: string;
+  condicao: string;
+  max: number;
+  min: number;
+  chuva: number;
+  vento: number;
+}
 export interface Previsao {
   condicao: string;
   temperatura: number;
-  horas: { quando: string; condicao: string; temperatura: number; chuva: number }[];
+  horas: Hora[];
+  dias?: Dia[];
+  umidade?: number | null;
+  vento?: number | null;
+  unidadeVento?: string;
+  uv?: number | null;
+  nasce?: string | null;
+  poe?: string | null;
+  noite?: boolean | null;
+  em?: number | null;
+  lugar?: string; // o local escolhido em Meu perfil (sem ele, o tempo é o da casa)
 }
 interface Painel extends Resposta {
   admin?: boolean;

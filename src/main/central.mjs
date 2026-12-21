@@ -419,18 +419,51 @@ export function fecharCamera(i) {
   chamar({ type: 'unsubscribe_events', subscription: i }).catch(() => {});
 }
 
-// O tempo lá fora, se a central tiver uma previsão (weather.*): agora e as próximas horas.
-let previsao = { id: '', em: 0, horas: [] };
+// O tempo lá fora, se a central tiver uma previsão (weather.*): agora (com umidade, vento, UV e o sol), as
+// próximas horas (até 72) e os próximos dias. A previsão se renova a cada 10 min; falhando, fica a última.
+let previsao = { id: '', em: 0, horas: [], dias: [] };
+const pedirPrevisao = (id, tipo) =>
+  chamar({ type: 'call_service', domain: 'weather', service: 'get_forecasts', service_data: { type: tipo }, target: { entity_id: id }, return_response: true })
+    .then((r) => r?.response?.[id]?.forecast || [])
+    .catch(() => null);
 export async function tempo() {
   await conectar();
-  const e = (estados.size ? [...estados.values()] : await chamar({ type: 'get_states' })).find((x) => dominio(x.entity_id) === 'weather' && !['unavailable', 'unknown'].includes(x.state));
+  const todos = estados.size ? [...estados.values()] : await chamar({ type: 'get_states' });
+  const e = todos.find((x) => dominio(x.entity_id) === 'weather' && !['unavailable', 'unknown'].includes(x.state));
   if (!e) return null;
   if (previsao.id !== e.entity_id || Date.now() - previsao.em > 10 * 60e3) {
-    const r = await chamar({ type: 'call_service', domain: 'weather', service: 'get_forecasts', service_data: { type: 'hourly' }, target: { entity_id: e.entity_id }, return_response: true }).catch(() => null);
-    const horas = r?.response?.[e.entity_id]?.forecast || [];
-    previsao = { id: e.entity_id, em: Date.now(), horas: horas.slice(0, 24).map((h) => ({ quando: h.datetime, condicao: h.condition, temperatura: h.temperature, chuva: h.precipitation || 0 })) };
+    const [horas, dias] = await Promise.all([pedirPrevisao(e.entity_id, 'hourly'), pedirPrevisao(e.entity_id, 'daily')]);
+    const mudou = previsao.id !== e.entity_id;
+    previsao = {
+      id: e.entity_id,
+      em: horas || dias ? Date.now() : mudou ? 0 : previsao.em,
+      horas: horas ? horas.slice(0, 72).map((h) => ({ quando: h.datetime, condicao: h.condition, temperatura: h.temperature, chuva: h.precipitation || 0, vento: h.wind_speed ?? 0 })) : mudou ? [] : previsao.horas,
+      dias: dias ? dias.map((d) => ({ quando: d.datetime, condicao: d.condition, max: d.temperature, min: d.templow ?? d.temperature, chuva: d.precipitation || 0, vento: d.wind_speed ?? 0 })) : mudou ? [] : previsao.dias,
+    };
   }
-  return { condicao: e.state, temperatura: e.attributes?.temperature, horas: previsao.horas };
+  const a = e.attributes || {};
+  const sol = todos.find((x) => x.entity_id === 'sun.sun');
+  return {
+    condicao: e.state,
+    temperatura: a.temperature,
+    umidade: a.humidity ?? null,
+    vento: a.wind_speed ?? null,
+    unidadeVento: a.wind_speed_unit || 'km/h',
+    uv: a.uv_index ?? null,
+    nasce: sol?.attributes?.next_rising || null,
+    poe: sol?.attributes?.next_setting || null,
+    noite: sol ? sol.state === 'below_horizon' : null,
+    horas: previsao.horas,
+    dias: previsao.dias,
+    em: previsao.em || null,
+  };
+}
+
+// Onde a casa fica (para a previsão de 30 dias): a localização e o fuso que a central conhece.
+export async function lugarDaCasa() {
+  await conectar();
+  const c = await chamar({ type: 'get_config' });
+  return { latitude: c.latitude, longitude: c.longitude, fuso: c.time_zone };
 }
 
 // Toque num aparelho: o comando certo para cada tipo.

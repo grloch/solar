@@ -1,5 +1,5 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
-// o título, o que cada uma vai mostrar e o lugar dela (a Agenda já é de verdade: src/renderer/agenda). "pc": aparece no Solar do computador; as outras são só do
+// o título, o que cada uma vai mostrar e o lugar dela (a Agenda e o Tempo já são de verdade: src/renderer/agenda e src/renderer/tempo). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
@@ -30,7 +30,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     id: 'tempo',
     nome: 'Tempo',
     resumo: 'O tempo de agora e o que vem pela frente.',
-    mostra: ['Agora: temperatura, umidade, vento, nascer e pôr do sol', 'As próximas 24 horas num gráfico (temperatura, vento e chuva)', 'Os próximos 6 dias e a tendência de 30 dias'],
+    mostra: ['Agora: temperatura, umidade, vento, UV, nascer e pôr do sol', 'As próximas 24 horas num gráfico (temperatura, vento e chuva)', 'Os próximos dias e o calendário de 30 dias'],
     pc: true,
   },
   {

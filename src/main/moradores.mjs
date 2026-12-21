@@ -272,6 +272,18 @@ export async function ligarTelegram(destino, id, chat) {
   return m;
 }
 
+// O local do tempo de um morador (Meu perfil): null volta ao da casa. Não é segredo, fica no moradores.json.
+export async function definirLocal(destino, id, local) {
+  const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
+  const lista = dados.moradores || [];
+  const m = lista.find((x) => x.id === id);
+  if (!m) throw new Error('Morador não encontrado.');
+  if (local) m.local_tempo = local;
+  else delete m.local_tempo;
+  await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
+  return m;
+}
+
 // Quem saiu da casa sai também da central: a Pessoa e o login (o do dono nunca). Devolve o que não deu para apagar.
 export async function tirarDoHa(chamarWs, saem, donoUserId) {
   const falhas = [];

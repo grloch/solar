@@ -88,6 +88,9 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
   `solar_morador_novo` leva só o id: a central guarda os eventos, a senha não pode passar por ela. O Solar lê, apaga,
   cria pelo `salvarMoradoresCasa` e liga o chat; se recusar, deixa `<id>.erro`. A assistente confere a cada 15 s
   (morador criado, `.erro` ou 5 min sem resposta) e avisa a pessoa e os administradores.
+- **Páginas do mordomo** (`src/renderer/mordomo/`): `paginas.ts` lista as páginas do painel do mordomo, cada uma com
+  `pc` (aparece no Solar, no grupo Mordomo da lateral) ou só para o painel na parede (com o porquê). Por enquanto
+  todas são prévia (`Previa.tsx`: o lugar e o que vão mostrar); cada uma vira tela de verdade quando for trabalhada.
 - **Meu perfil** (`MeuPerfil.tsx`, `perfil:*` no `main.mjs`, `salvarMeuPerfil` no `fluxo.mjs`): qualquer sessão lê
   e muda só o próprio morador: nome e `CAMPOS_PESSOAIS` (os segredos passam pelo `mesclar` com o login da própria
   pessoa como "eu"). A senha troca com `trocarSenha` (`ha.mjs`): entra com a atual (confere quem é), chama

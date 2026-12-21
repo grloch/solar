@@ -472,3 +472,11 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 [data-tela="meu-perfil"] .ok { color: var(--ok); }
 .perm-lista h4 { margin: 12px 0 4px; font-size: 14px; }
 .perm-lista ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+
+/* Prévia das páginas do mordomo: blocos vazios no lugar do conteúdo, e o selo "Prévia" no título. */
+.selo { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; vertical-align: middle; background: var(--painel2); color: var(--apagado); }
+.previa-mordomo .apagado { color: var(--apagado); }
+.previa-blocos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.previa-bloco { height: 110px; border-radius: 10px; border: 1px dashed var(--borda); background: var(--painel); }
+.previa-bloco.largo { grid-column: 1 / -1; height: 150px; }
+.previa-mordomo ul { margin: 0 0 8px; padding-left: 18px; line-height: 1.7; }

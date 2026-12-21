@@ -1,0 +1,113 @@
+// As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
+// o título, o que cada uma vai mostrar e o lugar dela. "pc": aparece no Solar do computador; as outras são só do
+// painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
+export interface PaginaDoMordomo {
+  id: string;
+  nome: string;
+  resumo: string;
+  mostra: string[];
+  pc: boolean;
+  porQue?: string; // por que fica só no painel
+}
+
+export const PAGINAS: PaginaDoMordomo[] = [
+  {
+    id: 'hoje',
+    nome: 'Hoje',
+    resumo: 'O que fazer no dia e o que pede atenção, num lugar só.',
+    mostra: ['Compromissos de hoje, das agendas de cada morador', 'Lembretes do dia', 'O que pede atenção: avisos da central, pilhas, areia, chuva', 'Tarefas abertas (Todoist), que se concluem com um clique'],
+    pc: true,
+  },
+  {
+    id: 'agenda',
+    nome: 'Agenda',
+    resumo: 'Os próximos dias das agendas da casa, de cada morador.',
+    mostra: ['Semana e mês, com os compromissos de cada um', 'Cancelados riscados', 'Feriados'],
+    pc: true,
+  },
+  {
+    id: 'tempo',
+    nome: 'Tempo',
+    resumo: 'O tempo de agora e o que vem pela frente.',
+    mostra: ['Agora: temperatura, umidade, vento, nascer e pôr do sol', 'As próximas 24 horas num gráfico (temperatura, vento e chuva)', 'Os próximos 6 dias e a tendência de 30 dias'],
+    pc: true,
+  },
+  {
+    id: 'compras',
+    nome: 'Compras',
+    resumo: 'A lista de compras da casa, igual para todos.',
+    mostra: ['O que falta comprar', 'Marcar como comprado', 'Acrescentar pelo bot também'],
+    pc: true,
+  },
+  {
+    id: 'series',
+    nome: 'Séries e filmes',
+    resumo: 'Lançamentos das séries que cada um segue, cinema e eventos perto de casa.',
+    mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões de cinema perto de casa', 'Eventos da região'],
+    pc: true,
+  },
+  {
+    id: 'historico',
+    nome: 'Histórico',
+    resumo: 'O que aconteceu na casa nos últimos 7 dias.',
+    mostra: ['Quem chegou e saiu', 'Porta, alarmes e avisos', 'Pets: refeições e banheiro', 'Dia a dia, do mais novo para o mais antigo'],
+    pc: true,
+  },
+  {
+    id: 'impressora',
+    nome: 'Impressora 3D',
+    resumo: 'A impressão em andamento.',
+    mostra: ['Progresso, camada e tempo que falta', 'Temperaturas do bico e da mesa', 'Câmera e o vídeo acelerado (timelapse) ao terminar'],
+    pc: true,
+  },
+  {
+    id: 'inicio',
+    nome: 'Início do painel',
+    resumo: 'Relógio grande, clima e agenda, para ver de longe.',
+    mostra: ['Relógio e saudação', 'Clima de agora', 'Próximos compromissos'],
+    pc: false,
+    porQue: 'No computador, a tela Casa faz esse papel.',
+  },
+  {
+    id: 'midia',
+    nome: 'Mídia',
+    resumo: 'O que está tocando, com os controles e o visualizador.',
+    mostra: ['Música e capa', 'Tocar, pausar, avançar', 'Visualizador do som'],
+    pc: false,
+    porQue: 'No computador, o próprio tocador já está à mão.',
+  },
+  {
+    id: 'computador',
+    nome: 'Computador',
+    resumo: 'O computador da casa visto do painel.',
+    mostra: ['Processador, memória e disco', 'O que está aberto', 'Abrir um site ou controlar a mídia de longe'],
+    pc: false,
+    porQue: 'É o próprio computador: não faz sentido vê-lo de dentro dele.',
+  },
+  {
+    id: 'bluetooth',
+    nome: 'Bluetooth',
+    resumo: 'Bateria dos fones e controles conectados.',
+    mostra: ['Cada aparelho com a bateria', 'Carregando ou não', 'Esquecer um aparelho'],
+    pc: false,
+    porQue: 'No computador, o sistema já mostra.',
+  },
+  {
+    id: 'protetor',
+    nome: 'Protetor de tela',
+    resumo: 'Depois de um tempo parado, o painel mostra o essencial para não marcar a tela.',
+    mostra: ['Hora, o que falta hoje e a agenda, mudando de lugar'],
+    pc: false,
+    porQue: 'É do celular que fica sempre ligado na parede.',
+  },
+  {
+    id: 'noturno',
+    nome: 'Modo noturno',
+    resumo: 'De madrugada, só o relógio, bem apagado.',
+    mostra: ['Relógio', 'Um toque acorda o painel por um minuto'],
+    pc: false,
+    porQue: 'É do celular que fica sempre ligado na parede.',
+  },
+];
+
+export const NO_PC = PAGINAS.filter((p) => p.pc);

@@ -1,5 +1,7 @@
 // O Solar inteiro: a instalação (casa ainda não instalada), a entrada e o console com as telas da casa.
 import MeuPerfil from './MeuPerfil';
+import { NO_PC } from './mordomo/paginas';
+import Previa from './mordomo/Previa';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
 import Casa from './casa/Casa';
@@ -45,7 +47,7 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
 }
 
 const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administrador
-  ['casa', 'Casa', false], ['perfil', 'Meu perfil', false], ['dispositivos', 'Dispositivos', false], ['rotinas', 'Rotinas', true], ['moradores', 'Moradores', true],
+  ['casa', 'Casa', false], ['perfil', 'Meu perfil', false], ['dispositivos', 'Dispositivos', false], ['mordomo', 'Mordomo', false], ['rotinas', 'Rotinas', true], ['moradores', 'Moradores', true],
   ['perfis', 'Perfis', true], ['integracoes', 'Integrações', true], ['status', 'Status', true], ['avancado', 'Avançado', true],
 ];
 // Avançado agrupa a central, as chaves, a licença e a documentação, num submenu na lateral.
@@ -69,6 +71,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const [volta, setVolta] = useState(0); // clicou de novo na aba aberta: a tela volta para o começo dela
   const [ultimaSubaba, setUltima] = useState('avancado');
   const [permAba, setPermAba] = useState<PermAba>('perfis');
+  const [pagina, setPagina] = useState(NO_PC[0].id); // a página do mordomo aberta (prévia)
   const [abertas, setAbertas] = useState<string[]>([]); // telas que continuam vivas depois de abertas
   const [onde, setOnde] = useState(''); // a subpágina aberta (uma rotina, um perfil), para mostrar no menu
   const sub = ehSubaba(aba);
@@ -110,6 +113,9 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
                 ))}
               </div>
             )}
+            {id === 'mordomo' && aba === 'mordomo' && (
+              <div className="submenu">{NO_PC.map((p) => <button key={p.id} data-mordomo={p.id} className={pagina === p.id ? 'ativa' : ''} onClick={() => setPagina(p.id)}>{p.nome}</button>)}</div>
+            )}
             {id === 'avancado' && sub && <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>}
           </div>
         ))}
@@ -121,6 +127,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
+        {aba === 'mordomo' && <Previa id={pagina} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

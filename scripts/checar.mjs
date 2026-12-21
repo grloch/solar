@@ -988,6 +988,18 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   fsx.rmSync(pasta, { recursive: true, force: true });
 }
 
+// 33. Presença no Mac (src/main/presenca.mjs): a tabela ARP do Mac vira MAC -> IP, com os zeros de volta.
+{
+  const pr = await import(new URL('../src/main/presenca.mjs', import.meta.url));
+  const arp = pr.lerArp(['? (192.168.0.5) at a:b:c:d:e:f on en0 ifscope [ethernet]', '? (192.168.0.9) at (incomplete) on en0 ifscope [ethernet]', '? (192.168.0.255) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]', '? (10.0.0.2) at 12:34:56:78:9a:bc on en1 ifscope [ethernet]'].join('\n'));
+  ok(arp.get('0a:0b:0c:0d:0e:0f') === '192.168.0.5' && arp.get('12:34:56:78:9a:bc') === '10.0.0.2' && arp.size === 2, 'presença no Mac: lê a tabela ARP, sem os incompletos nem o broadcast');
+  const cel = pr.celularesDe([{ pessoa: 'ana', celular_mac: 'A-B-C-D-E-F' }, { pessoa: 'rui', celular_mac: 'xx' }, { pessoa: '', celular_mac: '12:34:56:78:9a:bc' }]);
+  ok(cel.length === 1 && cel[0].mac === '0a:0b:0c:0d:0e:0f', 'presença no Mac: só morador com Pessoa e MAC válido');
+  const fs2 = await import('node:fs');
+  const yml = fs2.readFileSync(new URL('../pacote/docker-compose.mac.yml', import.meta.url), 'utf8');
+  ok(/PRESENCA_NO_SOLAR: "1"/.test(yml) && /process\.env\.PRESENCA_NO_SOLAR === '1'/.test(fs2.readFileSync(new URL('../pacote/assistente/presenca.mjs', import.meta.url), 'utf8')), 'presença no Mac: a assistente deixa a varredura com o Solar');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

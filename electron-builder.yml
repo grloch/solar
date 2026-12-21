@@ -36,6 +36,9 @@ mac:
   target: [dmg, zip]
   category: public.app-category.utilities
   icon: build/icone.png
+  # O macOS pergunta se o Solar pode falar com os aparelhos da rede (presença dos celulares, impressoras, outro Solar).
+  extendInfo:
+    NSLocalNetworkUsageDescription: O Solar procura na rede de casa os celulares dos moradores (presença), as impressoras e outro Solar.
 linux:
   target: [AppImage, deb]
   category: Utility

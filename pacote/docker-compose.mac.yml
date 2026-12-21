@@ -1,0 +1,6 @@
+# No Mac: o Docker roda numa máquina virtual, e a assistente dali não enxerga a rede de casa. Quem vigia os celulares
+# dos moradores é o próprio Solar (src/main/presenca.mjs); a assistente deixa a presença com ele.
+services:
+  assistente:
+    environment:
+      PRESENCA_NO_SOLAR: "1"

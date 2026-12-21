@@ -30,11 +30,13 @@ function arquivosDoPacote(dir = pastaPacote(), base = '') {
 const compose = (destino, args, opcoes) => rodar(destino, `cd "$HOME/solar" && docker compose ${args}`, opcoes);
 
 // Arquivos do compose conforme o destino: no Mac (Docker numa VM) a rede "host" não chega ao
-// computador, e com a 8123 ocupada o HA vai para outra porta; nos dois casos, portas publicadas.
+// computador, e com a 8123 ocupada o HA vai para outra porta; nos dois casos, portas publicadas. No Mac, também a
+// presença sai da assistente (o Solar vigia, presenca.mjs).
 export const portaHa = (destino) => Number(destino?.portaHa) || 8123;
 function arquivosCompose(destino) {
   const mac = (destino?.tipo || 'local') === 'local' && process.platform === 'darwin';
-  return mac || portaHa(destino) !== 8123 ? 'docker-compose.yml:docker-compose.portas.yml' : 'docker-compose.yml';
+  if (mac) return 'docker-compose.yml:docker-compose.portas.yml:docker-compose.mac.yml'; // no Mac, a presença é do Solar
+  return portaHa(destino) !== 8123 ? 'docker-compose.yml:docker-compose.portas.yml' : 'docker-compose.yml';
 }
 
 export async function lerEnvDaCasa(destino) {

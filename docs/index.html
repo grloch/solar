@@ -282,8 +282,9 @@
       do bot da casa.</td></tr>
   </table>
   <div class="nota">Um bot do Telegram só pode ser usado por um programa de cada vez. Se o token já é usado por
-    outro sistema, crie um bot novo para o Solar no @BotFather. No Mac, a presença ainda não funciona (o Docker do
-    Mac não enxerga a rede de casa).</div>
+    outro sistema, crie um bot novo para o Solar no @BotFather. No Mac, quem acha os celulares é o próprio Solar (o
+    Docker do Mac não enxerga a rede de casa): na primeira vez, o macOS pergunta se o Solar pode acessar a rede local;
+    permita.</div>
 
   <h2 id="rotinas">Rotinas</h2>
   <p>O que a casa faz sozinha. A aba <b>Rotinas</b> (administradores) mostra a lista das rotinas; clique numa para ver e alterar. Cada uma tem um
@@ -418,6 +419,7 @@
     <li>Meu perfil para cada morador: nome, senha, Telegram, as próprias chaves (como a do TMDB) e as permissões (2026-12-20)</li>
     <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
+    <li>Presença no Mac: o próprio Solar acha os celulares na rede de casa (2026-12-21)</li>
     <li>Painel no celular: o Solar da casa mostra as telas num celular, com o login e o perfil de cada um; sem o Solar, o celular não avança (2026-12-21)</li>
     <li>Fundo de tela de cada morador em Meu perfil: animado, preto ou branco (telas claras), um no computador e outro no celular (2026-12-21)</li>
     <li>Bot próprio de cada morador: atende só o dono, com o nome do mordomo dele, e os avisos dele passam a sair por ele (2026-12-21)</li>
@@ -428,8 +430,6 @@
   </ul>
   <h3>Próximo (em ordem)</h3>
   <ol>
-    <li><b>Assistente no pacote</b>: presença, bot da casa (com luzes, cenas, status e visitas) e avisos já vêm no
-      pacote; falta a presença no Mac.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um

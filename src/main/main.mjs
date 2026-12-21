@@ -35,6 +35,7 @@ import { procurarBambu } from './bambu-rede.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
+import { iniciarPresencaNoMac } from './presenca.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const { autoUpdater } = updater;
@@ -1559,14 +1560,27 @@ async function ligarCasa() {
   enviar('casa:ligada', url ? {} : { erro: 'O Home Assistant não respondeu em 3 minutos (aba Status > Registro).' });
   if (url) abrirParaRede();
   if (url) publicarDados().catch(() => {});
+  if (url) vigiarPresenca(config);
   // Aparelhos que ganharam nome desde a última vez (ligados no interruptor): identificador pelo nome.
   if (url) setTimeout(() => acessoAdmin().then(({ url: u, token }) => integ.renomearPeloAparelho(u, token)).catch(() => {}), 60000);
+}
+
+// Presença no Mac (presenca.mjs): a casa neste Mac, quem varre a rede é o Solar.
+let pararPresenca = null;
+function vigiarPresenca(config) {
+  if (pararPresenca || process.platform !== 'darwin' || (config.destino?.tipo || 'local') !== 'local') return;
+  pararPresenca = iniciarPresencaNoMac({
+    moradores: async () => moradoresCache || (await lerMoradores(lerConfig().destino)),
+    avisar: (quem, segundos) => central.dispararEvento('solar_presenca', { quem, segundos }),
+    registrar: (...a) => console.log(...a),
+  });
 }
 
 let desligada = false;
 async function desligarCasa() {
   if (desligada) return;
   desligada = true;
+  pararPresenca?.();
   central.desconectar();
   rede.fecharParaRede();
   const config = lerConfig();

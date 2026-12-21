@@ -582,6 +582,12 @@ export const comodoDoAparelho = (entityId) => comodoDe.get(entityId) || '';
 export const aparelhoDaEntidade = (entityId) => vigiaDe.get(entityId) || entityId;
 
 // quer: true liga, false desliga (o que a tela pediu); sem ele, inverte.
+// Um evento na central (a presença do Mac manda o solar_presenca, como a assistente).
+export async function dispararEvento(tipo, dados) {
+  await conectar();
+  await chamar({ type: 'fire_event', event_type: tipo, event_data: dados });
+}
+
 export async function comando(entityId, quer) {
   await conectar();
   const dom = dominio(entityId);

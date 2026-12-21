@@ -57,6 +57,8 @@ async function volta() {
 }
 
 export function iniciarPresenca() {
+  // No Mac, a assistente não enxerga a rede de casa: quem vigia é o próprio Solar (src/main/presenca.mjs).
+  if (process.env.PRESENCA_NO_SOLAR === '1') return registrar('presença: com o Solar (no Mac, a varredura é dele)');
   registrar(`presença: vigiando os celulares dos moradores a cada ${INTERVALO / 1000} s`);
   const laco = async () => {
     await volta().catch((e) => registrar('presença:', e.message));

@@ -46,6 +46,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Hoje (do mordomo): os compromissos que faltam no dia (com o tempo somado), as tarefas abertas do Todoist com o token de cada um (criar com dia, prazo e lembrete; editar tudo pelo botão Editar ou pelo direito; clicar conclui, com 3 s para desfazer; lembretes pelo Telegram, mandados pela assistente) e o que pede atenção (portas, pilhas, areia, chuva das próximas horas, agendas com problema) (`src/main/todoist.mjs`, `hoje:tarefas`) (2026-12-21)
 - [x] Séries e filmes (do mordomo): as séries que cada um acompanha pelo TMDB (situação da temporada, episódio de hoje com a hora do TVmaze, onde assistir, novidades de estreia e renovação), com busca para acompanhar e botão para parar; o Cinema, com as sessões a até 25 km pelo Ingresso.com (clicar no filme mostra os horários de cada cinema; clicar no horário abre a compra), ou os filmes em cartaz no Brasil quando não há sessão por perto; os episódios do dia também na Hoje (`src/main/series.mjs`, `src/main/cinema.mjs`, `src/renderer/series/`) (2026-12-21)
 - [x] Histórico (do mordomo), só para administradores (quem não é nem vê o sublink, e o canal recusa): os últimos 7 dias do logbook da central em frases (quem chegou e saiu, portas e alarmes, luzes e cenas, pets, rotinas, aparelhos), dia a dia, com filtro (`src/main/historico.mjs`, `src/renderer/historico/`) (2026-12-21)
+- [x] Compras pelo bot: `/compras` mostra a lista (um botão para cada item comprado, e as outras listas) e `/compras leite, pão` anota; mesmas permissões das telas (`pacote/assistente/comandos.mjs`) (2026-12-21)
 - [x] Compras (do mordomo): as listas `todo.*` da central (a Lista de compras do HA, o Bring ou outra), iguais para todos; acrescentar, marcar como comprado com 3 s para desfazer, editar, apagar, voltar e limpar os comprados; tipo Listas de compras nas permissões (`src/main/compras.mjs`, `src/renderer/compras/`) (2026-12-21)
 - [x] Integrações: impressoras Bambu Lab pela rede local (ha-bambulab instalada pelo Solar; o Solar acha as impressoras na rede pelo anúncio SSDP e pelo certificado da porta 8883, com IP e número de série; falta só o código de acesso do visor). Várias impressoras; cada uma é um aparelho em Dispositivos (tipo Impressoras 3D), e a página, a câmera, a luz e os botões seguem a permissão dele (`integracoes.mjs`, `bambu-rede.mjs`) (2026-12-21)
 - [x] Impressora 3D (do mordomo): as Bambu Lab da central achadas sozinhas (plataforma `bambu_lab`, pelo fim do unique_id, sem nome fixo), com a câmera (foto a cada 2 s por caminho assinado), o andamento (peça, %, término, camada, fase), bico, mesa, ventoinha, velocidade e o AMS; luz, pausar, continuar e parar (com confirmação) para quem controla (`src/main/impressora.mjs`, `src/renderer/impressora/`) (2026-12-21)
@@ -61,7 +62,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 ## Próximo (em ordem)
 
 1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
-   bot da casa (`/casa`, `/help`, pedido aos administradores para quem não é da casa, `/status`, `/luzes` e `/cenas`
+   bot da casa (`/casa`, `/help`, pedido aos administradores para quem não é da casa, `/status`, `/luzes`, `/cenas` e `/compras`
    com botões, respeitando as permissões de cada morador, visitas e hóspedes com `/visita`, `/hospede` e `/visitas`) e
    avisos (`script.solar_avisar`, criança chegou/saiu). Falta: bot próprio de cada morador, o painel (celular na
    parede); presença no Mac
@@ -77,7 +78,6 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    segredos em repouso
 6. [ ] **Acabamento**
    - [ ] Impressora 3D, o que ficou do mordomo: o vídeo acelerado (timelapse) pelo Telegram durante a impressão
-   - [ ] Compras pelo bot: acrescentar e ver a lista pelo Telegram (a assistente)
    - [ ] Séries e filmes, o que ficou do mordomo: eventos da região e os streamings que a pessoa assina
    - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
@@ -88,3 +88,12 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    - [ ] Assinatura dos instaladores (Apple e Microsoft) para atualizar sem aviso
    - [ ] Electron atual (precisa do Node 22 na máquina de desenvolvimento)
    - [ ] Reparar, do zero e desinstalar tudo no Mac e no Linux
+
+## Para estudar (sem data)
+
+- [ ] **Promoções** (pedido em 2026-12-21, para ver outra hora): avisos de oferta pelo bot, só do que cada morador
+  quer. Caminhos levantados: canais temáticos públicos do Telegram (página `t.me/s/<canal>`, sem login; ou o bot da
+  casa como administrador dos canais próprios), lista de desejos com preço-alvo pela API do Mercado Livre (aplicativo
+  cadastrado, token), Amazon pela Creators API (só com conta de afiliado com vendas; a PA-API 5 saiu em 2026-04-30),
+  Lomadee (rede de afiliados, com cadastro). Pelando e Promobit não têm API pública. Começar pelos canais públicos,
+  que não dependem de cadastro.

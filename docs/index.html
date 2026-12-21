@@ -241,7 +241,9 @@
       escolhe o perfil: <i>Visita</i> entra só com o Telegram; nos outros, o bot pede à pessoa um login e uma senha
       (ela pode pular) e apaga a mensagem com a senha, e o Solar cria o morador e o login. <code>/status</code> conta como está a casa (quem está, luzes
       acesas, porta, janelas abertas, pets e o que está sem resposta); <code>/luzes</code> e <code>/cenas</code>
-      mostram botões para acender, apagar e usar uma cena. A porta não se comanda pelo bot. Cada morador só vê e
+      mostram botões para acender, apagar e usar uma cena. <code>/compras</code> mostra a lista de compras da casa,
+      com um botão para cada item já comprado, e <code>/compras leite, pão, café</code> anota (separado por vírgula).
+      A porta não se comanda pelo bot. Cada morador só vê e
       comanda o que as permissões dele deixam, como nas telas do Solar, e o menu do bot mostra só os comandos que ele
       pode usar. <code>/casa</code> diz quem está em casa; <code>/help</code> lista tudo.</td></tr>
     <tr><td>Visitas pelo bot</td><td>Administradores e moradores cadastram quem vem de passagem: <code>/visita Ana</code>
@@ -384,6 +386,7 @@
     <li>Prévia das páginas do mordomo no Solar (Hoje, Agenda, Tempo, Compras, Séries e filmes, Histórico, Impressora 3D); as do painel na parede ficam para ele (2026-12-20)</li>
     <li>Página Hoje: compromissos do dia, tarefas do Todoist (criar, editar, prazo, concluir) com lembretes pelo Telegram e o que pede atenção (2026-12-21)</li>
     <li>Impressora 3D: câmera, andamento, temperaturas e AMS das Bambu Lab da central, com luz, pausar e parar (2026-12-21)</li>
+    <li>Compras pelo bot: <code>/compras</code> mostra a lista com botões de comprado e <code>/compras leite, pão</code> anota, com as mesmas permissões das telas (2026-12-21)</li>
     <li>Compras: a lista da casa, igual para todos (as listas da central), com acrescentar, marcar como comprado, editar, apagar e limpar os comprados; quem vê e quem mexe segue as permissões (tipo Listas de compras) (2026-12-21)</li>
     <li>Integrações: impressoras Bambu Lab pela rede local, achadas na rede com o número de série; cada uma vira um aparelho, visto conforme as permissões (2026-12-21)</li>
     <li>Histórico da casa, só para administradores: os últimos 7 dias, dia a dia, com filtro (2026-12-21)</li>
@@ -410,6 +413,11 @@
     <li><b>Acabamento</b>: versão do Home Assistant testada antes de atualizar, capturas das telas aqui, Solar no próprio Raspberry, Mac
       com processador Intel, instaladores assinados, Electron atual, desinstalar e os eventos perto de casa.</li>
   </ol>
+  <h3>Para estudar</h3>
+  <ul>
+    <li><b>Promoções</b>: avisos de oferta pelo bot, só do que cada morador quer, a partir de canais públicos do
+      Telegram, do preço no Mercado Livre e, para quem é afiliado, da Amazon.</li>
+  </ul>
 </main>
 </body>
 </html>

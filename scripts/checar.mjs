@@ -387,6 +387,21 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(l.botoes.length === 3 && l.botoes[0][0].acao.id === 'light.quarto' && l.botoes[2][0].acao.tipo === 'apagar-luzes' && /varanda \(sem resposta\)/.test(l.texto), 'bot: luzes em botões, só as que comanda');
   ok(cenas(adm).botoes.length === 1 && cenas(adm).botoes[0][0].acao.id === 'scene.cinema' && !cenas(cri).botoes, 'bot: cenas sem os scripts internos do Solar');
   ok(quando(agora - 864e5, agora) === 'ontem 12:00', 'bot: datas por extenso');
+
+  // /compras: as listas todo.* pelas permissões (o tipo Listas de compras), os itens em botões e o que anotar.
+  const cb = await import(new URL('../pacote/assistente/comandos.mjs', import.meta.url));
+  const comListas = [...estados, E('todo.mercado', '0', { friendly_name: 'Mercado' }), E('todo.shopping_list', '2', { friendly_name: 'Lista de compras' })];
+  const pL = permissoesDe({ conjuntos: [], perfis: { crianca: { conjuntos: [], regras: { 'tipo:listas': 'ver' } }, visita: { conjuntos: [], regras: { 'tipo:luzes': 'controlar' } } } });
+  const admL = cb.daCasa(comListas, areas, pL, { id: 'a', perfil: 'admin' });
+  const criL = cb.daCasa(comListas, areas, pL, { id: 'c', perfil: 'crianca' });
+  const visL = cb.daCasa(comListas, areas, pL, { id: 'v', perfil: 'visita' });
+  ok(cb.listasDe(admL).map((x) => x.id).join() === 'todo.shopping_list,todo.mercado' && cb.oQuePode(admL).compras && cb.oQuePode(criL).compras && !cb.oQuePode(visL).compras, 'bot: /compras só para quem vê uma lista, a da casa primeiro');
+  const abertos = [{ uid: 'u1', summary: 'Pão' }, { uid: 'u2', summary: ' Leite ' }];
+  const ca = cb.compras(admL, cb.listasDe(admL)[0], abertos);
+  ok(ca.botoes.length === 3 && ca.botoes[1][0].acao.tipo === 'comprado' && ca.botoes[1][0].acao.uid === 'u2' && ca.botoes[1][0].acao.nome === 'Leite' && ca.botoes[2][0].acao.tipo === 'ver-lista' && ca.botoes[2][0].acao.lista === 'todo.mercado' && /Lista de compras \(2\)/.test(ca.texto), 'bot: cada item vira botão de comprado, e as outras listas, botão de ver');
+  const cc = cb.compras(criL, cb.listasDe(criL)[0], abertos);
+  ok(/• Pão/.test(cc.texto) && !cc.botoes.some((l) => l[0].acao.tipo === 'comprado') && !/Para anotar/.test(cc.texto), 'bot: quem só vê a lista lê os itens, sem botão de comprado');
+  ok(cb.itensDoTexto(' leite, pão;  café\nsabão em pó ,, ').join('|') === 'leite|pão|café|sabão em pó' && cb.itensDoTexto('a,'.repeat(30)).length === 20, 'bot: o que anotar, separado por vírgula, até 20 itens');
 }
 
 // 16. Telegram de cada morador: o link de uso único.

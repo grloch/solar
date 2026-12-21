@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import { moradores, destinatarios, quemEstaEmCasa, registrar, ha, lerJson, lerDados, gravarDados, apagarDados, admins, ASSISTENTE, CASA } from './casa.mjs';
 import { permissoesDe } from './regras.mjs';
-import { agir, casaDo, mostrar, oQuePode } from './comandos.mjs';
+import { agir, anotar, casaDo, mostrar, oQuePode } from './comandos.mjs';
 import * as visitas from './visitas.mjs';
 
 const TOKEN = process.env.TELEGRAM_TOKEN || '';
@@ -21,6 +21,7 @@ const COMANDOS = [
   { command: 'status', description: 'Como está a casa agora' },
   { command: 'luzes', description: 'Acender e apagar as luzes', precisa: 'luzes' },
   { command: 'cenas', description: 'Usar uma cena ou rotina', precisa: 'cenas' },
+  { command: 'compras', description: 'A lista de compras (anote com /compras leite, pão)', precisa: 'compras' },
   { command: 'casa', description: 'Quem está em casa' },
   { command: 'visita', description: 'Cadastrar uma visita (ex.: /visita Ana até 18h)', cadastra: true },
   { command: 'hospede', description: 'Cadastrar um hóspede (ex.: /hospede Ana até 22/12)', cadastra: true },
@@ -47,7 +48,7 @@ async function comandosDoConvidado(c) {
   return COMANDOS_VISITA.filter((x) => !x.precisa || pode[x.precisa]);
 }
 // Comandos que mostram uma parte da casa (comandos.mjs), e as palavras que também chamam cada um.
-const MOSTRAR = { '/status': 'status', status: 'status', 'relatório': 'status', relatorio: 'status', '/luzes': 'luzes', luzes: 'luzes', '/cenas': 'cenas', cenas: 'cenas' };
+const MOSTRAR = { '/status': 'status', status: 'status', 'relatório': 'status', relatorio: 'status', '/luzes': 'luzes', luzes: 'luzes', '/cenas': 'cenas', cenas: 'cenas', '/compras': 'compras', compras: 'compras' };
 
 async function chamar(metodo, corpo) {
   const r = await fetch(API + metodo, {
@@ -253,6 +254,8 @@ async function tratar(msg) {
   const parte = MOSTRAR[comando] || MOSTRAR[texto.toLowerCase()];
   const pode = (c) => meus.some((x) => `/${x.command}` === c);
   if (parte && !pode(`/${parte}`)) return enviar(chat, 'Você não tem acesso a isso. Veja o que você pode com /help.');
+  const resto = texto.replace(/^\S+\s*/, '');
+  if (comando === '/compras' && resto) return responder(chat, await anotar(resto, m).catch((e) => ({ texto: `Não consegui falar com a central da casa (${e.message}).` })));
   if (parte) return responder(chat, await mostrar(parte, m).catch((e) => ({ texto: `Não consegui falar com a central da casa (${e.message}).` })));
   if (comando === '/start' || comando === '/ajuda' || comando === '/help') {
     arrumarMenu(m).catch(() => {});
@@ -509,8 +512,9 @@ async function tocou(q) {
     const r = await agir(guardada.acao, m);
     await fim(r.aviso);
     if (!r.depois) return;
-    await espera(1500); // o aparelho leva um instante para contar que mudou
-    await responder(chat, await mostrar(r.depois, m), q.message.message_id);
+    const [qual, extra] = typeof r.depois === 'string' ? [r.depois] : [r.depois.qual, r.depois.lista];
+    if (qual !== 'compras') await espera(1500); // o aparelho leva um instante para contar que mudou
+    await responder(chat, await mostrar(qual, m, extra), q.message.message_id);
   } catch (e) {
     await fim(`Não deu certo: ${e.message}`.slice(0, 190));
   }

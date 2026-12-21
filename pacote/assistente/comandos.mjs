@@ -1,4 +1,4 @@
-// Comandos do bot sobre a casa: /status, /luzes e /cenas. Cada morador só vê e comanda o que as permissões
+// Comandos do bot sobre a casa: /status, /luzes, /cenas e /compras. Cada morador só vê e comanda o que as permissões
 // dele deixam (regras.mjs, a mesma regra das telas do Solar), e o comando confere de novo na hora de agir.
 // As listas viram botões; telegram.mjs só leva o pedido e a resposta.
 import { HA_URL, ha, lerJson, quemEstaEmCasa } from './casa.mjs';
@@ -87,11 +87,41 @@ export function cenas(itens) {
   return { texto: 'Cenas e rotinas (toque para usar):', botoes: l.map((x) => [btn(x.nome, { tipo: 'cena', id: x.id })]) };
 }
 
-// Os comandos que fazem sentido para o morador: sem luz para comandar, nada de /luzes; sem cena, nada de /cenas.
+// Compras: as listas todo.* que o morador vê (a Lista de compras do HA primeiro). O estado é quantos itens faltam.
+export const listasDe = (itens) =>
+  itens
+    .filter((x) => x.dominio === 'todo' && x.e.state !== 'unavailable')
+    .sort((a, b) => (a.id === 'todo.shopping_list' ? -1 : b.id === 'todo.shopping_list' ? 1 : a.nome.localeCompare(b.nome, 'pt-BR')));
+// Os itens que faltam de uma lista viram texto e botões (quem só vê, só lê). Outras listas: um botão para cada.
+export function compras(itens, lista, abertos) {
+  const listas = listasDe(itens);
+  if (!lista) return { texto: 'Você não tem lista de compras para ver.' };
+  const pode = lista.nivel === 'controlar';
+  const nomes = abertos.map((i) => String(i.summary || '').trim()).filter(Boolean);
+  const linhas = [`🛒 ${lista.nome}${nomes.length ? ` (${nomes.length})` : ''}`];
+  if (!nomes.length) linhas.push('Nada na lista.');
+  else if (!pode) linhas.push(...nomes.map((n) => `• ${n}`));
+  else linhas.push('Toque no que já comprou.');
+  if (pode) linhas.push('Para anotar: /compras leite, pão, café');
+  const botoes = pode ? abertos.filter((i) => String(i.summary || '').trim()).slice(0, 40).map((i) => [btn(`✅ ${String(i.summary).trim()}`, { tipo: 'comprado', lista: lista.id, uid: i.uid, nome: String(i.summary).trim() })]) : [];
+  for (const outra of listas.filter((x) => x.id !== lista.id)) botoes.push([btn(`Ver ${outra.nome}`, { tipo: 'ver-lista', lista: outra.id })]);
+  return { texto: linhas.join('\n'), botoes };
+}
+// "leite, pão; café" -> ["leite", "pão", "café"] (vírgula, ponto e vírgula ou linha separa; até 20 itens).
+export const itensDoTexto = (t) =>
+  String(t || '')
+    .split(/[,;\n]+/)
+    .map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 200))
+    .filter(Boolean)
+    .slice(0, 20);
+
+// Os comandos que fazem sentido para o morador: sem luz para comandar, nada de /luzes; sem cena, nada de /cenas;
+// sem lista à vista, nada de /compras.
 export function oQuePode(itens) {
   return {
     luzes: itens.some((x) => x.dominio === 'light' && x.nivel === 'controlar'),
     cenas: cenas(itens).botoes?.length > 0,
+    compras: listasDe(itens).length > 0,
   };
 }
 
@@ -113,11 +143,33 @@ export async function casaDo(morador) {
   return daCasa(estados, areas, permissoesDe(lerJson('permissoes.json', null)), morador);
 }
 
-// O que mostrar para cada comando ou para a volta depois de um botão.
-export async function mostrar(qual, morador) {
+// Os itens que faltam de uma lista (o serviço todo.get_items, com a resposta).
+async function itensQueFaltam(lista) {
+  const r = await ha('services/todo/get_items?return_response', { metodo: 'POST', corpo: { entity_id: lista, status: 'needs_action' } });
+  return r?.service_response?.[lista]?.items || [];
+}
+
+// O que mostrar para cada comando ou para a volta depois de um botão (compras: qual lista; sem, a primeira).
+export async function mostrar(qual, morador, extra) {
   const itens = await casaDo(morador);
   if (qual === 'status') return { texto: status(itens, await quemEstaEmCasa().catch(() => [])) };
+  if (qual === 'compras') {
+    const listas = listasDe(itens);
+    const lista = listas.find((x) => x.id === extra) || listas[0];
+    return compras(itens, lista, lista ? await itensQueFaltam(lista.id) : []);
+  }
   return { luzes, cenas }[qual](itens);
+}
+
+// /compras leite, pão: anota na primeira lista que o morador pode mudar.
+export async function anotar(texto, morador) {
+  const novos = itensDoTexto(texto);
+  if (!novos.length) return { texto: 'Escreva o que anotar depois do comando, separado por vírgula: /compras leite, pão' };
+  const lista = listasDe(await casaDo(morador)).find((x) => x.nivel === 'controlar');
+  if (!lista) return { texto: 'Você pode ver a lista, mas não anotar nela.' };
+  for (const item of novos) await ha('services/todo/add_item', { metodo: 'POST', corpo: { entity_id: lista.id, item } });
+  const depois = await mostrar('compras', morador, lista.id);
+  return { ...depois, texto: `Anotei na ${lista.nome}: ${novos.join(', ')}.\n\n${depois.texto}` };
 }
 
 const servico = (dom, s, id) => ha(`services/${dom}/${s}`, { metodo: 'POST', corpo: { entity_id: id } });
@@ -128,7 +180,15 @@ export async function agir(acao, morador) {
   const itens = await casaDo(morador);
   const alvo = acao.id ? itens.find((x) => x.id === acao.id) : null;
   if (acao.id && alvo?.nivel !== 'controlar') return { aviso: 'Você não pode comandar este aparelho.' };
+  const lista = acao.lista ? listasDe(itens).find((x) => x.id === acao.lista) : null;
+  if (acao.lista && !lista) return { aviso: 'Você não vê mais esta lista.' };
   switch (acao.tipo) {
+    case 'comprado':
+      if (lista.nivel !== 'controlar') return { aviso: 'Você só pode ver esta lista.' };
+      await ha('services/todo/update_item', { metodo: 'POST', corpo: { entity_id: lista.id, item: acao.uid, status: 'completed' } });
+      return { aviso: `${acao.nome}: comprado.`, depois: { qual: 'compras', lista: lista.id } };
+    case 'ver-lista':
+      return { depois: { qual: 'compras', lista: lista.id } };
     case 'alternar':
       await servico(dominio(alvo.id), 'toggle', alvo.id);
       return { aviso: `${alvo.nome}: ${alvo.e.state === 'on' ? 'apagando' : 'acendendo'}.`, depois: acao.volta };

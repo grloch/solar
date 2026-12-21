@@ -339,3 +339,39 @@ export async function renomearXiaomi(url, token) {
     return trocados;
   });
 }
+
+// Xiaomi: a integração cria uma entidade para cada função do aparelho (um robô aspirador passa de 250, nenhuma
+// marcada como configuração). Em Dispositivos fica o aparelho em si; o resto é ajuste do app da Xiaomi.
+const PRINCIPAIS = ['vacuum', 'light', 'fan', 'climate', 'cover', 'lock', 'media_player'];
+const MEDIDAS = ['temperature', 'humidity', 'battery', 'illuminance', 'pm25', 'pm10', 'carbon_dioxide', 'power', 'energy'];
+const dom = (id) => id.split('.')[0];
+export function quaisMostrarDaXiaomi(registro, classeDe = () => '') {
+  const doAparelho = new Map();
+  for (const r of registro) {
+    if (r.platform !== 'xiaomi_home' || r.disabled_by || !r.device_id) continue;
+    if (!doAparelho.has(r.device_id)) doAparelho.set(r.device_id, []);
+    doAparelho.get(r.device_id).push(r);
+  }
+  const mostrar = new Set();
+  const bateria = new Map();
+  for (const lista of doAparelho.values()) {
+    const principais = lista.filter((r) => PRINCIPAIS.includes(dom(r.entity_id)));
+    const bat = lista.find((r) => dom(r.entity_id) === 'sensor' && classeDe(r.entity_id) === 'battery');
+    if (principais.length) {
+      for (const r of principais) {
+        mostrar.add(r.entity_id);
+        if (bat && dom(r.entity_id) === 'vacuum') bateria.set(r.entity_id, bat.entity_id);
+      }
+      continue;
+    }
+    // Sem aparelho principal (tomada, sensor): as medidas e uma chave só.
+    for (const r of lista) {
+      const classe = classeDe(r.entity_id);
+      if ((dom(r.entity_id) === 'sensor' && MEDIDAS.includes(classe)) || (dom(r.entity_id) === 'binary_sensor' && classe)) mostrar.add(r.entity_id);
+    }
+    const chave = lista.find((r) => dom(r.entity_id) === 'switch');
+    if (chave) mostrar.add(chave.entity_id);
+  }
+  const ocultar = registro.filter((r) => r.platform === 'xiaomi_home' && !mostrar.has(r.entity_id)).map((r) => r.entity_id);
+  return { ocultar: new Set(ocultar), bateria };
+}

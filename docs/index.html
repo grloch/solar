@@ -240,16 +240,24 @@
   <p>Dá para conectar quantas impressoras quiser. Cada uma vira um aparelho em Dispositivos (tipo <i>Impressoras 3D</i> nas
     permissões); quem pode ver o aparelho vê a página Impressora 3D dele (câmera, andamento, temperaturas e AMS), e quem pode
     controlar tem a luz, pausar, continuar e parar. No AMS, cada bandeja mostra o número do visor (A1 a A4, B1...); quem controla pode trocar em <i>Editar números</i>. O item Impressora 3D, em Casa, só aparece para quem vê alguma impressora. Se o roteador trocar o IP da impressora, conecte de novo com o IP novo.</p>
-  <p>Xiaomi vem a seguir.</p>
 
   <h3>Xiaomi (Mi Home)</h3>
   <p>Em Integrações, <i>Conectar</i> no cartão da Xiaomi. Na primeira vez a central reinicia para carregar a Xiaomi
     (cerca de 1 minuto). Aceite o aviso da Xiaomi e escolha a <b>região</b>: a mesma do app Xiaomi Home (no app: Perfil ›
     Configurações › Região). O Brasil não está na lista; contas daqui costumam ficar em Singapura ou nos Estados Unidos.
-    Depois, <i>Abrir a janela para entrar</i>: entre com a conta do app numa janela do Solar, que fecha sozinha no fim.
-    Escolha as casas do app e pronto: os aparelhos aparecem em Dispositivos, com o nome que têm no app. Se a lista de
+    Depois, <i>Abrir no navegador</i> e entre com a conta do app. No fim, a Xiaomi manda o navegador para um endereço
+    <code>homeassistant.local</code>: se a página não abrir, copie o endereço dela e cole no campo que o Solar mostra.
+    Para não copiar nada, use <i>Abrir numa janela do Solar</i>, que faz tudo sozinha e fecha no fim.
+    Escolha as casas do app e pronto: os aparelhos aparecem em Dispositivos, com o nome que têm no app (um bloco por
+    aparelho: o robô aspirador mostra o estado e a bateria; os ajustes dele continuam no app da Xiaomi). Se a lista de
     aparelhos vier vazia, desconecte e conecte de novo com a outra região. A Xiaomi funciona pela nuvem: sem internet, os
-    aparelhos dela não respondem.</p>
+    aparelhos dela não respondem. A conexão com a nuvem da Xiaomi cai por alguns segundos de vez em quando; o Solar só
+    mostra "Sem resposta" se o aparelho continuar assim por um minuto.</p>
+  <p>O robô aspirador ganha a página <i>Robô aspirador</i>, em Casa (e um resumo na página dele em Dispositivos): o estado
+    e a bateria, o que ele pede (saco de pó, escovas, filtro, pano, detergente, tanques da base e falhas), limpar a casa toda
+    em cada modo ou só os cômodos escolhidos (os do mapa do app), pausar, voltar à base e <i>Onde está?</i>, e os ajustes da
+    próxima limpeza: modo, sucção, água do pano, passadas e rota. Quem só pode ver o robô vê o estado e as peças. Robô de
+    outra marca aparece com o básico (limpar, pausar, voltar à base).</p>
   <h3>Outras integrações</h3>
   <p>Qualquer marca ou serviço que a central conhece (Shelly, Philips Hue, MQTT, Sonos e centenas de outras) entra por
     <i>Adicionar outra integração</i>: procure pelo nome e siga os passos, que são os da própria marca, em português. Se um
@@ -435,7 +443,8 @@
     <li>Meu perfil para cada morador: nome, senha, Telegram, as próprias chaves (como a do TMDB) e as permissões (2026-12-20)</li>
     <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
-    <li>Xiaomi pelo Solar: a região do app, o login numa janela do Solar e os aparelhos com o nome do app (2026-12-21)</li>
+    <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
+    <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>
     <li>Presença no Mac: o próprio Solar acha os celulares na rede de casa (2026-12-21)</li>
     <li>Painel no celular: o Solar da casa mostra as telas num celular, com o login e o perfil de cada um; sem o Solar, o celular não avança (2026-12-21)</li>
@@ -453,7 +462,7 @@
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um
       link de uso único, sem passar pelo administrador; segredos cifrados no disco.</li>
     <li><b>Acabamento</b>: versão do Home Assistant testada antes de atualizar, capturas das telas aqui, Solar no próprio Raspberry, Mac
-      com processador Intel, instaladores assinados, Electron atual, desinstalar e os eventos perto de casa.</li>
+      com processador Intel, instaladores assinados, Electron atual, desinstalar, os eventos perto de casa e os avisos e lembretes do robô aspirador.</li>
   </ol>
   <h3>Para estudar</h3>
   <ul>

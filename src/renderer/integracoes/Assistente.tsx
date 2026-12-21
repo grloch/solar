@@ -35,7 +35,8 @@ interface Passo {
   erros?: Record<string, string>;
   opcoes?: { id: string; rotulo: string }[];
   url?: string;
-  noSolar?: boolean; // o login abre numa janela do Solar (a Xiaomi: ela devolve para um endereço que só o Solar acerta)
+  voltaFixa?: boolean; // a marca devolve o navegador para http://homeassistant.local:8123 (a Xiaomi)
+  voltaDireta?: boolean; // e esse endereço chega à central a partir deste computador
   nome?: string;
   mensagem?: string;
 }
@@ -146,6 +147,15 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
   const [msg, avisar] = useMensagem();
   const vivo = useRef(true);
   const [andamento, setAndamento] = useState(''); // instalando o componente, reiniciando a central
+  const [volta, setVolta] = useState(''); // o endereço da volta do login, colado do navegador
+  const entregarVolta = async () => {
+    setOcupado(true);
+    const r = await chamar('integracoes:volta-do-login', volta);
+    setOcupado(false);
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    setVolta('');
+    avisar('Pronto. A central está terminando o login.', 'ok');
+  };
   useEvento<string>('integracao:andamento', setAndamento);
   useEffect(() => () => void (vivo.current = false), []);
 
@@ -215,8 +225,23 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
       )}
       {passo?.tipo === 'externo' && (
         <div className="assistente-externo">
-          <p>{passo.noSolar ? 'Entre na sua conta na janela que abre. Quando terminar, ela fecha sozinha e o Solar continua.' : 'Entre na sua conta no site da marca. Quando terminar por lá, volte aqui: o Solar continua sozinho.'}</p>
-          <button className="primario" onClick={() => passo.url && (passo.noSolar ? chamar('integracoes:entrar', passo.url).then((r) => !r.ok && avisar(r.mensagem, 'erro')) : chamar('abrir:externo', passo.url))}>{passo.noSolar ? 'Abrir a janela para entrar' : 'Abrir o site para entrar'}</button>
+          <p>{passo.voltaFixa && !passo.voltaDireta
+            ? 'Entre na sua conta no navegador. No fim, o navegador vai mostrar uma página que não abre: copie o endereço dela e cole aqui embaixo.'
+            : 'Entre na sua conta no navegador. Quando terminar por lá, volte aqui: o Solar continua sozinho.'}</p>
+          <div className="acoes esquerda">
+            <button className="primario" onClick={() => passo.url && chamar('abrir:externo', passo.url)}>Abrir no navegador</button>
+            {passo.voltaFixa && <button onClick={() => passo.url && chamar('integracoes:entrar', passo.url).then((r) => !r.ok && avisar(r.mensagem, 'erro'))}>Abrir numa janela do Solar</button>}
+          </div>
+          {passo.voltaFixa && !passo.voltaDireta && (
+            <form className="assistente-volta" onSubmit={(e) => { e.preventDefault(); entregarVolta(); }}>
+              <label>
+                <span>Endereço da página que não abriu</span>
+                <input id="volta-do-login" value={volta} placeholder="http://homeassistant.local:8123/api/webhook/..." onChange={(e) => setVolta(e.target.value)} />
+              </label>
+              <button type="submit" disabled={ocupado || !volta.trim()}>Entregar à central</button>
+            </form>
+          )}
+          {passo.voltaFixa && <small className="apagado">A janela do Solar faz tudo sozinha, sem copiar nada.</small>}
         </div>
       )}
       {passo?.tipo === 'esperando' && <Carregando texto="A central está trabalhando nisso..." />}

@@ -7,9 +7,10 @@ import { PETS, iconeDe, ligado, textoDoBloco, type Item } from './aparelhos';
 import Comando from './Comando';
 import ComandosPet from './ComandosPet';
 import { ResumoImpressora } from '../impressora/PaginaImpressora';
+import { ResumoRobo } from '../robo/PaginaRobo';
 import { useCasa } from './loja';
 
-export default function Aparelho({ item, voltar, ajustarLuz, irImpressora }: { item: Item; voltar: () => void; ajustarLuz: () => void; irImpressora?: (id: string) => void }) {
+export default function Aparelho({ item, voltar, ajustarLuz, irImpressora, irRobo }: { item: Item; voltar: () => void; ajustarLuz: () => void; irImpressora?: (id: string) => void; irRobo?: (id: string) => void }) {
   const casa = useCasa();
   const i = casa.visto(item);
   const pet = PETS.includes(i.dominio);
@@ -43,6 +44,7 @@ export default function Aparelho({ item, voltar, ajustarLuz, irImpressora }: { i
       </Topo>
       <Msg m={casa.msg} />
       {pet && <ComandosPet id={i.id} />}
+      {i.dominio === 'vacuum' && <ResumoRobo id={i.id} abrir={irRobo && (() => irRobo(i.id))} />}
       {i.dominio === 'impressora' && <ResumoImpressora vigia={i.id} abrir={irImpressora && (() => irImpressora(i.id))} />}
       {!pet && casa.admin && <Acesso item={item} />}
       {!casa.admin && <p className="sub">O seu acesso: {ROTULO[i.nivel as Nivel]?.toLowerCase()}.</p>}

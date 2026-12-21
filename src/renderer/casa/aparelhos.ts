@@ -96,6 +96,7 @@ export function textoDoBloco(i: Item) {
   }
   // Fechadura que só abre na porta: o estado não diz nada; mostra a bateria e o que mais tiver.
   if (i.naPorta && i.disponivel) sub = (i.info || []).join(' · ') || '—';
+  if (i.dominio === 'vacuum' && i.disponivel && i.info?.[0]) sub += ` · ${i.info[0]}`;
   if (i.nivel === 'ver' && ACIONAVEIS.includes(i.dominio)) sub += ' · só ver';
   if (i.dominio === 'light' && ligado(i) && i.luz?.brilho) sub += ` · ${i.luz.brilho}%`;
   return sub;

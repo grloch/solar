@@ -1051,8 +1051,8 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     && fx.passoParaTela({ type: 'create_entry', flow_id: 'x', handler: 'shelly', title: 'Tomada' }).tipo === 'pronto', 'outras integrações: menu, login no site, parada e fim');
 }
 
-// 35. Xiaomi (regras do mordomo): região do app (Singapura de partida), português, endereço de volta escondido, login numa
-// janela do Solar e os identificadores pelo nome do aparelho.
+// 35. Xiaomi (regras do mordomo): região do app (Singapura de partida), português, endereço de volta escondido, login no
+// navegador (ou numa janela do Solar) e os identificadores pelo nome do aparelho.
 {
   const fx = await import(new URL('../src/main/fluxos.mjs', import.meta.url));
   const ig = await import(new URL('../src/main/integracoes.mjs', import.meta.url));
@@ -1070,9 +1070,66 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(de('cloud_server').padrao === 'sg' && /Singapura/.test(de('cloud_server').ajuda) && de('integration_language').padrao === 'pt-BR' && de('oauth_redirect_url').tipo === 'fixo' && de('network_detect_config').tipo === 'fixo'
     && resp.oauth_redirect_url === 'http://homeassistant.local:8123' && resp.network_detect_config === false && resp.cloud_server === 'sg', 'xiaomi: região de partida, português e o endereço de volta sem a pessoa mexer');
   const login = fx.passoParaTela({ type: 'progress', flow_id: 'x', handler: 'xiaomi_home', step_id: 'oauth', progress_action: 'oauth', description_placeholders: { link_left: '<a href="https://account.xiaomi.com/oauth2/authorize?x=1" target="_blank">', link_right: '</a>' } }, (k) => (k.endsWith('progress.oauth') ? 'Clique {link_left}aqui{link_right} para entrar.' : ''));
-  ok(login.tipo === 'externo' && login.noSolar && login.url.startsWith('https://account.xiaomi.com/') && login.descricao === 'Clique aqui para entrar.', 'xiaomi: o login vira uma janela do Solar, sem o HTML no texto');
+  ok(login.tipo === 'externo' && login.voltaFixa && login.url.startsWith('https://account.xiaomi.com/') && login.descricao === 'Clique aqui para entrar.', 'xiaomi: o login é com a volta fixa da Xiaomi, sem o HTML no texto');
+  ok(fx.caminhoDaVolta(' http://homeassistant.local:8123/api/webhook/abc-123?code=xyz&state=1 ') === '/api/webhook/abc-123?code=xyz&state=1'
+    && fx.caminhoDaVolta('http://homeassistant:8123/api/webhook/a?code=1') === '/api/webhook/a?code=1'
+    && !fx.caminhoDaVolta('http://outro.site/api/webhook/a?code=1') && !fx.caminhoDaVolta('http://homeassistant.local:8123/api/states?x=1')
+    && !fx.caminhoDaVolta('http://homeassistant.local:8123/api/webhook/a') && !fx.caminhoDaVolta(''), 'xiaomi: o endereço colado só vale se for a volta do login');
   ok(ig.ehNomeDaXiaomi('xiaomi_us_5550001234_abc1_battery_level') && ig.ehNomeDaXiaomi('lamp2_sg_33445566') && !ig.ehNomeDaXiaomi('luminaria') && !ig.ehNomeDaXiaomi('us_open')
     && ig.nomeXiaomi('sensor', 'Aspirador', 'Bateria') === 'sensor.aspirador_bateria' && ig.nomeXiaomi('light', 'Luminária', null) === 'light.luminaria', 'xiaomi: identificadores da nuvem viram o nome do aparelho');
+  const reg = [
+    ['vacuum.robo', 'a'], ['sensor.robo_bateria', 'a'], ['sensor.robo_area', 'a'], ['switch.robo_tapete', 'a'], ['button.robo_pano', 'a'], ['select.robo_modo', 'a'],
+    ['light.luminaria', 'b'], ['sensor.luminaria_saturacao', 'b'], ['button.luminaria_alternar', 'b'],
+    ['switch.tomada', 'c'], ['switch.tomada_trava', 'c'], ['sensor.tomada_potencia', 'c'], ['sensor.tomada_falha', 'c'],
+  ].map(([entity_id, device_id]) => ({ entity_id, device_id, platform: 'xiaomi_home', disabled_by: null }));
+  reg.push({ entity_id: 'light.outra_marca', device_id: 'z', platform: 'tuya' });
+  const classes = { 'sensor.robo_bateria': 'battery', 'sensor.tomada_potencia': 'power' };
+  const xm = ig.quaisMostrarDaXiaomi(reg, (id) => classes[id] || '');
+  const visiveis = reg.map((r) => r.entity_id).filter((id) => !xm.ocultar.has(id));
+  ok(JSON.stringify(visiveis) === JSON.stringify(['vacuum.robo', 'light.luminaria', 'switch.tomada', 'sensor.tomada_potencia', 'light.outra_marca']) && xm.bateria.get('vacuum.robo') === 'sensor.robo_bateria',
+    'xiaomi: em Dispositivos fica o aparelho em si (o robô com a bateria), e não cada ajuste do app');
+}
+
+// 36. Robô aspirador (src/main/robo.mjs): achado pelo vacuum, os extras da Xiaomi pelo unique_id, e cada pedido da tela
+// conferido contra o que o robô tem.
+{
+  const rb = await import(new URL('../src/main/robo.mjs', import.meta.url));
+  const pre = 'xiaomi_home.xiaomi_us_123456_abc1_';
+  const ent = (entity_id, prop) => ({ entity_id, device_id: 'r', platform: 'xiaomi_home', unique_id: prop ? pre + prop : 'xiaomi_home.xiaomi_us_123456_abc1' });
+  const reg = [
+    ent('vacuum.robo'), ent('sensor.bat', 'battery_level_p_3_1'), ent('sensor.carga', 'charging_state_p_3_2'),
+    ent('button.aspirar', 'start_only_sweep_a_2_4'), ent('button.pano', 'start_mop_a_2_5'),
+    ent('notify.comodos', 'start_vacuum_room_sweep_a_2_16'), ent('sensor.mapa', 'room_information_p_2_16'),
+    ent('select.succao', 'mode_p_2_9'), ent('select.tipo', 'sweep_type_p_2_5'),
+    ent('sensor.saco', 'dust_bag_life_level_p_19_1'), ent('sensor.escova', 'brush_life_level_p_12_1'), ent('sensor.lateral', 'brush_life_level_p_13_1'),
+    ent('sensor.suja', 'sewage_tank_status_p_2_97'), ent('sensor.falha', 'fault_p_2_3'), ent('sensor.falhas', 'fault_ids_p_2_66'),
+    ent('sensor.ultima', 'last_clean_time_p_2_17'), ent('sensor.tempo', 'cleaning_time_p_2_7'),
+  ];
+  const est = {
+    'vacuum.robo': { state: 'docked', attributes: { supported_features: 12828 } },
+    'sensor.bat': { state: '87' }, 'sensor.carga': { state: 'Charging' },
+    'sensor.mapa': { state: '{"rooms":[{"id":3,"name":"Sala"},{"id":5,"name":"Quarto"}]}' },
+    'select.succao': { state: 'Turbo', attributes: { options: ['Silent', 'Standard', 'Strong', 'Turbo'] } },
+    'select.tipo': { state: 'Zone', attributes: { options: ['Zone'] } },
+    'sensor.saco': { state: '8' }, 'sensor.escova': { state: '91' }, 'sensor.lateral': { state: '4' },
+    'sensor.suja': { state: 'Full' }, 'sensor.falha': { state: '210031' }, 'sensor.falhas': { state: '{}' },
+    'sensor.ultima': { state: '1797192463' }, 'sensor.tempo': { state: '360', attributes: { unit_of_measurement: 's' } },
+  };
+  const [r] = rb.robosDe(reg, (id) => est[id] || null, () => ({ name: 'Robozinho' }));
+  ok(r && r.nome === 'Robozinho' && r.estadoTexto === 'na base' && r.bateria === 87 && r.carregando && r.pode.pausar && r.pode.base && r.pode.localizar && r.pode.comecar && r.duracaoMin === 6 && r.ultima === 1797192463000,
+    'robô: estado, bateria, o que ele sabe fazer e a última limpeza');
+  ok(r.modos.map((m) => m.rotulo).join() === 'Aspirar,Pano' && r.comodos.map((c) => c.nome).join() === 'Sala,Quarto' && r.ajustes.length === 1 && r.ajustes[0].rotulo === 'Sucção' && r.ajustes[0].opcoes[3][1] === 'Turbo',
+    'robô: modos, cômodos do mapa e só os ajustes que a tela conhece');
+  ok(r.pecas.map((x) => `${x.rotulo}:${x.pct}:${x.baixo}`).join() === 'Saco de pó:8:true,Escova principal:91:false,Escova lateral:4:true' && r.tanques[0].texto === 'cheio'
+    && r.fazer.length === 4 && r.fazer.some((f) => /tanque de água limpa/.test(f)), 'robô: peças, tanques e o que ele pede (a falha conhecida em português)');
+  const s1 = rb.servicoDoRobo(r, 'comodos', [5, 3, 3, 99]);
+  ok(s1.dominio === 'notify' && s1.alvo === 'notify.comodos' && s1.dados.message === '"5,3"' && rb.servicoDoRobo(r, 'base').servico === 'return_to_base'
+    && rb.servicoDoRobo(r, 'ajuste', { id: 'select.succao', opcao: 'Silent' }).dados.option === 'Silent', 'robô: pedidos viram o serviço certo (cômodos entre aspas)');
+  const recusa = (...a) => { try { rb.servicoDoRobo(r, ...a); return false; } catch { return true; } };
+  ok(recusa('modo', 'button.outro') && recusa('ajuste', { id: 'select.succao', opcao: 'Nuclear' }) && recusa('ajuste', { id: 'select.tipo', opcao: 'Zone' }) && recusa('comodos', [99]) && recusa('apagar'),
+    'robô: pedido fora do que o robô tem é recusado');
+  const [outro] = rb.robosDe([{ entity_id: 'vacuum.outra_marca', platform: 'roborock' }], () => ({ state: 'cleaning', attributes: { battery_level: 50, supported_features: 8192 + 16 } }));
+  ok(outro.bateria === 50 && outro.limpando && !outro.modos.length && !outro.pecas.length && outro.pode.base && !outro.pode.pausar, 'robô: de outra marca, fica o básico');
 }
 
 if (falhas) {

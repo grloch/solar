@@ -24,7 +24,7 @@ export const CANAIS_DO_CELULAR = new Set([
   'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso',
   'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'agenda:eventos',
   'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
-  'impressora:ler', 'impressora:foto', 'impressora:rotulos', 'compras:ler', 'compras:mudar',
+  'impressora:ler', 'impressora:foto', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'compras:ler', 'compras:mudar',
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',

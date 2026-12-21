@@ -121,7 +121,8 @@ export function passoParaTela(r, txt = () => '') {
     const descricao = t(`component.${dom}.config.progress.${r.progress_action}`) || comum.descricao;
     const url = linkNoTexto(p);
     // Espera com link de login: é um login no site da marca (a central espera a volta do navegador).
-    return url ? { ...comum, tipo: 'externo', url, noSolar: dom === 'xiaomi_home', descricao } : { ...comum, tipo: 'esperando', descricao };
+    // voltaFixa: a marca devolve o navegador para http://homeassistant.local:8123 (a Xiaomi só aceita esse endereço).
+    return url ? { ...comum, tipo: 'externo', url, voltaFixa: dom === 'xiaomi_home', descricao } : { ...comum, tipo: 'esperando', descricao };
   }
   if (r.type === 'progress_done') return { ...comum, tipo: 'esperando-feito' };
   if (r.type === 'create_entry') return { ...comum, tipo: 'pronto', nome: r.title || '' };
@@ -179,3 +180,10 @@ export async function comecar(url, token, dominio) {
 }
 export const continuar = (url, token, fluxo, dados) => api(url, token, `config/config_entries/flow/${encodeURIComponent(fluxo)}`, dados || {});
 export const ver = (url, token, fluxo) => api(url, token, `config/config_entries/flow/${encodeURIComponent(fluxo)}`);
+
+// O endereço da volta do login que o navegador não abriu (http://homeassistant.local:8123/api/webhook/<id>?code=...):
+// devolve só o caminho, para o Solar entregar à central; qualquer outro endereço dá null.
+export function caminhoDaVolta(endereco) {
+  const m = String(endereco || '').trim().match(/^https?:\/\/homeassistant(?:\.local)?(?::\d+)?(\/api\/webhook\/[\w-]+\?[^\s#]+)(#.*)?$/);
+  return m ? m[1] : null;
+}

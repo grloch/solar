@@ -8,6 +8,7 @@ import PaginaHoje from './hoje/PaginaHoje';
 import PaginaSeries from './series/PaginaSeries';
 import PaginaHistorico from './historico/PaginaHistorico';
 import PaginaImpressora from './impressora/PaginaImpressora';
+import PaginaRobo from './robo/PaginaRobo';
 import PaginaCompras from './compras/PaginaCompras';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -104,6 +105,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   );
   const impressoras = JSON.parse(listaImpressoras) as [string, string][];
   const [impressora, setImpressora] = useState<string | null>(null);
+  const [robo, setRobo] = useState<string | null>(null); // o robô que a página abre (vindo de Dispositivos)
   const impressoraAberta = impressoras.some(([id]) => id === impressora) ? impressora : impressoras[0]?.[0] ?? null;
   const daqui = (id: string) => (NO_CELULAR ? !SO_NO_PC.includes(id) : config.destino?.tipo !== 'rede' || !SO_NA_CASA.includes(id));
   const [menu, abrirMenu] = useState(false); // no celular, o menu lateral abre por cima da tela
@@ -223,10 +225,11 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:historico' && admin && <PaginaHistorico />}
         {aba === 'm:compras' && <PaginaCompras />}
         {aba === 'm:impressora' && <PaginaImpressora vigia={impressoraAberta} />}
-        {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
+        {aba === 'm:robo' && <PaginaRobo id={robo} escolher={setRobo} />}
+        {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} irRobo={(id) => (setRobo(id), abrir('m:robo'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:compras'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:robo', 'm:compras'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

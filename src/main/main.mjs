@@ -20,6 +20,7 @@ import { buscarLugares, criarPrevisao, localLimpo, nomeDoPonto, tempoDoLugar } f
 import { criarCinema } from './cinema.mjs';
 import * as historico from './historico.mjs';
 import { impressorasDe } from './impressora.mjs';
+import { robosDe, servicoDoRobo } from './robo.mjs';
 import * as todoist from './todoist.mjs';
 import * as lembretes from './lembretes.mjs';
 import * as series from './series.mjs';
@@ -38,6 +39,7 @@ import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from 
 import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import dns from 'node:dns/promises';
 
 const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
@@ -94,7 +96,7 @@ function mostrar() {
 const ALTURA_BARRA = 36; // igual a --barra no estilo.css
 // As cores da janela e dos botões dela pelo fundo de quem entrou (perfil:fundo): no branco, o tema claro.
 function coresDaJanela() {
-  const c = lerConfig();
+  const c = lerConfig() || {}; // antes da primeira instalação não há configuração
   const quem = c.sessao?.moradorId || c.sessao?.nome || '';
   const fundo = (quem && c.fundos?.[quem]?.pc) || 'animado';
   if (fundo === 'branco') return { color: '#f4f4f2', symbolColor: '#444444' };
@@ -1075,6 +1077,31 @@ ipcMain.handle('impressora:ler', async () => {
     return { ok: false, mensagem: e.message };
   }
 });
+// Robô aspirador: os da central, com o nível de quem usa (o do aparelho em Dispositivos). Os pedidos vão por
+// robo:comando, conferidos contra o que o robô tem (robo.mjs).
+const nivelDoRobo = (p, eu, r) => nivel(p, eu, { id: r.id, comodo: central.comodoDoAparelho(r.id), dominio: 'vacuum' });
+async function robosVisiveis() {
+  const { p, eu } = await contexto();
+  return (await central.robos(robosDe)).map((r) => ({ ...r, nivel: nivelDoRobo(p, eu, r) })).filter((r) => r.nivel !== 'oculto');
+}
+ipcMain.handle('robo:ler', async () => {
+  try {
+    return { ok: true, robos: await robosVisiveis() };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('robo:comando', async (_e, id, acao, valor) => {
+  try {
+    const r = (await robosVisiveis()).find((x) => x.id === id);
+    if (!r || r.nivel !== 'controlar') return { ok: false, mensagem: 'Você não tem permissão para comandar este robô.' };
+    const s = servicoDoRobo(r, acao, valor);
+    await central.servico(s.dominio, s.servico, s.alvo, s.dados);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 // Compras: as listas da central que a pessoa vê (tipo "Listas de compras" nas permissões) e os itens de uma.
 const nivelDaLista = (p, eu, id) => nivel(p, eu, { id, comodo: '', dominio: 'todo' });
 async function listasVisiveis() {
@@ -1268,6 +1295,7 @@ async function passoNaTela(r) {
   if (!r?.flow_id) throw new Error('A central não abriu o assistente.');
   if (!textosDoFluxo.has(r.flow_id)) textosDoFluxo.set(r.flow_id, await fluxos.textos(central.naCentral, r.handler));
   const tela = fluxos.passoParaTela(r, textosDoFluxo.get(r.flow_id));
+  if (tela.voltaFixa) tela.voltaDireta = await voltaChegaNaCentral();
   if (['pronto', 'parou'].includes(tela.tipo)) textosDoFluxo.delete(r.flow_id);
   if (tela.tipo === 'pronto') setTimeout(() => central.desconectar(), 5000); // Dispositivos relê com os aparelhos novos
   // Xiaomi: os aparelhos chegam com a região e o número da nuvem no identificador; o Solar troca pelo nome deles.
@@ -1305,6 +1333,28 @@ soAdmin('integracoes:xiaomi:comecar', comErro(async () => {
     }
   }
   throw ultimo || new Error('A central não respondeu.');
+}));
+// A volta fixa do login (http://homeassistant.local:8123) chega à central a partir deste computador? Chega quando o nome
+// aponta para a máquina da central (o arquivo hosts, ou o anúncio da própria central na rede) e ela está na 8123.
+const ehLocal = (h) => ['localhost', '127.0.0.1', '::1'].includes(h) || h.startsWith('127.');
+async function voltaChegaNaCentral() {
+  try {
+    const central = new URL(lerConfig().haUrl);
+    if ((central.port || '80') !== '8123') return false;
+    const ips = (await dns.lookup('homeassistant.local', { all: true })).map((a) => a.address);
+    const alvo = ehLocal(central.hostname) ? null : (await dns.lookup(central.hostname, { all: true })).map((a) => a.address);
+    return ips.some((ip) => (alvo ? alvo.includes(ip) : ehLocal(ip)));
+  } catch {
+    return false;
+  }
+}
+// O navegador parou na volta do login sem achar homeassistant.local: a pessoa cola o endereço e o Solar entrega à central.
+soAdmin('integracoes:volta-do-login', comErro(async (_e, endereco) => {
+  const caminho = fluxos.caminhoDaVolta(endereco);
+  if (!caminho) throw new Error('Esse não é o endereço da volta do login. Ele começa com http://homeassistant.local:8123/api/webhook/.');
+  const r = await fetch(lerConfig().haUrl + caminho, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`A central não aceitou a volta do login (${r.status}). Comece de novo.`);
+  return { ok: true };
 }));
 // Login no site da marca numa janela do Solar. A Xiaomi devolve o navegador para http://homeassistant.local:8123
 // (o único endereço que ela aceita): a janela troca pelo endereço de verdade da central, sem mexer no arquivo hosts.

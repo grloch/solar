@@ -7,6 +7,7 @@ import { ehDoPet, sensorDo, sensorDoPote } from './banheiro.mjs';
 import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
 import { dadosDaLuz, luzDe } from './luzes.mjs';
 import { resumoDaImpressora, vigiasDe } from './impressora.mjs';
+import { quaisMostrarDaXiaomi } from './integracoes.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
 const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
@@ -33,6 +34,32 @@ let conferindo = false;
 // central não responde em 10 s, a conexão está meio morta (notebook dormiu, central reiniciou): fecha
 // e abre outra, que assina os eventos de novo.
 const VIGIA_MS = 15000;
+
+// Aparelho de nuvem que cai por segundos: a Xiaomi marca todos os aparelhos como indisponíveis a cada queda da conexão
+// dela com a nuvem, que volta em uns 10 s (e cai de novo minutos depois). A tela segue com o último estado por 60 s e
+// só então mostra "Sem resposta".
+const TOLERANCIA_MS = 60000;
+const queda = new Map(); // id -> { antes, timer }
+function guardar(novo) {
+  const id = novo.entity_id;
+  const antes = estados.get(id);
+  estados.set(id, novo);
+  if (novo.state === 'unavailable') {
+    if (queda.has(id) || !antes || antes.state === 'unavailable') return;
+    const timer = setTimeout(() => {
+      queda.delete(id);
+      const e = estados.get(id);
+      if (e?.state === 'unavailable') repassar(e);
+    }, TOLERANCIA_MS);
+    timer.unref?.();
+    queda.set(id, { antes, timer });
+  } else if (queda.has(id)) {
+    clearTimeout(queda.get(id).timer);
+    queda.delete(id);
+  }
+}
+// O estado para a tela: durante a tolerância, o de antes da queda.
+const visto = (id) => queda.get(id)?.antes || estados.get(id);
 function vigiar() {
   if (!vigia) vigia = setInterval(conferir, VIGIA_MS);
 }
@@ -44,7 +71,7 @@ async function conferir() {
     const lista = await chamar({ type: 'get_states' }, 10000);
     for (const e of lista) {
       const antes = estados.get(e.entity_id);
-      estados.set(e.entity_id, e);
+      guardar(e);
       if (antes && antes.state === e.state && antes.last_updated === e.last_updated) continue;
       repassar(e);
     }
@@ -67,6 +94,7 @@ function itemDaImpressora(vigia) {
   return { ...resumo(e), dominio: 'impressora', nome: nomeDaImpressora.get(vigia) || 'Impressora 3D', estado: e.state, info: r.pct != null ? [`${r.pct}%`] : [], comodo: comodoDe.get(vigia) || '' };
 }
 function repassar(e) {
+  if (queda.has(e.entity_id)) return; // caiu agora: espera a tolerância (guardar)
   if (e.entity_id === SENSOR_DADOS) return avisos.dados();
   if (vigiaDe.has(e.entity_id)) {
     const item = itemDaImpressora(vigiaDe.get(e.entity_id));
@@ -75,6 +103,7 @@ function repassar(e) {
   }
   const dono = donoDe.get(e.entity_id);
   if (dono && estados.get(dono)) repassar(estados.get(dono)); // bateria mudou: atualiza o cartão da porta
+  if (ocultos.has(e.entity_id)) return;
   if (MOSTRAR.includes(dominio(e.entity_id)) || dominio(e.entity_id) === 'person') avisos.mudou({ ...resumo(e), comodo: comodoDe.get(e.entity_id) || '' });
 }
 
@@ -188,7 +217,7 @@ function abrir(url, token) {
       if (m.type === 'event' && m.event?.event_type === 'state_changed') {
         const novo = m.event.data.new_state;
         if (!novo) return;
-        estados.set(novo.entity_id, novo);
+        guardar(novo);
         repassar(novo);
         return;
       }
@@ -219,10 +248,18 @@ const dominio = (entityId) => entityId.split('.')[0];
 const soNaPorta = () => new Set(lerConfig()?.soNaPorta || []);
 // Nesse caso o cartão mostra só as informações do aparelho (bateria e outros sensores).
 const sensoresDe = new Map(); // lock -> [{ id, prefixo }] (sensores do mesmo aparelho)
-const donoDe = new Map(); // sensor -> lock
+const donoDe = new Map(); // sensor -> lock (ou o robô, da bateria dele)
+const bateriaDe = new Map(); // robô -> sensor de bateria do mesmo aparelho
+const ocultos = new Set(); // entidades que não viram bloco (os ajustes da Xiaomi)
+
+function bateriaDoRobo(id) {
+  const s = visto(bateriaDe.get(id));
+  const n = Number(s?.state);
+  return s && Number.isFinite(n) ? [`Bateria ${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%`] : [];
+}
 function infoDe(lockId) {
   return (sensoresDe.get(lockId) || []).flatMap(({ id, prefixo }) => {
-    const s = estados.get(id);
+    const s = visto(id);
     if (!s || ['unavailable', 'unknown'].includes(s.state)) return [];
     const nome = String(s.attributes?.friendly_name || id);
     const rotulo = nome.startsWith(prefixo + ' ') ? nome.slice(prefixo.length + 1) : nome;
@@ -247,7 +284,7 @@ function resumo(e, registro) {
     disponivel: e.state !== 'unavailable' && (e.state !== 'unknown' || dominio(e.entity_id) === 'scene'),
     luz: dominio(e.entity_id) === 'light' ? luzDe(a) : null,
     naPorta: dominio(e.entity_id) === 'lock' && soNaPorta().has(e.entity_id),
-    info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : [],
+    info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : bateriaDe.has(e.entity_id) ? bateriaDoRobo(e.entity_id) : [],
   };
 }
 
@@ -267,6 +304,14 @@ export async function painel() {
   const nomeDoAparelho = new Map(aparelhos.map((d) => [d.id, d.name_by_user || d.name || '']));
   sensoresDe.clear();
   donoDe.clear();
+  const xiaomi = quaisMostrarDaXiaomi(registro, (id) => estados.get(id)?.attributes?.device_class || '');
+  ocultos.clear();
+  for (const id of xiaomi.ocultar) ocultos.add(id);
+  bateriaDe.clear();
+  for (const [robo, bat] of xiaomi.bateria) {
+    bateriaDe.set(robo, bat);
+    donoDe.set(bat, robo);
+  }
   vigiaDe = vigiasDe(registro);
   nomeDaImpressora.clear();
   progressoDa.clear();
@@ -287,7 +332,7 @@ export async function painel() {
   const comodos = new Map(areas.map((a) => [a.area_id, { id: a.area_id, nome: a.name, itens: [] }]));
   const outros = { id: '', nome: 'Outros', itens: [] };
   const moradores = [];
-  for (const e of lista) {
+  for (const e of lista.map((x) => visto(x.entity_id) || x)) {
     const dom = dominio(e.entity_id);
     if (dom === 'person') {
       moradores.push({ id: e.entity_id, nome: e.attributes?.friendly_name || e.entity_id, emCasa: e.state === 'home' });
@@ -307,7 +352,7 @@ export async function painel() {
       if (item) (comodos.get(area) || outros).itens.push(item);
       continue;
     }
-    if (!MOSTRAR.includes(dom)) continue;
+    if (!MOSTRAR.includes(dom) || ocultos.has(e.entity_id)) continue;
     const r = porEntidade.get(e.entity_id);
     if (r && (r.disabled_by || r.entity_category)) continue; // configuração e diagnóstico ficam de fora
     if (r && (INTERNAS.includes(r.platform) || ['solar_casa_vazia', 'solar_casa_dados'].includes(r.unique_id) || ehDoPet(r.unique_id))) continue; // coisas da própria central
@@ -319,7 +364,9 @@ export async function painel() {
     comodoDe.set(e.entity_id, comodos.has(area) ? area : '');
     const item = { ...resumo(e, r), comodo: comodos.has(area) ? area : '' };
     // Fechadura: o nome do aparelho ("Porta"), não o da função ("Porta Operate lock").
-    if (dom === 'lock' && !r?.name && nomeDoAparelho.get(r?.device_id)) item.nome = nomeDoAparelho.get(r.device_id);
+    // Xiaomi também: o nome dela junta aparelho e função ("Robô Robô", "Luminária  Light").
+    const doAparelho = dom === 'lock' || (r?.platform === 'xiaomi_home' && !['sensor', 'binary_sensor'].includes(dom));
+    if (doAparelho && !r?.name && nomeDoAparelho.get(r?.device_id)) item.nome = nomeDoAparelho.get(r.device_id);
     (comodos.get(area) || outros).itens.push(item);
   }
   const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
@@ -542,7 +589,14 @@ export async function impressoras(montar) {
     const [registro, aparelhos] = await Promise.all([chamar({ type: 'config/entity_registry/list' }), chamar({ type: 'config/device_registry/list' })]);
     registroGuardado = { em: Date.now(), registro, aparelhos: new Map(aparelhos.map((d) => [d.id, d])) };
   }
-  return montar(registroGuardado.registro, (id) => (id ? estados.get(id) : null), (id) => registroGuardado.aparelhos.get(id));
+  return montar(registroGuardado.registro, (id) => (id ? visto(id) : null), (id) => registroGuardado.aparelhos.get(id));
+}
+// O mesmo, para os robôs aspiradores (robo.mjs).
+export const robos = impressoras;
+// Um serviço da central num alvo (os pedidos do robô, já conferidos em robo.mjs).
+export async function servico(dom, nome, alvo, dados) {
+  await conectar();
+  await chamar({ type: 'call_service', domain: dom, service: nome, target: { entity_id: alvo }, ...(dados ? { service_data: dados } : {}) });
 }
 // Uma foto da câmera (a da Bambu A1 manda só fotos): a central assina o caminho por 30 s e a foto vem por ele, sem
 // passar o acesso adiante. Devolve "data:image/jpeg;base64,...".

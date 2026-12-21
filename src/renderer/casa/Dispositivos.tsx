@@ -18,8 +18,8 @@ const GRUPOS: [string, (i: Item) => boolean][] = [
   ['Sensores', (i) => ['sensor', 'binary_sensor'].includes(i.dominio)],
 ];
 
-// irImpressora: a página Impressora 3D, aberta pela página do aparelho (a impressora).
-export default function Dispositivos({ volta, abriu, irImpressora }: { volta: number; abriu: (nome: string) => void; irImpressora: (id: string) => void }) {
+// irImpressora: a página Impressora 3D, aberta pela página do aparelho (a impressora); irRobo, a do robô aspirador.
+export default function Dispositivos({ volta, abriu, irImpressora, irRobo }: { volta: number; abriu: (nome: string) => void; irImpressora: (id: string) => void; irRobo?: (id: string) => void }) {
   const casa = useCasa();
   // Por tipo (como no mordomo) ou por cômodo; a escolha fica guardada neste computador.
   const [agrupar, setAgrupar] = useState(() => (localStorage.getItem('casa.agrupar') === 'comodo' ? 'comodo' : 'tipo'));
@@ -98,7 +98,7 @@ export default function Dispositivos({ volta, abriu, irImpressora }: { volta: nu
   if (naPagina) {
     return (
       <Tela id="dispositivos" className="subpagina" key="aparelho">
-        <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} irImpressora={irImpressora} />
+        <Aparelho key={naPagina.id} item={naPagina} voltar={voltar} ajustarLuz={() => abrirLuz(naPagina.id)} irImpressora={irImpressora} irRobo={irRobo} />
         {paineis}
       </Tela>
     );

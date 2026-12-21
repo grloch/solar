@@ -1000,6 +1000,81 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(/PRESENCA_NO_SOLAR: "1"/.test(yml) && /process\.env\.PRESENCA_NO_SOLAR === '1'/.test(fs2.readFileSync(new URL('../pacote/assistente/presenca.mjs', import.meta.url), 'utf8')), 'presença no Mac: a assistente deixa a varredura com o Solar');
 }
 
+// 34. Outras integrações (src/main/fluxos.mjs): o catálogo da central e cada passo do assistente na tela.
+{
+  const fx = await import(new URL('../src/main/fluxos.mjs', import.meta.url));
+  const cat = fx.catalogo({
+    core: { integration: {
+      shelly: { name: 'Shelly', integration_type: 'device', config_flow: true },
+      google: { name: 'Google', integrations: { google_mail: { integration_type: 'service', config_flow: true, name: 'Google Mail' }, google_maps: { config_flow: false, name: 'Google Maps' } } },
+      sun: { integration_type: 'service', config_flow: true },
+      apelido: { integration_type: 'virtual', config_flow: true, name: 'Apelido' },
+      tuya: { name: 'Tuya', config_flow: true },
+      backup: { name: 'Backup', config_flow: false },
+    } },
+    custom: { integration: { xtend_tuya: { name: 'Xtend Tuya', config_flow: true }, minha: { name: 'Minha', config_flow: true } } },
+  });
+  ok(cat.map((i) => i.dominio).join() === 'google_mail,minha,shelly,sun' && cat[0].marca === 'Google', 'outras integrações: o catálogo só com assistente, sem as virtuais, as da Tuya e a Bambu');
+  const con = fx.conexoes([{ entry_id: '1', domain: 'sun', source: 'import', title: 'Sol', state: 'loaded' }, { entry_id: '2', domain: 'shelly', source: 'zeroconf', title: 'Tomada', state: 'loaded' }, { entry_id: '3', domain: 'xtend_tuya', source: 'user', title: 'x', state: 'loaded' }, { entry_id: '4', domain: 'met', source: 'onboarding', title: 'Casa', state: 'loaded' }], { shelly: 'Shelly' });
+  ok(con.length === 1 && con[0].id === '2' && con[0].integracao === 'Shelly', 'outras integrações: só as conexões feitas por alguém (as da central e as do Solar ficam fora)');
+  ok(fx.achadas([{ flow_id: 'f1', handler: 'shelly', context: { source: 'zeroconf', title_placeholders: { name: 'Tomada da sala' } } }, { flow_id: 'f2', handler: 'shelly', context: { source: 'user' } }]).map((a) => a.fluxo + ':' + a.nome).join() === 'f1:Tomada da sala', 'outras integrações: as que a central achou na rede');
+  const T = {
+    'component.shelly.config.step.user.title': 'Configurar {nome}',
+    'component.shelly.config.step.user.data.host': 'Endereço',
+    'component.shelly.config.step.user.data_description.host': 'O IP do aparelho.',
+    'component.shelly.config.step.user.data.password': 'Senha',
+    'component.shelly.config.step.user.sections.avancado.name': 'Avançado',
+    'component.shelly.config.step.user.sections.avancado.data.porta': 'Porta',
+    'component.shelly.config.error.cannot_connect': 'Falha ao conectar',
+    'component.shelly.selector.modo.options.rapido': 'Rápido',
+    'component.shelly.config.abort.already_in_progress': 'Já em andamento',
+  };
+  const txt = (k) => T[k] || '';
+  const form = fx.passoParaTela({
+    type: 'form', flow_id: 'x', handler: 'shelly', step_id: 'user', description_placeholders: { nome: 'Shelly' }, errors: { base: 'cannot_connect' },
+    data_schema: [
+      { name: 'host', type: 'string', required: true },
+      { name: 'password', selector: { text: { type: 'password' } }, required: false },
+      { name: 'modo', selector: { select: { options: ['rapido', 'lento'], translation_key: 'modo' } }, required: true, default: 'lento' },
+      { name: 'ligar', selector: { boolean: {} }, default: true },
+      { name: 'avancado', type: 'expandable', schema: [{ name: 'porta', selector: { number: { min: 1, max: 65535 } }, default: 80 }] },
+    ],
+  }, txt);
+  const [host, senha, modo, ligar, porta] = form.campos;
+  ok(form.tipo === 'formulario' && form.titulo === 'Configurar Shelly' && form.erros.base === 'Falha ao conectar' && host.rotulo === 'Endereço' && host.ajuda === 'O IP do aparelho.' && host.obrigatorio
+    && senha.tipo === 'senha' && modo.tipo === 'escolha' && modo.opcoes[0].rotulo === 'Rápido' && modo.opcoes[1].rotulo === 'lento' && modo.padrao === 'lento' && ligar.tipo === 'booleano'
+    && porta.tipo === 'numero' && porta.secao === 'avancado' && porta.rotulo === 'Porta' && porta.secaoRotulo === 'Avançado', 'outras integrações: o formulário da central com os textos em português');
+  ok(JSON.stringify(fx.respostas(form.campos, { host: '10.0.0.2', password: '', modo: 'rapido', ligar: 1, 'avancado.porta': '8080' })) === '{"host":"10.0.0.2","modo":"rapido","ligar":true,"avancado":{"porta":8080}}', 'outras integrações: as respostas voltam no jeito da central');
+  ok(fx.passoParaTela({ type: 'menu', flow_id: 'x', handler: 'shelly', step_id: 'user', menu_options: ['a_b'] }).opcoes[0].rotulo === 'a b'
+    && fx.passoParaTela({ type: 'external', flow_id: 'x', handler: 'spotify', step_id: 'auth', url: 'https://a.test' }).url === 'https://a.test'
+    && fx.passoParaTela({ type: 'abort', flow_id: 'x', handler: 'shelly', reason: 'already_in_progress' }, txt).mensagem === 'Já em andamento.'
+    && fx.passoParaTela({ type: 'create_entry', flow_id: 'x', handler: 'shelly', title: 'Tomada' }).tipo === 'pronto', 'outras integrações: menu, login no site, parada e fim');
+}
+
+// 35. Xiaomi (regras do mordomo): região do app (Singapura de partida), português, endereço de volta escondido, login numa
+// janela do Solar e os identificadores pelo nome do aparelho.
+{
+  const fx = await import(new URL('../src/main/fluxos.mjs', import.meta.url));
+  const ig = await import(new URL('../src/main/integracoes.mjs', import.meta.url));
+  const auth = fx.passoParaTela({
+    type: 'form', flow_id: 'x', handler: 'xiaomi_home', step_id: 'auth_config', errors: { base: '' },
+    data_schema: [
+      { name: 'cloud_server', type: 'select', options: [['cn', '中国大陆'], ['sg', 'Singapore'], ['us', 'United States']], required: true, default: 'cn' },
+      { name: 'integration_language', type: 'select', options: [['en', 'English'], ['pt-BR', 'Português (Brasil)']], required: true, default: 'en' },
+      { name: 'oauth_redirect_url', type: 'select', options: [['http://homeassistant.local:8123', 'http://homeassistant.local:8123']], required: true, default: 'http://homeassistant.local:8123' },
+      { name: 'network_detect_config', type: 'boolean', required: true, default: false },
+    ],
+  });
+  const de = (n) => auth.campos.find((c) => c.nome === n);
+  const resp = fx.respostas(auth.campos, Object.fromEntries(auth.campos.map((c) => [c.nome, c.padrao])));
+  ok(de('cloud_server').padrao === 'sg' && /Singapura/.test(de('cloud_server').ajuda) && de('integration_language').padrao === 'pt-BR' && de('oauth_redirect_url').tipo === 'fixo' && de('network_detect_config').tipo === 'fixo'
+    && resp.oauth_redirect_url === 'http://homeassistant.local:8123' && resp.network_detect_config === false && resp.cloud_server === 'sg', 'xiaomi: região de partida, português e o endereço de volta sem a pessoa mexer');
+  const login = fx.passoParaTela({ type: 'progress', flow_id: 'x', handler: 'xiaomi_home', step_id: 'oauth', progress_action: 'oauth', description_placeholders: { link_left: '<a href="https://account.xiaomi.com/oauth2/authorize?x=1" target="_blank">', link_right: '</a>' } }, (k) => (k.endsWith('progress.oauth') ? 'Clique {link_left}aqui{link_right} para entrar.' : ''));
+  ok(login.tipo === 'externo' && login.noSolar && login.url.startsWith('https://account.xiaomi.com/') && login.descricao === 'Clique aqui para entrar.', 'xiaomi: o login vira uma janela do Solar, sem o HTML no texto');
+  ok(ig.ehNomeDaXiaomi('xiaomi_us_5550001234_abc1_battery_level') && ig.ehNomeDaXiaomi('lamp2_sg_33445566') && !ig.ehNomeDaXiaomi('luminaria') && !ig.ehNomeDaXiaomi('us_open')
+    && ig.nomeXiaomi('sensor', 'Aspirador', 'Bateria') === 'sensor.aspirador_bateria' && ig.nomeXiaomi('light', 'Luminária', null) === 'light.luminaria', 'xiaomi: identificadores da nuvem viram o nome do aparelho');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

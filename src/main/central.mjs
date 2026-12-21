@@ -582,6 +582,12 @@ export const comodoDoAparelho = (entityId) => comodoDe.get(entityId) || '';
 export const aparelhoDaEntidade = (entityId) => vigiaDe.get(entityId) || entityId;
 
 // quer: true liga, false desliga (o que a tela pediu); sem ele, inverte.
+// Um pedido qualquer pelo WebSocket da central (catálogo e textos das integrações: fluxos.mjs).
+export async function naCentral(msg, prazo = 30000) {
+  await conectar();
+  return chamar(msg, prazo);
+}
+
 // Um evento na central (a presença do Mac manda o solar_presenca, como a assistente).
 export async function dispararEvento(tipo, dados) {
   await conectar();

@@ -10,6 +10,7 @@ import { comWebSocket } from './ha.mjs';
 const COMPONENTES = {
   xtend_tuya: { versao: 'v4.5.5', url: 'https://github.com/azerty9971/xtend_tuya/archive/refs/tags/v4.5.5.tar.gz' },
   bambu_lab: { versao: 'v3.0.1', url: 'https://github.com/greghesp/ha-bambulab/archive/refs/tags/v3.0.1.tar.gz' },
+  xiaomi_home: { versao: 'v0.5.0', url: 'https://github.com/XiaoMi/ha_xiaomi_home/archive/refs/tags/v0.5.0.tar.gz' },
 };
 
 // Instala (ou atualiza) o componente na pasta da casa. Devolve true quando mudou algo (a central
@@ -299,6 +300,41 @@ export async function renomearPeloAparelho(url, token, dominio = 'xtend_tuya') {
         usados.add(novo);
         trocados.push([e.entity_id, novo]);
       }
+    }
+    return trocados;
+  });
+}
+
+// ---------- Xiaomi (Xiaomi Home, só pela nuvem) ----------
+// A integração cria identificadores com a região e o número do aparelho na nuvem (light.xiaomi_us_123456789_lamp2_...).
+// O Solar troca pelo nome do aparelho no app e o nome da função (light.luminaria, sensor.aspirador_bateria), como na
+// Tuya. Só mexe no que ainda tem esse formato; aparelho sem nome espera a próxima vez.
+export const ehNomeDaXiaomi = (objeto) => /(^|_)(cn|de|i2|ru|sg|us)_\d{4,}(_|$)/.test(objeto);
+export function nomeXiaomi(tipo, nomeAparelho, nomeFuncao) {
+  const base = slug([nomeAparelho, nomeFuncao].filter(Boolean).join(' '));
+  return base ? `${tipo}.${base}` : '';
+}
+export const xiaomiContas = (url, token) => entradas(url, token, 'xiaomi_home');
+export async function renomearXiaomi(url, token) {
+  return comWebSocket(url, token, async (ws) => {
+    const contas = await ws({ type: 'config_entries/get', domain: 'xiaomi_home' });
+    if (!contas.length) return [];
+    const ids = new Set(contas.map((c) => c.entry_id));
+    const [entidades, aparelhos] = await Promise.all([ws({ type: 'config/entity_registry/list' }), ws({ type: 'config/device_registry/list' })]);
+    const usados = new Set(entidades.map((e) => e.entity_id));
+    const trocados = [];
+    for (const e of entidades.filter((x) => ids.has(x.config_entry_id) && x.device_id)) {
+      const [tipo, objeto] = e.entity_id.split('.');
+      if (!ehNomeDaXiaomi(objeto)) continue;
+      const aparelho = aparelhos.find((a) => a.id === e.device_id);
+      const base = nomeXiaomi(tipo, aparelho?.name_by_user || aparelho?.name, e.original_name);
+      if (!base) continue;
+      let novo = base;
+      for (let n = 2; usados.has(novo); n++) novo = `${base}_${n}`;
+      await ws({ type: 'config/entity_registry/update', entity_id: e.entity_id, new_entity_id: novo });
+      usados.delete(e.entity_id);
+      usados.add(novo);
+      trocados.push([e.entity_id, novo]);
     }
     return trocados;
   });

@@ -920,6 +920,21 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .fundo-linha > div:first-child { display: flex; flex-direction: column; gap: 2px; }
 .fundo-linha .linha { display: flex; gap: 6px; }
 
+/* Integrações, outras: a busca no catálogo e o assistente genérico (integracoes/Assistente.tsx). */
+.integracao-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 12px 0; }
+.integracao-lista button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 10px; text-align: left; }
+.integracao-lista small { color: var(--apagado); }
+.assistente-texto { white-space: pre-line; color: var(--apagado); }
+.assistente-texto .link { padding: 0; }
+.assistente-form { margin-top: 8px; }
+.assistente-campo { display: contents; }
+.assistente-secao { grid-column: 1 / -1; margin: 12px 0 0; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+.assistente-chave { display: flex; align-items: flex-start; gap: 10px; }
+.assistente-chave > span { display: flex; flex-direction: column; gap: 2px; }
+.assistente-varios { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+.assistente-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0; }
+.assistente-externo { margin: 12px 0; }
+
 /* Meu perfil, Painel no celular: o código QR ao lado dos endereços. */
 .painel-celular { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
 .painel-celular .qr { margin: 0; width: 180px; height: 180px; }

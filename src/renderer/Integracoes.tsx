@@ -1,7 +1,9 @@
 // Integrações: as marcas de aparelhos ligadas à central, pelo Solar (Tuya e impressoras Bambu Lab); cada marca é
-// um cartão com o estado e o botão de conectar.
+// um cartão com o estado e o botão de conectar. As outras da central entram pelo assistente genérico
+// (integracoes/Assistente.tsx).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
+import { Assistente, EscolherIntegracao } from './integracoes/Assistente';
 import { chamar, limparErro, useEvento, useMensagem, type Resposta } from './solar';
 
 interface Conta {
@@ -9,6 +11,20 @@ interface Conta {
   nome?: string;
   estado: string;
 }
+interface Outra {
+  id: string;
+  nome: string;
+  dominio: string;
+  integracao: string;
+  estado: string;
+}
+interface Achada2 {
+  fluxo: string;
+  dominio: string;
+  nome: string;
+  integracao: string;
+}
+type Abrindo = false | 'tuya' | 'bambu' | 'escolher' | { dominio?: string; fluxo?: string; nome: string; comecar?: string };
 interface Mudanca {
   nome: string;
   antes?: string;
@@ -210,18 +226,24 @@ function ConectarBambu({ fechar }: { fechar: (aviso?: string, tipo?: string) => 
 export default function Integracoes({ visivel, abriu }: { visivel: boolean; abriu: (nome: string) => void }) {
   const [contas, setContas] = useState<Conta[] | null>(null);
   const [impressoras, setImpressoras] = useState<Conta[]>([]);
-  const [conectando, conectar] = useState<false | 'tuya' | 'bambu'>(false);
-  const noMenu = visivel && conectando ? (conectando === 'tuya' ? 'Conectar Tuya' : 'Conectar impressora') : '';
+  const [outras, setOutras] = useState<Outra[]>([]);
+  const [xiaomi, setXiaomi] = useState<Conta[]>([]);
+  const [achadas, setAchadas] = useState<Achada2[]>([]);
+  const [conectando, conectar] = useState<Abrindo>(false);
+  const noMenu = !visivel || !conectando ? '' : conectando === 'tuya' ? 'Conectar Tuya' : conectando === 'bambu' ? 'Conectar impressora' : conectando === 'escolher' ? 'Outra integração' : `Conectar ${conectando.nome}`;
   useEffect(() => abriu(noMenu), [noMenu, abriu]);
   const [mudancas, setMudancas] = useState<Mudancas | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [msg, avisar] = useMensagem();
   const carregar = useCallback(async () => {
-    type Lido = Resposta & { tuya: { contas: Conta[] }; bambu?: { impressoras: Conta[] } };
+    type Lido = Resposta & { tuya: { contas: Conta[] }; bambu?: { impressoras: Conta[] }; outras?: Outra[]; achadas?: Achada2[]; xiaomi?: { contas: Conta[] } };
     const r = await chamar<Lido>('integracoes:ler').catch((e): Lido => ({ ok: false, mensagem: limparErro(e), tuya: { contas: [] } }));
     if (!r.ok) return avisar(r.mensagem, 'aviso');
     setContas(r.tuya.contas);
     setImpressoras(r.bambu?.impressoras || []);
+    setOutras(r.outras || []);
+    setXiaomi(r.xiaomi?.contas || []);
+    setAchadas(r.achadas || []);
   }, [avisar]);
   const buscando = useRef(false);
   useEffect(() => {
@@ -230,8 +252,10 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
     carregar();
   }, [visivel, carregar, avisar]);
 
-  const desconectar = async (c: Conta, impressora = false) => {
-    const pergunta = impressora
+  const desconectar = async (c: Conta, impressora: boolean | 'outra' = false) => {
+    const pergunta = impressora === 'outra'
+      ? `Desconectar "${c.nome}"? Os aparelhos dela somem do Solar. Dá para conectar de novo depois.`
+      : impressora
       ? `Desconectar a impressora "${c.nome || 'impressora'}"? Ela some do Solar (nada muda na impressora). Dá para conectar de novo depois.`
       : `Desconectar a conta "${c.nome || 'conta'}" da Tuya? Os aparelhos dela somem do Solar (nada muda no app). Dá para conectar de novo depois.`;
     if (!confirm(pergunta)) return;
@@ -240,7 +264,7 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
     const r = await chamar('integracoes:desconectar', c.id);
     await carregar();
     setOcupado(false);
-    avisar(r.ok ? (impressora ? 'Impressora desconectada.' : 'Tuya desconectada.') : r.mensagem, r.ok ? 'ok' : 'erro');
+    avisar(r.ok ? (impressora === 'outra' ? `${c.nome} desconectado.` : impressora ? 'Impressora desconectada.' : 'Tuya desconectada.') : r.mensagem, r.ok ? 'ok' : 'erro');
   };
   // O que entrou, mudou de nome ou saiu da conta desde a última busca.
   const procurar = async () => {
@@ -266,6 +290,10 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
         <ConectarTuya fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />
       ) : conectando === 'bambu' ? (
         <ConectarBambu fechar={async (aviso, tipo) => { conectar(false); if (!aviso) return; await carregar(); avisar(aviso, tipo); }} />
+      ) : conectando === 'escolher' ? (
+        <EscolherIntegracao fechar={() => conectar(false)} escolher={(i) => conectar({ dominio: i.dominio, nome: i.nome })} />
+      ) : conectando ? (
+        <Assistente {...conectando} fechar={async (aviso, tipo) => { conectar(false); await carregar(); if (aviso) avisar(aviso, tipo); }} />
       ) : contas && (
         <>
           <section className="perfil-cartao">
@@ -293,7 +321,40 @@ export default function Integracoes({ visivel, abriu }: { visivel: boolean; abri
               <button id="bambu-comecar" className={impressoras.length ? '' : 'primario'} disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar('bambu'); }}>{impressoras.length ? 'Conectar outra impressora' : 'Conectar uma impressora'}</button>
             </div>
           </section>
-          <section className="perfil-cartao"><h3>Xiaomi</h3><p className="sub">Em breve.</p></section>
+          <section className="perfil-cartao" id="integ-xiaomi">
+            <h3>Xiaomi (Mi Home)</h3>
+            <p className="sub">Robô aspirador, luminárias e outros aparelhos do app Xiaomi Home (Mi Home). Funciona pela nuvem da Xiaomi: sem internet, eles não respondem. Tenha à mão a conta do app e a região dela (no app: Perfil › Configurações › Região).</p>
+            {xiaomi.map((c) => {
+              const ok = c.estado === 'loaded';
+              return <div key={c.id} className="integ-conta"><span className={`integ-estado ${ok ? 'ok' : ''}`}>Conectada: {c.nome || 'conta'}{!ok && ' (com problema)'}</span><button disabled={ocupado} onClick={() => desconectar(c, 'outra')}>Desconectar</button></div>;
+            })}
+            {!xiaomi.length && <p className="integ-estado">Não conectada</p>}
+            <div className="acoes esquerda">
+              <button id="xiaomi-comecar" className={xiaomi.length ? '' : 'primario'} disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar({ nome: 'Xiaomi', comecar: 'integracoes:xiaomi:comecar' }); }}>{xiaomi.length ? 'Conectar outra conta' : 'Conectar'}</button>
+            </div>
+          </section>
+          <section className="perfil-cartao" id="integ-outras">
+            <h3>Outras integrações</h3>
+            <p className="sub">Qualquer marca ou serviço que a central da casa conhece (Shelly, Philips Hue, Spotify, Google e centenas de outras), pelo assistente da própria marca.</p>
+            {achadas.map((a) => (
+              <div key={a.fluxo} className="integ-conta">
+                <span className="integ-estado">Achada na rede: {a.nome}{a.nome !== a.integracao ? ` (${a.integracao})` : ''}</span>
+                <button disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar({ fluxo: a.fluxo, nome: a.integracao }); }}>Configurar</button>
+              </div>
+            ))}
+            {outras.map((c) => {
+              const ok = c.estado === 'loaded';
+              return (
+                <div key={c.id} className="integ-conta">
+                  <span className={`integ-estado ${ok ? 'ok' : ''}`}>{c.nome}{c.nome !== c.integracao ? ` · ${c.integracao}` : ''}{!ok && ' (com problema)'}</span>
+                  <button disabled={ocupado} onClick={() => desconectar(c, 'outra')}>Desconectar</button>
+                </div>
+              );
+            })}
+            <div className="acoes esquerda">
+              <button id="outra-comecar" disabled={ocupado} onClick={() => { setMudancas(null); avisar(); conectar('escolher'); }}>Adicionar outra integração</button>
+            </div>
+          </section>
         </>
       )}
       {mudancas && (

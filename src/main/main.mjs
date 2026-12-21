@@ -32,6 +32,7 @@ import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fl
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
 import { procurarBambu } from './bambu-rede.mjs';
+import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
@@ -1247,7 +1248,95 @@ soAdmin('integracoes:ler', comErro(async () => {
   if (tuya.length) integ.renomearPeloAparelho(url, token).catch(() => {});
   const bambu = await integ.bambuImpressoras(url, token).catch(() => []);
   const resumo = (e) => ({ id: e.entry_id, nome: e.title, estado: e.state });
-  return { ok: true, tuya: { contas: tuya.map(resumo) }, bambu: { impressoras: bambu.map(resumo) } };
+  const nomes = await nomesDasIntegracoes().catch(() => ({}));
+  const todas = await integ.api(url, token, 'config/config_entries/entry').catch(() => []);
+  const abertos = await central.naCentral({ type: 'config_entries/flow/progress' }).catch(() => []);
+  const xiaomi = todas.filter((e) => e.domain === 'xiaomi_home');
+  if (xiaomi.length) integ.renomearXiaomi(url, token).catch(() => {});
+  return { ok: true, tuya: { contas: tuya.map(resumo) }, bambu: { impressoras: bambu.map(resumo) }, xiaomi: { contas: xiaomi.map(resumo) }, outras: fluxos.conexoes(todas, nomes), achadas: fluxos.achadas(abertos, nomes) };
+}));
+// Outras integrações (fluxos.mjs): o catálogo da central (guardado; muda só quando a central atualiza) e os assistentes.
+let catalogoGuardado = null;
+async function catalogoDaCentral() {
+  if (!catalogoGuardado) catalogoGuardado = await fluxos.lerCatalogo(central.naCentral);
+  return catalogoGuardado;
+}
+const nomesDasIntegracoes = async () => Object.fromEntries((await catalogoDaCentral()).map((i) => [i.dominio, i.nome]));
+// O passo de agora na tela, com os textos da integração (guardados por fluxo enquanto ele dura).
+const textosDoFluxo = new Map(); // fluxo -> txt
+async function passoNaTela(r) {
+  if (!r?.flow_id) throw new Error('A central não abriu o assistente.');
+  if (!textosDoFluxo.has(r.flow_id)) textosDoFluxo.set(r.flow_id, await fluxos.textos(central.naCentral, r.handler));
+  const tela = fluxos.passoParaTela(r, textosDoFluxo.get(r.flow_id));
+  if (['pronto', 'parou'].includes(tela.tipo)) textosDoFluxo.delete(r.flow_id);
+  if (tela.tipo === 'pronto') setTimeout(() => central.desconectar(), 5000); // Dispositivos relê com os aparelhos novos
+  // Xiaomi: os aparelhos chegam com a região e o número da nuvem no identificador; o Solar troca pelo nome deles.
+  if (tela.tipo === 'pronto' && r.handler === 'xiaomi_home') setTimeout(() => acessoAdmin().then(({ url, token }) => integ.renomearXiaomi(url, token)).then(() => central.desconectar()).catch(() => {}), 30000);
+  return { ok: true, passo: tela };
+}
+soAdmin('integracoes:catalogo', comErro(async () => ({ ok: true, lista: await catalogoDaCentral() })));
+soAdmin('integracoes:fluxo:comecar', comErro(async (_e, dominio) => {
+  if (!(await catalogoDaCentral()).some((i) => i.dominio === dominio)) throw new Error('Essa integração não está na lista.');
+  const { url, token } = await acessoAdmin();
+  return passoNaTela(await fluxos.comecar(url, token, dominio));
+}));
+// Um assistente que a central abriu sozinha (achou um aparelho na rede): continua de onde está.
+soAdmin('integracoes:fluxo:ver', comErro(async (_e, fluxo) => {
+  const { url, token } = await acessoAdmin();
+  return passoNaTela(await fluxos.ver(url, token, fluxo));
+}));
+// Xiaomi: instala a Xiaomi Home (a central reinicia na primeira vez), espera a central voltar e abre o assistente dela.
+soAdmin('integracoes:xiaomi:comecar', comErro(async () => {
+  const { c } = await acessoAdmin();
+  const mudou = await integ.garantirComponente(c.destino, 'xiaomi_home', (t) => enviar('integracao:andamento', t.trim()));
+  if (mudou) {
+    enviar('integracao:andamento', 'Reiniciando a central para carregar a Xiaomi (cerca de 1 minuto)...');
+    central.desconectar();
+    await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
+  }
+  let ultimo = null;
+  for (let i = 0; i < 60; i++) {
+    try {
+      const { url, token } = await acessoAdmin();
+      return await passoNaTela(await fluxos.comecar(url, token, 'xiaomi_home'));
+    } catch (e) {
+      ultimo = e;
+      await espera(5000);
+    }
+  }
+  throw ultimo || new Error('A central não respondeu.');
+}));
+// Login no site da marca numa janela do Solar. A Xiaomi devolve o navegador para http://homeassistant.local:8123
+// (o único endereço que ela aceita): a janela troca pelo endereço de verdade da central, sem mexer no arquivo hosts.
+// Fecha sozinha quando a central recebe a volta do login.
+let janelaDeLogin = null;
+soAdmin('integracoes:entrar', comErro(async (_e, url) => {
+  if (!/^https:\/\//.test(String(url || ''))) throw new Error('Endereço de login estranho.');
+  const centralUrl = lerConfig().haUrl;
+  janelaDeLogin?.close();
+  const sessao = session.fromPartition('login-de-marca');
+  sessao.webRequest.onBeforeRequest({ urls: ['http://homeassistant.local:8123/*', 'http://homeassistant:8123/*'] }, (d, cb) => {
+    cb({ redirectURL: d.url.replace(/^http:\/\/homeassistant(\.local)?:8123/, centralUrl) });
+  });
+  const j = new BrowserWindow({ width: 520, height: 760, parent: janela || undefined, title: 'Entrar', autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences: { partition: 'login-de-marca', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  janelaDeLogin = j;
+  j.on('closed', () => {
+    if (janelaDeLogin === j) janelaDeLogin = null;
+  });
+  // Links que abrem outra janela (termos, ajuda) vão para o navegador.
+  j.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (/^https?:\/\//.test(u)) shell.openExternal(u);
+    return { action: 'deny' };
+  });
+  j.webContents.on('did-navigate', (_ev, u) => {
+    if (u.startsWith(`${centralUrl}/api/webhook/`)) setTimeout(() => !j.isDestroyed() && j.close(), 2500);
+  });
+  await j.loadURL(url);
+  return { ok: true };
+}));
+soAdmin('integracoes:fluxo:continuar', comErro(async (_e, fluxo, dados) => {
+  const { url, token } = await acessoAdmin();
+  return passoNaTela(await fluxos.continuar(url, token, fluxo, dados && typeof dados === 'object' ? dados : {}));
 }));
 // Procurar mudanças: relê os aparelhos na marca e diz o que entrou, mudou de nome ou saiu desde a última busca.
 let procurando = false;
@@ -1361,8 +1450,9 @@ soAdmin('integracoes:tuya:lido', comErro(async (_e, fluxo) => ({ ok: true, lido:
 soAdmin('integracoes:desconectar', comErro(async (_e, id) => {
   const { url, token } = await acessoAdmin();
   // Só entradas das integrações que o Solar cuida.
-  const minhas = [...(await integ.entradas(url, token, 'xtend_tuya')), ...(await integ.bambuImpressoras(url, token).catch(() => []))];
-  if (!minhas.some((e) => e.entry_id === id)) throw new Error('Essa conexão não é do Solar.');
+  const outras = fluxos.conexoes(await integ.api(url, token, 'config/config_entries/entry').catch(() => [])).map((c) => ({ entry_id: c.id }));
+  const minhas = [...(await integ.entradas(url, token, 'xtend_tuya')), ...(await integ.bambuImpressoras(url, token).catch(() => [])), ...(await integ.xiaomiContas(url, token).catch(() => [])), ...outras];
+  if (!minhas.some((e) => e.entry_id === id)) throw new Error('Essa conexão é da própria central e fica.');
   await integ.removerEntrada(url, token, id);
   central.desconectar(); // a tela Casa relê sem os aparelhos
   return { ok: true };

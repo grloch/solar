@@ -699,7 +699,7 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
   .tempo30-dia { padding: 5px 6px 7px; }
 }
 
-/* Local do tempo (Meu perfil). */
+/* Meu local (Meu perfil). */
 .local-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
 .local-atual button { padding: 5px 14px; font-size: 13px; }
 .local-busca { display: flex; gap: 8px; max-width: 520px; }
@@ -869,3 +869,29 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255,
 .impressora-rotulo { flex: none; min-width: 28px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--apagado); }
 .impressora-bandeja.ativa .impressora-rotulo { color: var(--sol); }
 .impressora-rotulo-campo { flex: none; width: 52px; padding: 4px 6px; }
+
+/* Compras (do mordomo): a lista da casa, nas linhas da Hoje. */
+.compras { max-width: 720px; }
+.compras-listas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.compras-listas small { color: var(--apagado); }
+.compras-nova { display: flex; gap: 8px; margin-bottom: 22px; }
+.compras-nova input { flex: 1; min-width: 0; }
+.compras-editar { flex: 1; display: flex; gap: 8px; padding: 6px 0; }
+.compras-editar input { flex: 1; min-width: 0; }
+.compras-limpar { margin-top: 12px; }
+.compras-listas .agenda-visao { width: auto; display: inline-flex; align-items: baseline; gap: 6px; background: var(--painel); }
+
+/* Meu perfil: o mapa de Meu local (Leaflet, mapa cinza-escuro da Esri). */
+.local-dica { margin: 14px 0 8px; }
+.local-mapa-caixa { position: relative; }
+.local-mapa { height: 320px; border-radius: 10px; border: 1px solid var(--borda); background: #1b1b1b; }
+.local-mapa:focus-visible { outline: 2px solid var(--sol); outline-offset: 2px; }
+.local-mira { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 50%; pointer-events: none; z-index: 500; }
+.local-alfinete { border-radius: 50%; border: 2px solid #121212; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
+.local-alfinete.novo { background: var(--sol); }
+.local-alfinete.atual { background: var(--apagado); opacity: 0.8; }
+.local-ponto { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.local-ponto > span { flex: 1 1 260px; min-width: 0; }
+.local-mapa .leaflet-control-attribution { background: rgba(0, 0, 0, 0.55); color: var(--apagado); font-size: 10px; }
+.local-mapa .leaflet-bar a { background: var(--painel2); color: var(--texto); border-bottom-color: var(--borda); }
+.local-mapa .leaflet-bar a:hover { background: #333; }

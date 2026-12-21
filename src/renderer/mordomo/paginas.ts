@@ -41,6 +41,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     resumo: 'A lista de compras da casa, igual para todos.',
     mostra: ['O que falta comprar', 'Marcar como comprado', 'Acrescentar pelo bot também'],
     pc: true,
+    precisa: 'todo', // as listas da central que a pessoa vê
   },
   {
     id: 'series',

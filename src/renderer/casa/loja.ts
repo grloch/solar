@@ -40,6 +40,7 @@ interface Painel extends Resposta {
   escondidos?: Item[];
   moradores: { id: string; nome: string; emCasa: boolean }[];
   comodos: Comodo[];
+  listas?: number; // quantas listas de compras a pessoa vê
 }
 
 // Liga/desliga: o bloco muda na hora e espera a central confirmar até esse tempo (a nuvem das marcas demora).
@@ -50,6 +51,7 @@ class LojaCasa {
   comodos: { id: string; nome: string; ids: string[] }[] = [];
   moradores: Painel['moradores'] = [];
   escondidos: Item[] = [];
+  listas = 0;
   admin = false;
   rede = false; // a casa é cuidada por outro Solar
   carregada = false;
@@ -135,10 +137,11 @@ class LojaCasa {
     this.carregada = r.ok;
     this.itens = new Map(r.ok ? r.comodos.flatMap((c) => c.itens.map((i) => [i.id, i] as const)) : []);
     if (!r.ok) {
-      Object.assign(this, { comodos: [], escondidos: [], admin: false, tempo: null });
+      Object.assign(this, { comodos: [], escondidos: [], admin: false, tempo: null, listas: 0 });
       return this.avisar(this.ativa ? `${r.mensagem} Se a casa acabou de ligar, espere um pouco.` : '', 'aviso');
     }
     this.escondidos = r.escondidos || [];
+    this.listas = r.listas || 0;
     this.admin = Boolean(r.admin);
     this.rede = Boolean(r.rede);
     this.moradores = r.moradores;

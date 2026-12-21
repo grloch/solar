@@ -21,11 +21,13 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
     "electron": "^37.10.3",
     "electron-builder": "^26.18.0",
+    "leaflet": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3",

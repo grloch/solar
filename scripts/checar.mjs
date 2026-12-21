@@ -527,9 +527,9 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(d.length === 30 && d[0].max === 30 && d[0].condicao === 'rainy' && !d[0].tendencia && d[15].data === datas[15] && d[16].tendencia && d[16].data === datas[16] && d[16].max === 30 && d[16].chance === 50 && d[16].condicao === null, 'tempo: 16 dias de previsão e depois tendência (mediana e chance), 30 no total', d[16]);
   ok(pv.juntar(prev, null).length === 16, 'tempo: sem a previsão longa, só os 16 dias');
 
-  // Local escolhido em Meu perfil: só nome, região, coordenadas (2 casas) e fuso; horas do lugar viram UTC.
+  // Local escolhido em Meu perfil: só nome, região, coordenadas (4 casas, uns 10 m) e fuso; horas do lugar viram UTC.
   const l = pv.localLimpo({ nome: 'Cidade Inventada', regiao: 'Estado, País', latitude: -10.123456, longitude: -40.98765, fuso: 'America/Sao_Paulo', extra: 'x' });
-  ok(JSON.stringify(l) === '{"nome":"Cidade Inventada","regiao":"Estado, País","latitude":-10.12,"longitude":-40.99,"fuso":"America/Sao_Paulo"}' && pv.localLimpo(null) === null, 'tempo: o local guardado é só o necessário, arredondado', l);
+  ok(JSON.stringify(l) === '{"nome":"Cidade Inventada","regiao":"Estado, País","latitude":-10.1235,"longitude":-40.9876,"fuso":"America/Sao_Paulo"}' && pv.localLimpo(null) === null, 'tempo: o local guardado é só o necessário, arredondado', l);
   let ruim = false;
   try {
     pv.localLimpo({ nome: 'x', latitude: 200, longitude: 0 });
@@ -870,6 +870,40 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const ends = enderecosDaRede(placas);
   ok(ends.length === 253 && ends[0] === '192.168.7.1' && ends.at(-1) === '192.168.7.254' && !ends.includes('192.168.7.20'), 'bambu na rede: varre só a rede de verdade, sem o próprio endereço', ends.length);
   ok(serieDoCertificado({ subject: { CN: '01s00x000000001' }, issuer: { CN: 'BBL CA' } }) === '01S00X000000001' && serieDoCertificado({ subject: { CN: 'mqtt.exemplo.com' }, issuer: { CN: 'X' } }) === '' && serieDoCertificado({ subject: { CN: 'ROTEADOR123' }, issuer: { O: 'Outra' } }) === '', 'bambu na rede: número de série pelo certificado, só da Bambu');
+}
+
+// 30. Meu local pelo mapa (src/main/previsao.mjs): o endereço do OpenStreetMap vira nome e região.
+{
+  const { nomeDoEndereco, lugarDoOsm } = await import(new URL('../src/main/previsao.mjs', import.meta.url));
+  const rua = lugarDoOsm({ lat: '-10.123456', lon: '-40.987654', name: '', address: { road: 'Rua Inventada', house_number: '12', suburb: 'Bairro Novo', city: 'Vila Inventada', state: 'Estado Um', country: 'Brasil', country_code: 'br' } });
+  const fora = lugarDoOsm({ lat: '1.5', lon: '2.5', name: 'Cidade Longe', address: { city: 'Cidade Longe', state: 'Região X', country: 'Terra Inventada', country_code: 'xx' } });
+  ok(rua.nome === 'Rua Inventada, 12' && rua.regiao === 'Bairro Novo, Vila Inventada, Estado Um' && rua.latitude === -10.1235 && rua.longitude === -40.9877 && fora.nome === 'Cidade Longe' && fora.regiao === 'Região X, Terra Inventada' && lugarDoOsm({ lat: 'x' }) === null, 'meu local: rua com número e bairro, país só fora do Brasil, coordenadas com 4 casas (cerca de 10 m)', { rua, fora });
+  const a = nomeDoEndereco({ town: 'Vila Inventada', state: 'Estado Inventado', country: 'Brasil' });
+  const b = nomeDoEndereco({ state: 'Estado Inventado', country: 'Brasil' });
+  const c = nomeDoEndereco(null);
+  ok(a.nome === 'Vila Inventada' && a.regiao === 'Estado Inventado, Brasil' && b.nome === 'Estado Inventado' && b.regiao === 'Brasil' && c.nome === 'Ponto no mapa' && c.regiao === '', 'meu local: nome do ponto pelo endereço, e sem endereço vira "Ponto no mapa"', { a, b, c });
+}
+
+// 29. Compras (src/main/compras.mjs): os itens das listas todo.* da central e o que cada pedido vira.
+{
+  const co = await import(new URL('../src/main/compras.mjs', import.meta.url));
+  const r = co.arrumarItens([
+    { uid: '1', summary: ' Pão ', status: 'needs_action' },
+    { uid: '2', summary: 'Leite', status: 'completed', description: '2 caixas' },
+    { uid: '3', summary: '  ', status: 'needs_action' },
+    { summary: 'sem uid', status: 'needs_action' },
+    { uid: '4', summary: 'Café', status: 'needs_action', description: 'o de sempre' },
+  ]);
+  ok(r.abertos.map((i) => i.texto).join() === 'Pão,Café' && r.comprados.length === 1 && r.comprados[0].descricao === '2 caixas' && r.abertos[1].descricao === 'o de sempre', 'compras: abertos e comprados na ordem, sem item vazio', r);
+  const recusa = (f) => { try { f(); return false; } catch { return true; } };
+  ok(co.textoDoItem('  arroz   integral ') === 'arroz integral' && co.textoDoItem('x'.repeat(300)).length === 200 && recusa(() => co.textoDoItem('   ')), 'compras: texto limpo, até 200 letras, vazio recusado');
+  const [s1, d1] = co.servicoDaAcao('adicionar', { texto: ' Ovos ' });
+  const [s2, d2] = co.servicoDaAcao('marcar', { uid: 'u1', feito: true });
+  const [s3, d3] = co.servicoDaAcao('marcar', { uid: 'u1', feito: false });
+  const [s4, d4] = co.servicoDaAcao('renomear', { uid: 'u1', texto: 'Ovos caipira' });
+  const [s5, d5] = co.servicoDaAcao('apagar', { uid: 'u1' });
+  ok(s1 === 'add_item' && d1.item === 'Ovos' && s2 === 'update_item' && d2.status === 'completed' && d3.status === 'needs_action' && d4.rename === 'Ovos caipira' && s5 === 'remove_item' && d5.item[0] === 'u1' && co.servicoDaAcao('limpar')[0] === 'remove_completed_items', 'compras: cada pedido vira o serviço certo da central');
+  ok(recusa(() => co.servicoDaAcao('marcar', {})) && recusa(() => co.servicoDaAcao('outra')), 'compras: pedido sem item ou desconhecido é recusado');
 }
 
 if (falhas) {

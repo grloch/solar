@@ -8,6 +8,7 @@ import PaginaHoje from './hoje/PaginaHoje';
 import PaginaSeries from './series/PaginaSeries';
 import PaginaHistorico from './historico/PaginaHistorico';
 import PaginaImpressora from './impressora/PaginaImpressora';
+import PaginaCompras from './compras/PaginaCompras';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
@@ -93,7 +94,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const admin = sessao.perfil === 'admin';
   // Sublinks de Casa: os só de administrador e os que pedem um aparelho (Impressora 3D só com impressora à vista).
   // Acompanha só a lista dos domínios presentes (texto), para não redesenhar a cada mudança de estado.
-  const dominios = useSyncExternalStore(casa.assinar, () => [...new Set([...casa.itens.values(), ...casa.escondidos].map((i) => i.dominio))].sort().join(' '));
+  const dominios = useSyncExternalStore(casa.assinar, () => [...new Set([...casa.itens.values(), ...casa.escondidos].map((i) => i.dominio).concat(casa.listas ? ['todo'] : []))].sort().join(' '));
   const sublinks = NO_PC.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)));
   // As impressoras que a pessoa vê (id do aparelho e nome): com mais de uma, cada uma vira um sublink da Impressora 3D.
   const listaImpressoras = useSyncExternalStore(casa.assinar, () =>
@@ -209,11 +210,12 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
         {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
         {aba === 'm:historico' && admin && <PaginaHistorico />}
+        {aba === 'm:compras' && <PaginaCompras />}
         {aba === 'm:impressora' && <PaginaImpressora vigia={impressoraAberta} />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:compras'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}

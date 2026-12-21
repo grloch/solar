@@ -109,27 +109,90 @@ export function criarPrevisao(lugar, arquivo) {
 // A previsão da central é a do endereço da casa. Quem escolhe outro local vê o tempo de lá, pelo Open-Meteo, no
 // mesmo formato da central (agora, horas e dias), para a Casa e a página do Tempo não mudarem.
 
-// Procura cidades pelo nome (o geocoding do Open-Meteo, em português).
+// Procura cidade, bairro, rua ou endereço (Nominatim, do OpenStreetMap). Se ele falhar ou não achar, procura só
+// cidades pelo Open-Meteo.
 export async function buscarLugares(texto) {
-  const nome = String(texto || '').trim();
+  const nome = String(texto || '').trim().slice(0, 200);
   if (nome.length < 2) return [];
+  const osm = await buscarNoOsm(nome).catch(() => []);
+  if (osm.length) return osm;
+  return buscarCidades(nome);
+}
+async function buscarNoOsm(nome) {
+  await vezDoOsm();
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(nome)}&format=jsonv2&addressdetails=1&limit=8&accept-language=pt-BR`, {
+    headers: { 'User-Agent': 'Solar (programa da casa)' },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!r.ok) throw new Error(`o OpenStreetMap respondeu ${r.status}`);
+  const vistos = new Set();
+  return (await r.json())
+    .map(lugarDoOsm)
+    .filter((l) => l && !vistos.has(`${l.nome}|${l.regiao}`) && vistos.add(`${l.nome}|${l.regiao}`));
+}
+// Um resultado do Nominatim vira lugar: o nome é o da coisa achada (a rua com o número, o bairro, a cidade) e a
+// região, o que vem acima dela (bairro, cidade, estado; o país só quando não for o Brasil).
+export function lugarDoOsm(x) {
+  const lat = Number(x?.lat);
+  const lon = Number(x?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const a = x.address || {};
+  const cidade = a.city || a.town || a.village || a.municipality || '';
+  const rua = [a.road, a.house_number].filter(Boolean).join(', ');
+  const nome = x.name || rua || a.suburb || cidade || String(x.display_name || '').split(',')[0].trim();
+  if (!nome) return null;
+  const acima = [rua && rua !== nome ? rua : null, a.suburb && a.suburb !== nome ? a.suburb : null, cidade && cidade !== nome ? cidade : null, a.state && a.state !== nome ? a.state : null, a.country_code && a.country_code !== 'br' ? a.country : null];
+  return { nome: nome.slice(0, 80), regiao: [...new Set(acima.filter(Boolean))].join(', ').slice(0, 120), latitude: Math.round(lat * 1e4) / 1e4, longitude: Math.round(lon * 1e4) / 1e4, fuso: 'auto' };
+}
+async function buscarCidades(nome) {
   const r = await json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(nome)}&count=8&language=pt&format=json`);
   return (r.results || []).map((x) => ({
     nome: x.name,
     regiao: [x.admin1, x.country].filter(Boolean).join(', '),
-    latitude: Math.round(x.latitude * 100) / 100,
-    longitude: Math.round(x.longitude * 100) / 100,
+    latitude: Math.round(x.latitude * 1e4) / 1e4,
+    longitude: Math.round(x.longitude * 1e4) / 1e4,
     fuso: x.timezone || 'auto',
   }));
 }
 
-// Um local guardado é só nome, região, coordenadas (2 casas) e fuso: nada além disso entra no cadastro.
+// O nome de um ponto escolhido no mapa (Nominatim, do OpenStreetMap: pede um nome de programa e no máximo um pedido
+// por segundo). Sem nome (mar, mato), fica "Ponto no mapa"; o tempo vem das coordenadas de qualquer jeito.
+let ultimoOsm = 0;
+async function vezDoOsm() {
+  const espera = ultimoOsm + 1100 - Date.now();
+  ultimoOsm = Math.max(Date.now(), ultimoOsm + 1100);
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+}
+export async function nomeDoPonto(latitude, longitude) {
+  const lat = Number(latitude);
+  const lon = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Ponto fora do mapa.');
+  await vezDoOsm();
+  const base = { latitude: Math.round(lat * 1e4) / 1e4, longitude: Math.round(lon * 1e4) / 1e4, fuso: 'auto' };
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&format=jsonv2&zoom=12&accept-language=pt-BR`, {
+      headers: { 'User-Agent': 'Solar (programa da casa)' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    const j = r.ok ? await r.json() : {};
+    return { ...base, ...nomeDoEndereco(j.address) };
+  } catch {
+    return { ...base, ...nomeDoEndereco(null) };
+  }
+}
+// O endereço do Nominatim vira nome (a cidade, ou o mais perto disso) e região (estado e país).
+export function nomeDoEndereco(a) {
+  const nome = a?.city || a?.town || a?.village || a?.municipality || a?.suburb || a?.county || a?.state || '';
+  return { nome: String(nome || 'Ponto no mapa').slice(0, 80), regiao: [nome && nome !== a?.state ? a?.state : null, a?.country].filter(Boolean).join(', ').slice(0, 120) };
+}
+
+// Um local guardado é só nome, região, coordenadas (4 casas, cerca de 10 m) e fuso: nada além disso entra no cadastro.
 export function localLimpo(l) {
   if (!l) return null;
   const latitude = Number(l.latitude);
   const longitude = Number(l.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error('Esse local não tem coordenadas válidas.');
-  return { nome: String(l.nome || '').slice(0, 80), regiao: String(l.regiao || '').slice(0, 120), latitude: Math.round(latitude * 100) / 100, longitude: Math.round(longitude * 100) / 100, fuso: String(l.fuso || 'auto').slice(0, 60) };
+  return { nome: String(l.nome || '').slice(0, 80), regiao: String(l.regiao || '').slice(0, 120), latitude: Math.round(latitude * 1e4) / 1e4, longitude: Math.round(longitude * 1e4) / 1e4, fuso: String(l.fuso || 'auto').slice(0, 60) };
 }
 
 // O que o Open-Meteo devolve, no formato da central (central.tempo()). De noite, céu limpo vira "clear-night".

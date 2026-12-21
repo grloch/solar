@@ -357,7 +357,7 @@ function VisaoCinema({ cartaz, temToken, rodada }: { cartaz: Filme[]; temToken: 
           })}
         </div>
       )}
-      <p className="apagado cinema-fonte">Sessões do Ingresso.com nos cinemas a até {raio} km (o local do tempo em Meu perfil, ou o da casa).</p>
+      <p className="apagado cinema-fonte">Sessões do Ingresso.com nos cinemas a até {raio} km (o seu local em Meu perfil, ou o da casa).</p>
       {aberto && (
         <Dialogo id="cinema-filme" titulo={aberto.titulo} largo fundo={aberto.poster} fechar={() => setAberto(null)}>
           <div className="series-detalhe">

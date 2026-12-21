@@ -16,7 +16,7 @@ import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
-import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
+import { buscarLugares, criarPrevisao, localLimpo, nomeDoPonto, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
 import * as historico from './historico.mjs';
 import { impressorasDe } from './impressora.mjs';
@@ -32,6 +32,7 @@ import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fl
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
 import { procurarBambu } from './bambu-rede.mjs';
+import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 
 const { autoUpdater } = updater;
@@ -674,6 +675,13 @@ ipcMain.handle('perfil:local-buscar', async (_e, texto) => {
     return { ok: false, mensagem: `Não deu para procurar agora (${e.message}).` };
   }
 });
+ipcMain.handle('perfil:local-ponto', async (_e, latitude, longitude) => {
+  try {
+    return { ok: true, lugar: await nomeDoPonto(latitude, longitude) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 ipcMain.handle('perfil:local', async (_e, lugar) => {
   try {
     if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
@@ -682,7 +690,7 @@ ipcMain.handle('perfil:local', async (_e, lugar) => {
     await definirLocal(lerConfig().destino, m.id, local);
     moradoresCache = null;
     enviar('casa:recarregar', {});
-    return { ok: true, mensagem: local ? `O tempo agora é o de ${local.nome}.` : 'O tempo voltou a ser o da casa.' };
+    return { ok: true, mensagem: local ? `Seu local agora é ${local.nome}: o tempo e os cinemas seguem ele.` : 'Seu local voltou a ser o da casa.' };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -851,7 +859,8 @@ ipcMain.handle('casa:painel', async () => {
     const admin = eu?.perfil === 'admin';
     let comodos = comNivel(painel.comodos, p, eu);
     if (COPIA_IMPRESSORA) comodos = comodos.map((c) => ({ ...c, itens: c.itens.flatMap((i) => (i.dominio === 'impressora' ? [i, copiaDe(i)] : [i])) }));
-    return { ok: true, admin, rede: rede.ehRede(lerConfig()), moradores: painel.moradores, comodos, escondidos: admin ? painel.escondidos : [] };
+    const listas = await listasVisiveis().then((l) => l.length, () => 0); // o sublink Compras só aparece com alguma
+    return { ok: true, admin, rede: rede.ehRede(lerConfig()), moradores: painel.moradores, comodos, escondidos: admin ? painel.escondidos : [], listas };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1009,6 +1018,33 @@ ipcMain.handle('impressora:ler', async () => {
       .filter((i) => i.nivel !== 'oculto');
     if (COPIA_IMPRESSORA) impressoras.push(...impressoras.map((i) => ({ ...copiaDe(i), vigia: `${i.vigia}#copia`, luz: null, botoes: { pausar: null, continuar: null, parar: null } })));
     return { ok: true, impressoras };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Compras: as listas da central que a pessoa vê (tipo "Listas de compras" nas permissões) e os itens de uma.
+const nivelDaLista = (p, eu, id) => nivel(p, eu, { id, comodo: '', dominio: 'todo' });
+async function listasVisiveis() {
+  const { p, eu } = await contexto();
+  return (await central.listasDeCompras()).map((l) => ({ ...l, nivel: nivelDaLista(p, eu, l.id) })).filter((l) => l.nivel !== 'oculto');
+}
+ipcMain.handle('compras:ler', async (_e, pedida) => {
+  try {
+    const listas = await listasVisiveis();
+    const atual = listas.find((l) => l.id === pedida) || listas[0];
+    if (!atual) return { ok: true, listas: [], abertos: [], comprados: [] };
+    return { ok: true, listas, atual: atual.id, nivel: atual.nivel, ...arrumarItens(await central.itensDaLista(atual.id)) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('compras:mudar', async (_e, lista, acao, dados) => {
+  try {
+    const l = (await listasVisiveis()).find((x) => x.id === lista);
+    if (!l || l.nivel !== 'controlar') return { ok: false, mensagem: 'Você só pode ver esta lista.' };
+    const [servico, corpo] = servicoDaAcao(acao, dados);
+    await central.mudarLista(l.id, servico, corpo);
+    return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

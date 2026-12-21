@@ -475,6 +475,25 @@ export function fecharCamera(i) {
 }
 
 // O tempo lá fora, se a central tiver uma previsão (weather.*): agora (com umidade, vento, UV e o sol), as
+// Compras: as listas (entidades todo.*), os itens de uma e as mudanças pelos serviços do domínio todo. O estado da
+// lista é quantos itens faltam.
+export async function listasDeCompras() {
+  await conectar();
+  const todos = estados.size ? [...estados.values()] : await chamar({ type: 'get_states' });
+  return todos
+    .filter((e) => dominio(e.entity_id) === 'todo' && e.state !== 'unavailable')
+    .map((e) => ({ id: e.entity_id, nome: e.attributes?.friendly_name || e.entity_id, faltam: Number(e.state) || 0 }))
+    .sort((a, b) => (a.id === 'todo.shopping_list' ? -1 : b.id === 'todo.shopping_list' ? 1 : a.nome.localeCompare(b.nome, 'pt-BR')));
+}
+export async function itensDaLista(id) {
+  await conectar();
+  return (await chamar({ type: 'todo/item/list', entity_id: id }))?.items || [];
+}
+export async function mudarLista(id, servico, dados) {
+  await conectar();
+  await chamar({ type: 'call_service', domain: 'todo', service: servico, service_data: dados, target: { entity_id: id } });
+}
+
 // próximas horas (até 72) e os próximos dias. A previsão se renova a cada 10 min; falhando, fica a última.
 let previsao = { id: '', em: 0, horas: [], dias: [] };
 const pedirPrevisao = (id, tipo) =>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
 import LigarTelegram from './LigarTelegram';
+import MinhasAgendas from './agenda/MinhasAgendas';
 import { chamar, limparErro, useMensagem, type Resposta } from './solar';
 
 interface Campo {
@@ -116,6 +117,8 @@ export default function MeuPerfil() {
         </section>
       )}
       {telegram && <LigarTelegram fechar={() => { abrirTelegram(false); ler(); }} mudou={ler} />}
+
+      <MinhasAgendas rede={dados.rede} />
 
       <section className="grupo">
         <h3>Minhas chaves</h3>

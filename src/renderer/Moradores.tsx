@@ -42,7 +42,7 @@ let novos = 0;
 const cartaoDe = (campos: CampoMorador[], m: Morador): Cartao => ({
   k: m.id || `novo-${novos++}`,
   original: m,
-  valores: Object.fromEntries(campos.filter((c) => !alheio(c, m) && !some(c, m) && !c.vinculo).map((c) => [c.chave, String(m[c.chave] || (c.opcoes ? PADRAO : ''))])),
+  valores: Object.fromEntries(campos.filter((c) => !alheio(c, m) && !some(c, m) && !c.vinculo && c.chave !== 'agendas').map((c) => [c.chave, String(m[c.chave] || (c.opcoes ? PADRAO : ''))])),
 });
 
 function Campo({ c, cartao, mudar, ligar }: { c: CampoMorador; cartao: Cartao; mudar: (valor: string) => void; ligar: () => void }) {
@@ -53,6 +53,9 @@ function Campo({ c, cartao, mudar, ligar }: { c: CampoMorador; cartao: Cartao; m
       <div className="campo-vinculo"><span>{c.rotulo}</span><span className="vinculo-linha"><b>{m[c.chave] ? 'Ligado' : 'Não ligado'}</b>{m.id ? <button onClick={ligar}>{m[c.chave] ? 'Ligar outro ou desligar' : 'Ligar pelo link'}</button> : <small>Salve o morador antes.</small>}</span><small>{c.ajuda} Liga pelo link de uso único: ninguém digita código.</small></div>
     );
   const preenchido = (m.preenchidos || []).includes(c.chave);
+  // As agendas se põem e se apagam uma a uma, em Meu perfil (aqui, um campo só trocaria todas de uma vez).
+  if (c.chave === 'agendas')
+    return <label className="largo">{c.rotulo}<input disabled value={preenchido ? 'Preenchido' : ''} placeholder="Nenhuma agenda" /><small>Cada morador põe e apaga as próprias agendas em Meu perfil, uma a uma.</small></label>;
   if (alheio(c, m))
     return <label className={c.multilinha ? 'largo' : ''}>{c.rotulo}<input disabled value={preenchido ? 'Preenchido pelo morador' : ''} placeholder="O morador preenche pelo link pessoal" /><small>Só o próprio morador vê e muda.</small></label>;
   const valor = cartao.valores[c.chave];

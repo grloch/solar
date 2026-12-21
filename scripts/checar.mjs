@@ -480,6 +480,37 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const f = ag.feriados(new Date(2027, 0, 1).getTime(), new Date(2027, 11, 31).getTime()).map((e) => `${new Date(e.inicio).getMonth() + 1}/${new Date(e.inicio).getDate()} ${e.titulo}`);
   ok(f.includes('2/8 Carnaval') && f.includes('2/9 Carnaval') && f.includes('3/26 Sexta-feira Santa') && f.includes('5/27 Corpus Christi') && f.includes('11/20 Consciência Negra'), 'agenda: feriados nacionais, os da Páscoa também', f);
   ok(JSON.stringify(ag.linksDe({ agendas: 'webcal://x.com/a.ics\n  https://y.com/b.ics  nada' })) === '["https://x.com/a.ics","https://y.com/b.ics"]', 'agenda: links um por linha (webcal vira https)');
+
+  // Minhas agendas (Meu perfil): uma a uma, sem o link sair; juntar várias de uma vez sem perder as que já estão.
+  const fetchDeVerdade = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const nome = { 'https://casa.test/pessoal.ics': 'Pessoal', 'https://casa.test/trabalho.ics': 'Trabalho', 'https://casa.test/familia.ics': 'Família' }[url];
+    if (url.endsWith('quebrada.ics')) return new Response('', { status: 404 });
+    if (url.endsWith('pagina.ics')) return new Response('<html></html>');
+    return new Response(`BEGIN:VCALENDAR\r\nX-WR-CALNAME:${nome || 'Sem nome'}\r\nEND:VCALENDAR\r\n`);
+  };
+  try {
+    const eu = { agendas: 'https://casa.test/trabalho.ics' };
+    const r = await ag.comAgendasNovas(eu, 'webcal://casa.test/pessoal.ics\nhttps://casa.test/familia.ics\nhttps://casa.test/trabalho.ics\nhttps://casa.test/quebrada.ics\nhttps://casa.test/pagina.ics\nnao-e-link');
+    ok(r.novos === 2 && ag.linksDe({ agendas: r.texto }).length === 3 && r.texto.startsWith('https://casa.test/trabalho.ics'), 'minhas agendas: juntar várias mantém as que já estavam', r);
+    ok(r.problemas.length === 4 && r.problemas.every((p) => !p.includes('casa.test')) && r.problemas.some((p) => p.includes('já está')) && r.problemas.some((p) => p.includes('404')) && r.problemas.some((p) => p.includes('não é de uma agenda')), 'minhas agendas: repetida, quebrada e que não é agenda ficam de fora, sem mostrar o link', r.problemas);
+    const lista = await ag.listaDeAgendas({ agendas: r.texto });
+    ok(JSON.stringify(lista.map((a) => a.nome)) === '["Trabalho","Pessoal","Família"]' && lista.every((a) => a.site === 'casa.test' && !JSON.stringify(a).includes('.ics')), 'minhas agendas: a lista mostra nome e site, nunca o link', lista);
+    const sem = ag.semAgenda({ agendas: r.texto }, lista[1].id);
+    ok(JSON.stringify(ag.linksDe({ agendas: sem })) === '["https://casa.test/trabalho.ics","https://casa.test/familia.ics"]', 'minhas agendas: apagar uma deixa as outras');
+    let recusou = false;
+    try {
+      ag.semAgenda({ agendas: sem }, 'nao-existe');
+    } catch {
+      recusou = true;
+    }
+    ok(recusou, 'minhas agendas: apagar uma que já saiu avisa');
+  } finally {
+    globalThis.fetch = fetchDeVerdade;
+  }
+  const { mesclar: juntar } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  const antes = [{ id: 'a1', nome: 'Ana', perfil: 'admin', ha_user_id: 'u1', agendas: 'https://casa.test/x.ics' }];
+  ok(juntar(antes, [{ id: 'a1', agendas: '' }], 'u1')[0].agendas && juntar(antes, [{ id: 'a1', agendas: '', limpar: ['agendas'] }], 'u1')[0].agendas === '' && juntar(antes, [{ id: 'a1', agendas: '', limpar: ['agendas'] }], 'outro')[0].agendas, 'minhas agendas: apagar a última limpa (em branco, sem pedir, mantém; de outro morador, nunca)');
 }
 
 if (falhas) {

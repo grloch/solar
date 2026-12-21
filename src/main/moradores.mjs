@@ -244,6 +244,10 @@ export function mesclar(antigos, daTela, euUserId, perfis = PERFIS) {
     for (const c of CAMPOS_MORADOR) {
       if (!(c.chave in t) || c.vinculo) continue; // campo que não veio da tela (ou que não se digita): mantém o que já estava
       if (c.segredo && !c.uso_unico && !meu) continue; // segredo de outro morador: intocável
+      if (c.segredo && (t.limpar || []).includes(c.chave)) {
+        m[c.chave] = ''; // o próprio morador apagou (em branco, sem isso, quer dizer "mantém o que estava")
+        continue;
+      }
       const v = (t[c.chave] ?? '').toString().trim();
       if (c.segredo && !v) continue;
       m[c.chave] = v;

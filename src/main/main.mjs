@@ -15,7 +15,7 @@ import * as central from './central.mjs';
 import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
-import { agendaDe, feriados, linksDe } from './agenda.mjs';
+import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
@@ -429,7 +429,7 @@ ipcMain.handle('perfil:ler', async () => {
       login: m.usuario_ha || '',
       telegram: Boolean(String(m.telegram_chat || '').trim()),
       perfil: { id: m.perfil, nome: perfis[m.perfil]?.rotulo || m.perfil, descricao: perfis[m.perfil]?.descricao || '' },
-      campos: CAMPOS_PESSOAIS.map(({ chave, rotulo, ajuda, segredo, multilinha }) => ({ chave, rotulo: rotulo.replace('do mordomo dele', 'do seu mordomo'), ajuda, segredo, multilinha })),
+      campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => ({ chave, rotulo: rotulo.replace('do mordomo dele', 'do seu mordomo'), ajuda, segredo, multilinha })),
       valores: Object.fromEntries(CAMPOS_PESSOAIS.filter((c) => !c.segredo).map((c) => [c.chave, m[c.chave] || ''])),
       preenchidos: CAMPOS_PESSOAIS.filter((c) => c.segredo && m[c.chave]).map((c) => c.chave),
       permissoes: {
@@ -449,7 +449,8 @@ ipcMain.handle('perfil:salvar', async (_e, valores) => {
   try {
     if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
     const { m } = await euMorador();
-    const r = await salvarMeuPerfil(m, valores);
+    const { agendas: _fora, ...resto } = valores || {}; // as agendas têm canais próprios (uma a uma)
+    const r = await salvarMeuPerfil(m, resto);
     moradoresCache = null;
     publicarDados().catch(() => {});
     if (r.ok) {
@@ -460,6 +461,43 @@ ipcMain.handle('perfil:salvar', async (_e, valores) => {
       }
     }
     return r;
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// As agendas do próprio morador, uma a uma: ver (nome e site, nunca o link), juntar novas e apagar uma só.
+ipcMain.handle('perfil:agendas', async () => {
+  try {
+    const { m } = await euMorador();
+    return { ok: true, agendas: await listaDeAgendas(m) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+async function gravarAgendas(m, texto) {
+  const r = await salvarMeuPerfil(m, { agendas: texto }, { limpar: texto ? [] : ['agendas'] });
+  moradoresCache = null;
+  publicarDados().catch(() => {});
+  if (!r.ok) throw new Error(r.mensagem);
+}
+ipcMain.handle('perfil:agendas-juntar', async (_e, texto) => {
+  try {
+    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    const { m } = await euMorador();
+    const r = await comAgendasNovas(m, texto);
+    if (r.novos) await gravarAgendas(m, r.texto);
+    const entrou = r.novos ? `${r.novos === 1 ? 'Agenda adicionada' : `${r.novos} agendas adicionadas`}.` : 'Nenhuma agenda adicionada.';
+    return { ok: r.novos > 0, mensagem: [entrou, ...r.problemas.map((p) => p + '.')].join(' '), novos: r.novos };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('perfil:agendas-apagar', async (_e, id) => {
+  try {
+    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    const { m } = await euMorador();
+    await gravarAgendas(m, semAgenda(m, String(id || '')));
+    return { ok: true, mensagem: 'Agenda apagada.' };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

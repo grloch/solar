@@ -90,9 +90,11 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
 // na central, os segredos, as regras próprias nas permissões e o Telegram (o bot para de responder).
 // eu: o id de quem está salvando (ninguém tira a si mesmo).
 // "Meu perfil": o morador muda o próprio nome e as próprias chaves (os segredos só ele vê). O resto do cadastro fica.
-export async function salvarMeuPerfil(eu, valores) {
+// "limpar": segredos que a pessoa esvaziou de propósito (como apagar a última agenda).
+export async function salvarMeuPerfil(eu, valores, { limpar = [] } = {}) {
   const permitidas = ['nome', ...CAMPOS_PESSOAIS.map((c) => c.chave)];
   const t = { id: eu.id, ...Object.fromEntries(Object.entries(valores || {}).filter(([k]) => permitidas.includes(k)).map(([k, v]) => [k, String(v ?? '')])) };
+  t.limpar = limpar.filter((k) => permitidas.includes(k));
   if (!('nome' in t)) t.nome = eu.nome;
   const r = await salvarMoradoresCasa([t], { eu: eu.id, euUserId: eu.ha_user_id || 'sem-login' });
   return r.ok ? { ok: true, mensagem: r.mensagem.replace(/^Moradores salvos/, 'Perfil salvo') } : r;

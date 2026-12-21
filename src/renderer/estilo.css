@@ -580,3 +580,14 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .agenda-bloco { position: absolute; left: 2px; right: 2px; z-index: 1; padding: 3px 6px; border: none; border-left: 3px solid; border-radius: 4px; background: var(--painel2); color: var(--texto); font: inherit; font-size: 12px; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; line-height: 16px; }
 .agenda-bloco:hover, .agenda-bloco:focus-visible { background: #303030; }
 .agenda-bloco small { color: var(--apagado); }
+
+/* Minhas agendas (Meu perfil): uma por linha, com Apagar só dela; abaixo, o campo para juntar novas. */
+.agendas-lista { list-style: none; margin: 0 0 14px; padding: 0; max-width: 720px; }
+.agendas-lista li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.agendas-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.agendas-nome small { margin: 0; color: var(--apagado); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agendas-apagar, .agendas-confirmar button { padding: 5px 14px; font-size: 13px; }
+.agendas-confirmar { display: flex; align-items: center; gap: 8px; }
+.agendas-confirmar span { color: var(--apagado); font-size: 13px; }
+.agendas-novas { display: flex; flex-direction: column; gap: 6px; max-width: 720px; }
+.agendas-novas textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }

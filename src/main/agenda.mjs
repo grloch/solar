@@ -285,6 +285,60 @@ async function baixar(url, forcar) {
   return lido;
 }
 
+// As agendas do morador, uma a uma, para ele ver e apagar uma só: o nome que a agenda dá a si mesma e o site de onde
+// vem (nunca o link inteiro, que é a chave dela).
+const siteDe = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+const semLink = (e) => (e.name === 'TimeoutError' ? 'não respondeu a tempo' : String(e.message || e).replace(/https?:\/\/\S+/g, ''));
+export async function listaDeAgendas(m) {
+  return Promise.all(
+    linksDe(m).map(async (url, n) => {
+      const base = { id: idDoLink(url), site: siteDe(url) };
+      try {
+        return { ...base, nome: (await baixar(url)).nome || `Agenda ${n + 1}` };
+      } catch (e) {
+        return { ...base, nome: guardadas.get(url)?.lido?.nome || `Agenda ${n + 1}`, erro: semLink(e) };
+      }
+    }),
+  );
+}
+
+// O texto das agendas sem a de "id" (as outras ficam como estão).
+export function semAgenda(m, id) {
+  const links = linksDe(m);
+  if (!links.some((u) => idDoLink(u) === id)) throw new Error('Essa agenda já não está no seu perfil.');
+  return links.filter((u) => idDoLink(u) !== id).join('\n');
+}
+
+// Junta links novos (um ou vários, um por linha) aos que já estão: cada um é conferido antes (precisa responder
+// como agenda); o repetido e o que falha ficam de fora, com o motivo, e os bons entram mesmo assim.
+export async function comAgendasNovas(m, texto) {
+  const atuais = linksDe(m);
+  const pedidos = String(texto || '').split(/\s+/).map((x) => x.trim()).filter(Boolean);
+  if (!pedidos.length) throw new Error('Cole pelo menos um link de agenda.');
+  const novos = [];
+  const problemas = [];
+  for (const [n, bruto] of pedidos.entries()) {
+    const url = bruto.replace(/^webcal:\/\//i, 'https://');
+    const qual = pedidos.length > 1 ? `Link ${n + 1}` : 'O link';
+    if (!/^https?:\/\//i.test(url)) problemas.push(`${qual} não é um endereço (começa com https:// ou webcal://)`);
+    else if ([...atuais, ...novos].includes(url)) problemas.push(`${qual} já está no seu perfil`);
+    else
+      try {
+        await baixar(url, true);
+        novos.push(url);
+      } catch (e) {
+        problemas.push(`${qual}: ${semLink(e)}`);
+      }
+  }
+  return { texto: [...atuais, ...novos].join('\n'), novos: novos.length, problemas };
+}
+
 // As agendas e os eventos do morador entre de e ate. O link nunca sai daqui (nem no erro).
 export async function agendaDe(m, de, ate, { forcar = false } = {}) {
   const links = linksDe(m);
@@ -298,7 +352,7 @@ export async function agendaDe(m, de, ate, { forcar = false } = {}) {
         agendas[n] = { id, nome: lido.nome || `Agenda ${n + 1}` };
         eventos.push(...eventosDe(lido, id, de, ate));
       } catch (e) {
-        agendas[n] = { id, nome: guardadas.get(url)?.lido?.nome || `Agenda ${n + 1}`, erro: e.name === 'TimeoutError' ? 'não respondeu a tempo' : String(e.message || e).replace(/https?:\/\/\S+/g, '') };
+        agendas[n] = { id, nome: guardadas.get(url)?.lido?.nome || `Agenda ${n + 1}`, erro: semLink(e) };
       }
     }),
   );

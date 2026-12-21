@@ -1,0 +1,197 @@
+// O painel no celular: o Solar que cuida da casa serve as próprias telas na rede de casa (http://<este computador>:porta).
+// O celular abre esse endereço (no navegador ou num app de quiosque), entra com o login de um morador e passa a ver e
+// fazer o que o perfil dele deixa, como num outro computador. Sem o Solar aberto, o endereço não responde: o celular
+// não avança.
+//
+// Pedidos: POST /api/chamar { canal, args } chama o mesmo tratador do canal no main (só os da lista CANAIS_DO_CELULAR),
+// com a sessão do celular no lugar da do computador (o main lê quem é por sessaoAtual). Avisos: GET /api/eventos
+// (server-sent events), os mesmos que a janela recebe. A sessão é um cookie HttpOnly; o Solar guarda só o resumo dele.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+
+export const PORTA_PADRAO = 8133;
+export const DIAS_DA_SESSAO = 90;
+const COOKIE = 'solar_celular';
+
+// Os canais que o celular pode chamar. Ficam de fora a instalação, a pilha, as chaves, moradores, integrações, o Telegram,
+// as câmeras ao vivo e o que abre janela no computador. Quem barra o resto (só administrador, nível do aparelho) é o
+// próprio tratador, como na janela.
+export const CANAIS_DO_CELULAR = new Set([
+  'casa:painel', 'casa:comando', 'casa:luz', 'casa:luzes', 'casa:pet', 'casa:pets', 'casa:pet-uso', 'casa:tempo', 'casa:esconder', 'tempo:30',
+  'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso',
+  'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'agenda:eventos',
+  'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
+  'impressora:ler', 'impressora:foto', 'impressora:rotulos', 'compras:ler', 'compras:mudar',
+  'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
+  'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
+  'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
+]);
+// Os avisos que vão ao celular (os da janela que fazem sentido lá).
+export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou']);
+
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+
+export const resumoDe = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
+export function lerCookie(cabecalho, nome = COOKIE) {
+  for (const parte of String(cabecalho || '').split(';')) {
+    const [k, ...v] = parte.trim().split('=');
+    if (k === nome) return decodeURIComponent(v.join('='));
+  }
+  return '';
+}
+// As sessões guardadas (resumo -> { sessao, em }), sem as vencidas.
+export function sessoesValidas(guardadas, agora = Date.now()) {
+  return Object.fromEntries(Object.entries(guardadas || {}).filter(([, s]) => s?.sessao && agora - (s.em || 0) < DIAS_DA_SESSAO * 864e5));
+}
+// O caminho pedido dentro da pasta das telas (nada fora dela).
+export function arquivoDe(pasta, url) {
+  const rel = decodeURIComponent(String(url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
+  const alvo = path.resolve(pasta, rel);
+  return alvo.startsWith(path.resolve(pasta) + path.sep) ? alvo : null;
+}
+// Os endereços deste computador na rede de casa (para o código QR), sem as placas virtuais.
+export function enderecos(porta) {
+  const r = [];
+  for (const [nome, lista] of Object.entries(os.networkInterfaces())) {
+    if (/vethernet|wsl|docker|virtual|vmware|vbox|hyper-v|loopback|tailscale|zerotier/i.test(nome)) continue;
+    for (const a of lista || []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) r.push(`http://${a.address}:${porta}`);
+  }
+  return r;
+}
+
+// Liga o servidor. o: { pasta (das telas), porta, tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
+// sessao, lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
+export function criarPainel(o) {
+  const clientes = new Set(); // { res, resumo }
+  const tentativas = new Map(); // endereço -> [quando] (senha errada)
+  const sessaoDe = (req) => {
+    const token = lerCookie(req.headers.cookie);
+    if (!token) return null;
+    const resumo = resumoDe(token);
+    const s = sessoesValidas(o.lerSessoes())[resumo];
+    return s ? { resumo, sessao: s.sessao } : null;
+  };
+  const json = (res, codigo, dados, extra = {}) => {
+    res.writeHead(codigo, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
+    res.end(JSON.stringify(dados));
+  };
+  const corpo = (req) =>
+    new Promise((ok, falha) => {
+      let b = '';
+      req.on('data', (c) => {
+        b += c;
+        if (b.length > 2e6) req.destroy(new Error('pedido grande demais'));
+      });
+      req.on('end', () => {
+        try {
+          ok(JSON.parse(b || '{}'));
+        } catch {
+          falha(new Error('pedido inválido'));
+        }
+      });
+      req.on('error', falha);
+    });
+  const gravar = (mudar) => o.gravarSessoes(mudar(sessoesValidas(o.lerSessoes())));
+
+  async function chamar(req, res) {
+    const { canal, args = [] } = await corpo(req);
+    const s = sessaoDe(req);
+    if (canal === 'estado') return json(res, 200, { ok: true, valor: o.estado(s?.sessao || null) });
+    if (canal === 'sessao:entrar') {
+      const ip = req.socket.remoteAddress || '';
+      const recentes = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 10 * 60e3);
+      if (recentes.length >= 8) return json(res, 200, { ok: true, valor: { ok: false, mensagem: 'Muitas tentativas. Espere alguns minutos.' } });
+      try {
+        const sessao = await o.entrar(args[0]?.usuario, args[0]?.senha);
+        const token = crypto.randomBytes(32).toString('base64url');
+        gravar((l) => ({ ...l, [resumoDe(token)]: { sessao, em: Date.now() } }));
+        tentativas.delete(ip);
+        return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}` });
+      } catch (e) {
+        tentativas.set(ip, [...recentes, Date.now()]);
+        return json(res, 200, { ok: true, valor: { ok: false, mensagem: e.message } });
+      }
+    }
+    if (canal === 'sessao:sair') {
+      if (s) gravar((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== s.resumo)));
+      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
+    }
+    if (!s) return json(res, 401, { ok: false, mensagem: 'Entre com o seu usuário.' });
+    if (!CANAIS_DO_CELULAR.has(canal)) return json(res, 403, { ok: false, mensagem: 'Isso não se faz pelo celular.' });
+    const fn = o.tratador(canal);
+    if (!fn) return json(res, 404, { ok: false, mensagem: 'Canal desconhecido.' });
+    try {
+      const valor = await o.comSessao(s.sessao, () => fn({ celular: true }, ...args));
+      return json(res, 200, { ok: true, valor: valor === undefined ? null : valor });
+    } catch (e) {
+      return json(res, 200, { ok: false, mensagem: e.message });
+    }
+  }
+
+  function eventos(req, res) {
+    const s = sessaoDe(req);
+    if (!s) return json(res, 401, { ok: false, mensagem: 'Entre com o seu usuário.' });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+    res.write('retry: 3000\n\n');
+    const c = { res, resumo: s.resumo };
+    clientes.add(c);
+    const vivo = setInterval(() => res.write(': vivo\n\n'), 25000);
+    req.on('close', () => {
+      clearInterval(vivo);
+      clientes.delete(c);
+    });
+  }
+
+  function arquivo(req, res) {
+    const alvo = arquivoDe(o.pasta, req.url);
+    if (!alvo || !fs.existsSync(alvo) || !fs.statSync(alvo).isFile()) {
+      res.writeHead(404);
+      return res.end();
+    }
+    const ext = path.extname(alvo).toLowerCase();
+    res.writeHead(200, { 'Content-Type': TIPOS[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    fs.createReadStream(alvo).pipe(res);
+  }
+
+  const servidor = http.createServer((req, res) => {
+    const url = String(req.url || '/');
+    if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
+    if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
+    if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
+    res.writeHead(405);
+    res.end();
+  });
+  servidor.on('error', (e) => o.registrar?.('painel:', e.code === 'EADDRINUSE' ? `a porta ${o.porta} já está em uso; o painel do celular fica desligado` : e.message));
+  servidor.listen(o.porta, '0.0.0.0');
+
+  return {
+    porta: o.porta,
+    pronto: () => new Promise((r) => (servidor.listening ? r(servidor.address().port) : servidor.once('listening', () => r(servidor.address().port)))),
+    // Um aviso a todos os celulares (só os da lista EVENTOS_DO_CELULAR).
+    avisar(evento, dados) {
+      if (!EVENTOS_DO_CELULAR.has(evento)) return;
+      const linha = `event: ${evento}\ndata: ${JSON.stringify(dados ?? {})}\n\n`;
+      for (const c of clientes) c.res.write(linha);
+    },
+    // Tira as sessões de um morador (removido da casa) e as que não valem mais.
+    esquecer(filtro) {
+      gravar((l) => Object.fromEntries(Object.entries(l).filter(([, s]) => !filtro(s.sessao))));
+      const valem = sessoesValidas(o.lerSessoes());
+      for (const c of clientes) if (!valem[c.resumo]) c.res.end();
+    },
+    // Atualiza a sessão guardada de quem mudou o próprio nome.
+    mudarSessao(antes, mudar) {
+      gravar((l) => Object.fromEntries(Object.entries(l).map(([k, s]) => [k, s.sessao.moradorId && s.sessao.moradorId === antes.moradorId ? { ...s, sessao: mudar(s.sessao) } : s])));
+    },
+    // Desliga: os celulares abertos perdem a conexão (e mostram a cortina) na hora.
+    fechar: () =>
+      new Promise((r) => {
+        for (const c of clientes) c.res.end();
+        servidor.close(r);
+        servidor.closeAllConnections();
+      }),
+  };
+}

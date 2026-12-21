@@ -24,7 +24,7 @@ import Integracoes from './Integracoes';
 import Moradores from './Moradores';
 import Perfis, { type PermAba } from './perfis/Perfis';
 import Rotinas from './rotinas/Rotinas';
-import { chamar, useEvento, useMensagem, type Config, type Estado, type Resposta } from './solar';
+import { chamar, fundoDe, NO_CELULAR, useEvento, useMensagem, type Config, type Estado, type Resposta } from './solar';
 
 // Cada morador entra com o login dele (o mesmo da central).
 function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { rede: boolean; nomeCasa?: string; icone: string; aviso: string; usuario: string; entrou: () => void }) {
@@ -63,6 +63,8 @@ const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administr
 const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['sobre', 'Licença e versão'], ['docs', 'Documentação']];
 // Conectado a uma casa que outro Solar cuida, estas telas ficam lá.
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
+// No celular (o painel), ficam de fora as telas de cuidar da casa: elas se fazem no computador.
+const SO_NO_PC = [...SO_NA_CASA, 'avancado'];
 const ehSubaba = (aba: string) => SUBABAS.some(([id]) => id === aba);
 
 // Um item do menu lateral com submenu: o nome abre a tela (e expande o grupo, se estava fechado); a seta ao lado só
@@ -103,7 +105,8 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const impressoras = JSON.parse(listaImpressoras) as [string, string][];
   const [impressora, setImpressora] = useState<string | null>(null);
   const impressoraAberta = impressoras.some(([id]) => id === impressora) ? impressora : impressoras[0]?.[0] ?? null;
-  const daqui = (id: string) => config.destino?.tipo !== 'rede' || !SO_NA_CASA.includes(id);
+  const daqui = (id: string) => (NO_CELULAR ? !SO_NO_PC.includes(id) : config.destino?.tipo !== 'rede' || !SO_NA_CASA.includes(id));
+  const [menu, abrirMenu] = useState(false); // no celular, o menu lateral abre por cima da tela
   const [aba, setAba] = useState('casa');
   const [volta, setVolta] = useState(0); // clicou de novo na aba aberta: a tela volta para o começo dela
   const [ultimaSubaba, setUltima] = useState('avancado');
@@ -132,6 +135,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
 
   const abrir = (id: string) => {
     const nova = id === 'avancado' && !ehSubaba(aba) ? ultimaSubaba : id;
+    abrirMenu(false);
     if (nova === aba) return setVolta((v) => v + 1);
     if (ehSubaba(nova)) setUltima(nova);
     setAbertas((l) => (l.includes(nova) ? l : [...l, nova]));
@@ -148,8 +152,15 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const viva = (id: string) => aba === id || abertas.includes(id);
   const aqui = onde && <div className="aqui" aria-current="page" title={onde}>{onde}</div>;
   return (
-    <div className="console" hidden={!visivel}>
-      <Fundo />
+    <div className={`console ${menu ? 'menu-aberto' : ''}`} hidden={!visivel} onKeyDown={(e) => menu && e.key === 'Escape' && abrirMenu(false)}>
+      {fundoDe(config) === 'animado' && <Fundo />}
+      {NO_CELULAR && (
+        <header className="celular-topo">
+          <button className="celular-menu" aria-label="Menu" aria-expanded={menu} onClick={() => abrirMenu(!menu)}><span /><span /><span /></button>
+          <span>{config.casa || 'Solar'}</span>
+        </header>
+      )}
+      {NO_CELULAR && menu && <div className="celular-veu" onClick={() => abrirMenu(false)} />}
       <nav className="lateral">
         <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || 'Solar'}</span></div>
         {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => {
@@ -265,6 +276,12 @@ export default function App() {
   useEvento('casa:ligando', () => avisar('Ligando a casa...', 'aviso'));
   useEvento<{ erro?: string }>('casa:ligada', (a) => avisar(a.erro ? `A casa não ligou: ${a.erro}` : '', 'erro'));
   useEvento('casa:desligando', () => avisar('Desligando a casa...', 'aviso'));
+
+  // O fundo de quem entrou (Meu perfil): o estilo.css troca as cores pelo data-fundo do <html>.
+  const fundo = fundoDe(estado?.config);
+  useEffect(() => {
+    document.documentElement.dataset.fundo = fundo;
+  }, [fundo]);
 
   if (!estado) return <><div className="barra-titulo" /><div className="tela-toda"><Carregando /></div></>;
   const icone = estado.dev ? iconeDev : iconeSolar;

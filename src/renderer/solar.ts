@@ -18,6 +18,8 @@ export interface Resposta {
 }
 export const chamar = <T = Resposta>(canal: string, ...args: unknown[]) => window.solar.chamar(canal, ...args) as Promise<T>;
 export const { ouvir } = window.solar;
+// Aberto no celular (o painel servido pelo Solar da casa, celular.ts), e não na janela do computador.
+export const NO_CELULAR = window.solar.plataforma === 'celular';
 
 export const limparErro = (e: unknown) => String((e as Error)?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -46,8 +48,16 @@ export interface Config {
   haUrl?: string;
   destino?: { tipo: string; host?: string };
   sessao?: { moradorId?: string; nome: string; perfil: string };
+  fundos?: Record<string, { pc?: Fundo; celular?: Fundo }>;
   licencaEstado?: { mensagem?: string; em?: string };
 }
+// O fundo de tela: as manchas que andam, preto ou branco (o tema claro). Cada morador escolhe em Meu perfil.
+export type Fundo = 'animado' | 'preto' | 'branco';
+export const fundoDe = (c: Config | undefined, onde: 'pc' | 'celular' = window.solar.plataforma === 'celular' ? 'celular' : 'pc'): Fundo => {
+  const quem = c?.sessao?.moradorId || c?.sessao?.nome || '';
+  return (quem && c?.fundos?.[quem]?.[onde]) || 'animado';
+};
+
 export interface Estado {
   plataforma: string;
   versao: string;

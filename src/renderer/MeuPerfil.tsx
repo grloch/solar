@@ -1,11 +1,11 @@
-// Meu perfil: cada um vê e muda só o próprio. Nome, senha do login, Telegram, as chaves pessoais (os segredos só a
+// Meu perfil: cada um vê e muda só o próprio. Nome, senha do login, Telegram, o fundo de tela, as chaves pessoais (os segredos só a
 // pessoa vê: a tela só sabe se estão preenchidos) e o que as permissões deixam. Perfil e login, só o administrador muda.
 import { useEffect, useState } from 'react';
 import { Carregando, Msg, Tela, Topo } from './comum';
 import LigarTelegram from './LigarTelegram';
 import MinhasAgendas from './agenda/MinhasAgendas';
 import LocalDoTempo, { type Local } from './tempo/LocalDoTempo';
-import { chamar, limparErro, useMensagem, type Resposta } from './solar';
+import { chamar, fundoDe, limparErro, NO_CELULAR, useMensagem, type Config, type Fundo, type Resposta } from './solar';
 
 interface Campo {
   chave: string;
@@ -39,6 +39,90 @@ function Lugares({ titulo, lista, vazio }: { titulo: string; lista: Lugar[]; vaz
         <ul>{lista.map((l) => <li key={l.comodo}><b>{l.comodo}</b>: {l.nomes.join(', ')}</li>)}</ul>
       )}
     </div>
+  );
+}
+
+const FUNDOS: [Fundo, string][] = [['animado', 'Animado'], ['preto', 'Preto'], ['branco', 'Branco']];
+const ONDE: ['pc' | 'celular', string, string][] = [
+  ['pc', 'No computador', 'Vale neste Solar, para você.'],
+  ['celular', 'No celular', 'No painel do celular (abaixo).'],
+];
+// O fundo de tela de cada um: as manchas que andam, preto ou branco (o tema claro); um no computador, outro no celular.
+function MeuFundo() {
+  const [config, setConfig] = useState<Config | undefined>();
+  const [msg, avisar] = useMensagem();
+  const ler = () => chamar<{ config?: Config }>('estado').then((e) => setConfig(e.config));
+  useEffect(() => void ler(), []);
+  const escolher = async (onde: 'pc' | 'celular', fundo: Fundo) => {
+    const r = await chamar('perfil:fundo', { onde, fundo }).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    avisar('');
+    ler();
+  };
+  return (
+    <section className="grupo" id="meu-fundo">
+      <h3>Fundo de tela</h3>
+      {ONDE.map(([onde, titulo, ajuda]) => {
+        const atual = fundoDe(config, onde);
+        return (
+          <div key={onde} className="fundo-linha">
+            <div><b>{titulo}</b><small className="apagado">{ajuda}</small></div>
+            <div className="linha" role="group" aria-label={titulo}>
+              {FUNDOS.map(([f, nome]) => (
+                <button key={f} className={`opcao ${atual === f ? 'ativo' : ''}`} aria-pressed={atual === f} data-fundo={`${onde}:${f}`} onClick={() => escolher(onde, f)}>{nome}</button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <Msg m={msg} />
+    </section>
+  );
+}
+
+interface Painel {
+  pode: boolean;
+  ligado: boolean;
+  admin: boolean;
+  enderecos: string[];
+  qr: string;
+  celulares: number;
+}
+// O painel no celular: o Solar da casa serve as telas na rede de casa. Um administrador liga; quem quiser abre o
+// endereço (ou lê o código QR) no celular e entra com o próprio login.
+function PainelNoCelular() {
+  const [p, setP] = useState<Painel | null>(null);
+  const [msg, avisar] = useMensagem();
+  const ler = () => chamar<Resposta & Painel>('painel:ler').then(setP, (e) => avisar(limparErro(e), 'erro'));
+  useEffect(() => void ler(), []);
+  if (!p?.pode) return null;
+  const ligar = async (sim: boolean) => {
+    avisar(sim ? 'Ligando...' : 'Desligando...');
+    const r = await chamar('painel:ligar', sim).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
+    avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+    ler();
+  };
+  return (
+    <section className="grupo" id="painel-celular">
+      <h3>Painel no celular</h3>
+      {!p.ligado ? (
+        <>
+          <p className="apagado">Desligado. Ligado, o Solar mostra a casa num celular (na parede ou na mão), com o login de cada um e o que o perfil dele deixa; funciona com o Solar aberto neste computador e o celular no Wi-Fi de casa.</p>
+          {p.admin ? <div className="acoes esquerda"><button id="painel-ligar" onClick={() => ligar(true)}>Ligar o painel no celular</button></div> : <p className="apagado">Quem liga é um administrador.</p>}
+        </>
+      ) : (
+        <div className="painel-celular">
+          {p.qr && <img src={p.qr} alt="Código QR do endereço do painel" className="qr" />}
+          <div>
+            <p>No celular, leia o código ou abra no navegador:</p>
+            {p.enderecos.length ? <ul className="painel-enderecos">{p.enderecos.map((e) => <li key={e}><code>{e}</code></li>)}</ul> : <p className="apagado">Este computador não está em nenhuma rede agora.</p>}
+            <p className="apagado">Entre com o seu usuário e a sua senha da casa. Para a parede, use um app de quiosque (como o Fully Kiosk) com esse endereço. {p.celulares ? `${p.celulares} ${p.celulares === 1 ? 'celular entrou' : 'celulares entraram'}.` : ''}</p>
+            {p.admin && <div className="acoes esquerda"><button id="painel-desligar" onClick={() => ligar(false)}>Desligar (os celulares saem)</button></div>}
+          </div>
+        </div>
+      )}
+      <Msg m={msg} />
+    </section>
   );
 }
 
@@ -120,6 +204,8 @@ export default function MeuPerfil() {
       )}
       {telegram && <LigarTelegram fechar={() => { abrirTelegram(false); ler(); }} mudou={ler} />}
 
+      <MeuFundo />
+      {!NO_CELULAR && <PainelNoCelular />}
       <MinhasAgendas rede={dados.rede} />
       <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
 

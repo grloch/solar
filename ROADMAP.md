@@ -49,6 +49,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Compras pelo bot: `/compras` mostra a lista (um botão para cada item comprado, e as outras listas) e `/compras leite, pão` anota; mesmas permissões das telas (`pacote/assistente/comandos.mjs`) (2026-12-21)
 - [x] Compras (do mordomo): as listas `todo.*` da central (a Lista de compras do HA, o Bring ou outra), iguais para todos; acrescentar, marcar como comprado com 3 s para desfazer, editar, apagar, voltar e limpar os comprados; tipo Listas de compras nas permissões (`src/main/compras.mjs`, `src/renderer/compras/`) (2026-12-21)
 - [x] Integrações: impressoras Bambu Lab pela rede local (ha-bambulab instalada pelo Solar; o Solar acha as impressoras na rede pelo anúncio SSDP e pelo certificado da porta 8883, com IP e número de série; falta só o código de acesso do visor). Várias impressoras; cada uma é um aparelho em Dispositivos (tipo Impressoras 3D), e a página, a câmera, a luz e os botões seguem a permissão dele (`integracoes.mjs`, `bambu-rede.mjs`) (2026-12-21)
+- [x] Painel no celular (do mordomo): o Solar da casa serve as próprias telas na rede de casa (ligado por um administrador em Meu perfil, com o endereço e o código QR); o celular entra com o login de um morador e vê e faz o que o perfil deixa, com as mesmas regras do computador (os mesmos canais, barrados no main); o menu lateral abre por cima; sem o Solar, uma cortina trava o celular até ele voltar. Ficam no computador: moradores, perfis, integrações, status, avançado e as câmeras ao vivo (`src/main/painel.mjs`, `src/renderer/celular.ts`) (2026-12-21)
+- [x] Perfis aplicados no painel: o celular passa pelo mesmo `nivel()` e `soAdmin` das telas do computador (2026-12-21)
+- [x] Fundo de tela de cada morador (Meu perfil): animado, preto ou branco (o tema claro, pelas variáveis do `estilo.css`), um para o computador e outro para o celular; a barra da janela segue a cor (`perfil:fundo`, guardado na configuração do Solar) (2026-12-21)
 - [x] Bot próprio de cada morador: com o token de um bot só dele (Meu perfil), a assistente ouve esse bot também; ele atende só o dono, com o nome do mordomo dele, e os avisos do morador saem por ele depois da primeira conversa (antes, ou se o bot falhar, pelo bot da casa). Token repetido ou já usado por outro programa fica de fora, sem derrubar o bot da casa (`pacote/assistente/telegram.mjs`) (2026-12-21)
 - [x] Impressora 3D (do mordomo): as Bambu Lab da central achadas sozinhas (plataforma `bambu_lab`, pelo fim do unique_id, sem nome fixo), com a câmera (foto a cada 2 s por caminho assinado), o andamento (peça, %, término, camada, fase), bico, mesa, ventoinha, velocidade e o AMS; luz, pausar, continuar e parar (com confirmação) para quem controla (`src/main/impressora.mjs`, `src/renderer/impressora/`) (2026-12-21)
 - [x] Tempo (do mordomo): na Casa, o resumo abre a página; nela, agora (umidade, vento, UV, nascer e pôr do sol), as próximas 24 horas num gráfico de temperatura, vento e chuva (camadas que ligam e desligam), os próximos dias (clicar leva o gráfico até o dia) e o calendário de 30 dias pelo Open-Meteo (16 de previsão e o resto de tendência; coordenadas da central arredondadas a ~1 km); em Meu perfil, cada um pode escolher outra cidade (procura pelo nome) e vê o tempo de lá pelo Open-Meteo (`src/main/previsao.mjs`, `tempo:30`, `perfil:local`) (2026-12-20)
@@ -65,19 +68,16 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 1. [ ] **Assistente no pacote** (`pacote/assistente`, serviço `assistente` em `solar.json > mordomo`). Feito: presença,
    bot da casa (`/casa`, `/help`, pedido aos administradores para quem não é da casa, `/status`, `/luzes`, `/cenas` e `/compras`
    com botões, respeitando as permissões de cada morador, visitas e hóspedes com `/visita`, `/hospede` e `/visitas`) e
-   avisos (`script.solar_avisar`, criança chegou/saiu). Falta: o painel (celular na
-   parede); presença no Mac
-2. [ ] **Perfis aplicados na assistente**: o bot já consulta as permissões (`regras.mjs`, a mesma regra das telas) antes
-   de mostrar e de agir; falta o painel fazer o mesmo
-3. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
-4. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
+   avisos (`script.solar_avisar`, criança chegou/saiu). Falta: presença no Mac
+2. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), Xiaomi (login na janela da Xiaomi), as do próprio HA com formulário genérico
+3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, integrações (formulário genérico dos
    config flows, com a janela do fabricante só no login de conta), automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)
-5. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
+4. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
    segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
    segredos em repouso
-6. [ ] **Acabamento**
+5. [ ] **Acabamento**
    - [ ] Impressora 3D, o que ficou do mordomo: o vídeo acelerado (timelapse) pelo Telegram durante a impressão
    - [ ] Séries e filmes, o que ficou do mordomo: eventos da região e os streamings que a pessoa assina
    - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA

@@ -930,6 +930,64 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(r.get('a') === t(11111) && r.get('b') === t(22222) && r.size === 2, 'bot próprio: repetido, o da casa e token inválido ficam de fora');
 }
 
+// 32. Painel no celular (src/main/painel.mjs): login, sessão por cookie, só os canais do celular, arquivos só da pasta.
+{
+  const pn = await import(new URL('../src/main/painel.mjs', import.meta.url));
+  const fsx = await import('node:fs');
+  const osx = await import('node:os');
+  const px = await import('node:path');
+  const pasta = fsx.mkdtempSync(px.join(osx.tmpdir(), 'solar-painel-'));
+  fsx.writeFileSync(px.join(pasta, 'index.html'), '<!doctype html>oi');
+  ok(pn.arquivoDe(pasta, '/') === px.join(pasta, 'index.html') && pn.arquivoDe(pasta, '/../segredo') === null && pn.arquivoDe(pasta, '/%2e%2e/x') === null, 'painel: só arquivos da pasta das telas');
+  ok(pn.lerCookie('a=1; solar_celular=xyz; b=2') === 'xyz' && pn.lerCookie('') === '', 'painel: lê o cookie da sessão');
+  const agora = Date.now();
+  ok(Object.keys(pn.sessoesValidas({ a: { sessao: { moradorId: 'a' }, em: agora }, b: { sessao: { moradorId: 'b' }, em: agora - 91 * 864e5 }, c: {} }, agora)).join() === 'a', 'painel: sessão vencida ou vazia não vale');
+  let guardadas = {};
+  const vistos = [];
+  const p = pn.criarPainel({
+    pasta,
+    porta: 0,
+    tratador: (c) => ({ 'casa:painel': async (e, x) => ({ ok: true, celular: e.celular, x, quem: vistos.at(-1) }), 'perfil:fundo': async () => ({ ok: true }) })[c],
+    comSessao: (s, fn) => (vistos.push(s.moradorId), fn()),
+    entrar: async (u, s) => {
+      if (s !== 'certa') throw new Error('Usuário ou senha errados.');
+      return { moradorId: 'm1', nome: 'Ana', perfil: 'morador' };
+    },
+    lerSessoes: () => guardadas,
+    gravarSessoes: (g) => (guardadas = g),
+    estado: (s) => ({ config: { sessao: s } }),
+  });
+  const porta = await p.pronto();
+  const pedir = (canal, args = [], cookie = '') => fetch(`http://127.0.0.1:${porta}/api/chamar`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) }, body: JSON.stringify({ canal, args }) });
+  const errada = await (await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'x' }])).json();
+  const r = await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'certa' }]);
+  const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+  ok(!errada.valor.ok && (await r.json()).valor.ok && /HttpOnly/.test(r.headers.get('set-cookie')) && Object.keys(guardadas).length === 1 && !JSON.stringify(guardadas).includes(cookie.split('=')[1]), 'painel: entra com a senha certa e guarda só o resumo da sessão');
+  const sem = await pedir('casa:painel');
+  const com = await (await pedir('casa:painel', [7], cookie)).json();
+  const proibido = await pedir('instalar', [], cookie);
+  const estado = await (await pedir('estado', [], cookie)).json();
+  ok(sem.status === 401 && com.valor.celular === true && com.valor.x === 7 && com.valor.quem === 'm1' && proibido.status === 403 && estado.valor.config.sessao.nome === 'Ana', 'painel: sem sessão não entra; com ela, só os canais do celular, como quem entrou');
+  const fora = await fetch(`http://127.0.0.1:${porta}/..%2f..%2fpackage.json`);
+  const pagina = await (await fetch(`http://127.0.0.1:${porta}/`)).text();
+  ok(fora.status === 404 && pagina.includes('oi'), 'painel: serve as telas e nada fora da pasta');
+  // Os avisos chegam pelo /api/eventos.
+  const ctl = new AbortController();
+  const ev = await fetch(`http://127.0.0.1:${porta}/api/eventos`, { headers: { Cookie: cookie }, signal: ctl.signal });
+  const leitor = ev.body.getReader();
+  await leitor.read(); // o "retry"
+  p.avisar('casa:item', { id: 'light.x' });
+  p.avisar('instalar:log', { segredo: 1 });
+  const pedaco = new TextDecoder().decode((await leitor.read()).value);
+  ok(pedaco.includes('event: casa:item') && pedaco.includes('light.x') && !pedaco.includes('instalar'), 'painel: os avisos da casa chegam ao celular, os outros não');
+  ctl.abort();
+  p.esquecer((s) => s.moradorId === 'm1');
+  ok((await pedir('casa:painel', [], cookie)).status === 401, 'painel: morador removido, o celular dele sai');
+  await (await pedir('sessao:sair', [], cookie)).text();
+  await p.fechar();
+  fsx.rmSync(pasta, { recursive: true, force: true });
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

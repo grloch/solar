@@ -1,4 +1,5 @@
 // Telas do Solar: a instalação (passo a passo) e o console da casa.
+import './celular'; // primeiro: no celular, a ponte com o Solar vem por HTTP (sem preload)
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './estilo.css';

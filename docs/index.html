@@ -69,6 +69,21 @@
     <li>Pote de ração e caixa de areia, por enquanto, só aparecem no Solar que cuida da casa.</li>
   </ul>
 
+  <h2 id="celular">Painel no celular</h2>
+  <p>O Solar que cuida da casa também mostra a casa num celular, na parede ou na mão. Um administrador liga em
+    <i>Meu perfil</i>, <i>Painel no celular</i>; ali aparecem o endereço e um código QR. No celular, leia o código (ou
+    abra o endereço no navegador) e entre com o seu usuário e a sua senha da casa.</p>
+  <ul>
+    <li>Cada um vê e comanda o que o perfil dele permite, como no computador. Moradores, perfis, integrações, status,
+      avançado e as câmeras ao vivo ficam no computador.</li>
+    <li>Funciona com o Solar aberto no computador da casa e o celular no Wi-Fi de casa. Sem ele, o celular mostra
+      "Procurando o Solar da casa" e não avança até ele voltar.</li>
+    <li>Para a parede, use um app de quiosque (como o Fully Kiosk) com o endereço. O fundo do celular se escolhe em Meu
+      perfil, separado do computador.</li>
+    <li>Ao ligar, o Windows pode perguntar se o Solar pode usar a rede: permita em redes privadas. Desligar tira todos os
+      celulares; quem sai da casa perde o acesso do celular na hora.</li>
+  </ul>
+
   <h2 id="requisitos">Requisitos</h2>
   <table>
     <tr><th>Onde</th><th>Precisa de</th><th>Observação</th></tr>
@@ -121,6 +136,8 @@
     senha atual; vale no Solar e no app da casa), liga o Telegram, preenche as chaves dele (agendas, Todoist, Gmail,
     TMDB, o nome do mordomo dele, o MAC do celular) e vê o perfil e o que as permissões deixam: o que controla e o
     que só vê, por cômodo. O perfil e o login, só o administrador muda, em Moradores.</p>
+  <p><i>Fundo de tela</i>, em Meu perfil: cada um escolhe o seu, animado (as manchas de cor que andam devagar), preto
+    ou branco (as telas ficam claras). Um vale no computador e o outro no celular (veja <a href="#celular">Painel no celular</a>).</p>
   <p><i>Meu local</i>, também em Meu perfil, é o lugar de cada um: o tempo (na Casa e na página do Tempo) e os cinemas
     perto seguem ele. Procure a cidade, o bairro, a rua ou o endereço, ou clique no mapa (pelo teclado: as setas movem o mapa, + e −
     aproximam, e <i>Marcar o centro do mapa</i> marca o ponto); depois, <i>Usar este local</i>. Sem escolher, vale o da
@@ -401,6 +418,8 @@
     <li>Meu perfil para cada morador: nome, senha, Telegram, as próprias chaves (como a do TMDB) e as permissões (2026-12-20)</li>
     <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
+    <li>Painel no celular: o Solar da casa mostra as telas num celular, com o login e o perfil de cada um; sem o Solar, o celular não avança (2026-12-21)</li>
+    <li>Fundo de tela de cada morador em Meu perfil: animado, preto ou branco (telas claras), um no computador e outro no celular (2026-12-21)</li>
     <li>Bot próprio de cada morador: atende só o dono, com o nome do mordomo dele, e os avisos dele passam a sair por ele (2026-12-21)</li>
     <li>Bot da casa com status, luzes e cenas em botões, respeitando as permissões de cada morador (2026-12-20)</li>
     <li>Pote de ração: última e próxima refeição, gráfico de refeições (7 dias a 2 anos) e avisos de pote sem servir e de problema ao entregar a comida (2026-12-20)</li>
@@ -410,8 +429,7 @@
   <h3>Próximo (em ordem)</h3>
   <ol>
     <li><b>Assistente no pacote</b>: presença, bot da casa (com luzes, cenas, status e visitas) e avisos já vêm no
-      pacote; falta o painel na parede.</li>
-    <li><b>Perfis na assistente</b>: o bot já respeita o perfil (a criança só comanda o que pode); falta o painel.</li>
+      pacote; falta a presença no Mac.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um

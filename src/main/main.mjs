@@ -34,6 +34,8 @@ import * as integ from './integracoes.mjs';
 import { procurarBambu } from './bambu-rede.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
+import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
@@ -51,6 +53,21 @@ if (!app.isPackaged) app.setVersion(JSON.parse(fs.readFileSync(path.join(aqui, '
 const renderer = (f) => path.join(aqui, '..', 'renderer', f);
 const pastaDocs = () => (app.isPackaged ? path.join(process.resourcesPath, 'docs') : path.join(aqui, '..', '..', 'docs'));
 
+// Os tratadores de cada canal, guardados também aqui: o painel do celular (painel.mjs) chama os mesmos.
+const TRATADORES = new Map();
+{
+  const original = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (canal, fn) => {
+    TRATADORES.set(canal, fn);
+    return original(canal, fn);
+  };
+}
+// Quem está usando: no pedido de um celular, a sessão dele; no resto, a de quem entrou neste computador.
+const doCelular = new AsyncLocalStorage();
+const sessaoAtual = () => (doCelular.getStore() ? doCelular.getStore().sessao : lerConfig().sessao);
+const peloCelular = () => Boolean(doCelular.getStore());
+let painel = null; // o servidor do painel no celular, quando ligado
+
 let janela = null;
 let vista = null;
 let vistaAtual = null;
@@ -60,7 +77,10 @@ let ultimoEstadoLicenca = null;
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => mostrar());
 
-const enviar = (canal, dados) => janela?.webContents.send(canal, dados);
+const enviar = (canal, dados) => {
+  janela?.webContents.send(canal, dados);
+  painel?.avisar(canal, dados);
+};
 
 function mostrar() {
   if (!janela) return criarJanela();
@@ -70,6 +90,21 @@ function mostrar() {
 }
 
 const ALTURA_BARRA = 36; // igual a --barra no estilo.css
+// As cores da janela e dos botões dela pelo fundo de quem entrou (perfil:fundo): no branco, o tema claro.
+function coresDaJanela() {
+  const c = lerConfig();
+  const quem = c.sessao?.moradorId || c.sessao?.nome || '';
+  const fundo = (quem && c.fundos?.[quem]?.pc) || 'animado';
+  if (fundo === 'branco') return { color: '#f4f4f2', symbolColor: '#444444' };
+  if (fundo === 'preto') return { color: '#000000', symbolColor: '#bdbdbd' };
+  return { color: '#121212', symbolColor: '#bdbdbd' };
+}
+function pintarJanela() {
+  if (!janela) return;
+  const { color, symbolColor } = coresDaJanela();
+  janela.setBackgroundColor(color);
+  if (process.platform !== 'darwin') janela.setTitleBarOverlay({ color, symbolColor, height: ALTURA_BARRA });
+}
 
 function criarJanela() {
   janela = new BrowserWindow({
@@ -78,7 +113,7 @@ function criarJanela() {
     minWidth: 900,
     minHeight: 600,
     title: 'Solar',
-    backgroundColor: '#121212',
+    backgroundColor: coresDaJanela().color,
     icon: renderer(ICONE),
     autoHideMenuBar: true,
     // Sem barra do sistema (como o Spotify): a tela vai até o topo e os botões de minimizar, maximizar e
@@ -86,7 +121,7 @@ function criarJanela() {
     titleBarStyle: 'hidden',
     ...(process.platform === 'darwin'
       ? { trafficLightPosition: { x: 14, y: 11 } }
-      : { titleBarOverlay: { color: '#121212', symbolColor: '#bdbdbd', height: ALTURA_BARRA } }),
+      : { titleBarOverlay: { ...coresDaJanela(), height: ALTURA_BARRA } }),
     webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   janela.loadFile(renderer('dist/index.html')); // gerado do React por "npm run telas"
@@ -234,7 +269,7 @@ async function contexto() {
   }
   if (!moradoresCache) moradoresCache = await lerMoradores(c.destino);
   if (!permissoesCache) permissoesCache = await lerPermissoes(c.destino);
-  const s = c?.sessao;
+  const s = sessaoAtual();
   const m = s && moradoresCache.find((x) => x.id === s.moradorId);
   const eu = m || (s ? { id: s.moradorId, nome: s.nome, perfil: s.perfil } : null);
   return { p: permissoesCache, eu };
@@ -264,7 +299,7 @@ function comNivel(comodos, p, eu, { todos = false } = {}) {
 
 const semSegredos = (c) => {
   if (!c) return null;
-  const { ultimaLista, ...resto } = c;
+  const { ultimaLista, celulares, ...resto } = c; // celulares: o resumo das sessões dos celulares
   return resto;
 };
 
@@ -470,8 +505,9 @@ ipcMain.handle('perfil:salvar', async (_e, valores) => {
     publicarDados().catch(() => {});
     if (r.ok) {
       const nome = String(valores?.nome || '').trim();
-      if (nome && nome !== lerConfig().sessao?.nome) {
-        salvarConfig({ sessao: { ...lerConfig().sessao, nome } });
+      if (nome && nome !== sessaoAtual()?.nome) {
+        if (peloCelular()) painel?.mudarSessao(sessaoAtual(), (s) => ({ ...s, nome }));
+        else salvarConfig({ sessao: { ...lerConfig().sessao, nome } });
         enviar('sessao:mudou', {});
       }
     }
@@ -695,6 +731,20 @@ ipcMain.handle('perfil:local', async (_e, lugar) => {
     return { ok: false, mensagem: e.message };
   }
 });
+// O fundo de tela de cada morador, um para o computador e outro para o celular (o painel): fica na configuração deste
+// Solar, porque é jeito de ver, não dado da casa. Sem escolha, o animado.
+const FUNDOS = ['animado', 'preto', 'branco'];
+ipcMain.handle('perfil:fundo', (_e, { onde, fundo } = {}) => {
+  const sessao = sessaoAtual();
+  if (!sessao) return { ok: false, mensagem: 'Entre primeiro.' };
+  if (!['pc', 'celular'].includes(onde) || !FUNDOS.includes(fundo)) return { ok: false, mensagem: 'Fundo desconhecido.' };
+  const quem = sessao.moradorId || sessao.nome;
+  const fundos = lerConfig().fundos || {};
+  salvarConfig({ fundos: { ...fundos, [quem]: { ...fundos[quem], [onde]: fundo } } });
+  pintarJanela();
+  enviar('sessao:mudou', {});
+  return { ok: true };
+});
 ipcMain.handle('perfil:senha', async (_e, { atual, nova } = {}) => {
   try {
     const { m } = await euMorador();
@@ -730,6 +780,7 @@ soAdmin('moradores:remover', async (_e, id) => {
   const quem = atuais.find((m) => m.id === id);
   if (!quem) return { ok: false, mensagem: 'Esse morador não está mais na casa.' };
   const r = await salvarMoradoresCasa([], { eu: (await contexto()).eu?.id, remover: [id] });
+  if (r.ok) painel?.esquecer((s) => s.moradorId === id); // os celulares dele saem junto
   moradoresCache = null;
   permissoesCache = null;
   publicarDados().catch(() => {});
@@ -1363,6 +1414,7 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
     const perfil = m?.perfil || 'admin';
     const sessao = { moradorId: m?.id || '', nome: m?.nome || quem.name, perfil };
     salvarConfig({ sessao });
+    pintarJanela();
     // Casa da rede: cada um usa o próprio acesso. Na casa daqui, o do administrador vale para todos.
     if (perfil === 'admin' || daRede) {
       salvarSegredos({ refresh_token: tokens.refresh_token });
@@ -1374,8 +1426,83 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
     return { ok: false, mensagem: e.message };
   }
 });
+// O painel no celular (painel.mjs): só no Solar que cuida da casa, ligado por um administrador em Meu perfil (ao
+// ligar, o Windows pode perguntar se o Solar pode usar a rede). O celular entra com o login de um morador; a senha é
+// conferida na central e o acesso que ela dá é desfeito na hora (o Solar fala com a central pelo acesso da casa).
+async function entrarPeloCelular(usuario, senha) {
+  const c = lerConfig();
+  const login = String(usuario || '').trim().toLowerCase();
+  if (!login || !senha) throw new Error('Preencha o usuário e a senha.');
+  const tokens = await entrarComSenha(c.haUrl, login, String(senha));
+  try {
+    const quem = await comWebSocket(c.haUrl, tokens.access_token, (ws) => ws({ type: 'auth/current_user' }));
+    moradoresCache = await lerMoradores(c.destino);
+    const m = moradoresCache.find((x) => x.ha_user_id === quem.id) || moradoresCache.find((x) => (x.usuario_ha || '').toLowerCase() === login);
+    if (!m) throw new Error('Este login não é de nenhum morador da casa.');
+    return { moradorId: m.id, nome: m.nome, perfil: m.perfil };
+  } finally {
+    fetch(`${c.haUrl}/auth/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.refresh_token }) }).catch(() => {});
+  }
+}
+const portaDoPainel = () => lerConfig().painel?.porta || (DEV ? PORTA_PADRAO + 1 : PORTA_PADRAO); // o dev roda junto com o instalado
+async function ligarPainel() {
+  const c = lerConfig();
+  if (painel || !c?.instalado || rede.ehRede(c) || !c.painel?.ligado) return;
+  painel = criarPainel({
+    pasta: renderer('dist'),
+    porta: portaDoPainel(),
+    tratador: (canal) => TRATADORES.get(canal),
+    comSessao: (sessao, fn) => doCelular.run({ sessao }, fn),
+    entrar: entrarPeloCelular,
+    lerSessoes: () => lerConfig().celulares || {},
+    gravarSessoes: (celulares) => salvarConfig({ celulares }),
+    estado: (sessao) => {
+      const k = lerConfig();
+      const quem = sessao?.moradorId || '';
+      return {
+        versao: app.getVersion(),
+        plataforma: 'celular',
+        celular: true,
+        config: { instalado: true, casa: k.casa, assistente: k.assistente, destino: { tipo: 'celular' }, sessao, fundos: quem && k.fundos?.[quem] ? { [quem]: k.fundos[quem] } : {} },
+      };
+    },
+    registrar: (...a) => console.log(...a),
+  });
+}
+async function desligarPainel() {
+  const p = painel;
+  painel = null;
+  await p?.fechar();
+}
+ipcMain.handle('painel:ler', async () => {
+  const c = lerConfig();
+  const pode = !rede.ehRede(c);
+  const ligado = pode && Boolean(c.painel?.ligado) && Boolean(painel);
+  const lista = ligado ? enderecos(portaDoPainel()) : [];
+  return {
+    ok: true,
+    pode,
+    ligado,
+    admin: await souAdmin(),
+    enderecos: lista,
+    qr: lista[0] ? await QRCode.toDataURL(lista[0], { margin: 1, width: 240 }) : '',
+    celulares: Object.keys(c.celulares || {}).length,
+  };
+});
+soAdmin('painel:ligar', async (_e, ligar) => {
+  if (peloCelular()) throw new Error('Isso se faz no computador.');
+  salvarConfig({ painel: { ...lerConfig().painel, ligado: Boolean(ligar) } });
+  if (ligar) await ligarPainel();
+  else {
+    await desligarPainel();
+    salvarConfig({ celulares: {} }); // desligar tira todos os celulares: ligar de novo pede o login outra vez
+  }
+  return { ok: true, mensagem: ligar ? 'Painel do celular ligado.' : 'Painel do celular desligado; os celulares saíram.' };
+});
+
 ipcMain.handle('sessao:sair', () => {
   salvarConfig({ sessao: null });
+  pintarJanela();
   mostrarVista(null);
   if (rede.ehRede(lerConfig())) {
     salvarSegredos({ refresh_token: '' }); // era o acesso de quem saiu
@@ -1532,6 +1659,7 @@ app.whenReady().then(async () => {
   }
   conferirLicenca().catch(() => {});
   setInterval(() => conferirLicenca().catch(() => {}), 6 * 3600e3);
+  ligarPainel().catch((e) => console.log('painel:', e.message));
 });
 
 // Sair (pela janela, pela bandeja ou pelo sistema): para a casa antes de fechar.

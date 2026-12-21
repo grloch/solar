@@ -135,7 +135,7 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Presença por ARP + ping, "fora" só depois de alguns minutos | Feito (assistente) | Celular de cada morador cadastrado nas telas, não no código |
 | Avisos (`script.mordomo_avisar`: painel em casa, Telegram fora) | Parcial | `script.solar_avisar`; falta o painel |
 | Bot do Telegram com fila de envio | Parcial | `/status`, `/luzes`, `/cenas`, `/casa`, `/help`; faltam visitas, tarefas, `/historico`, `/semana` |
-| Painel num celular na parede (React) | Parcial | Casa e Dispositivos são o painel no computador (sem clicar e segurar: cada ação tem botão); falta o celular na parede |
+| Painel num celular na parede (React) | Feito | As mesmas telas, servidas pelo Solar da casa na rede (`painel.mjs`); o celular entra com o login do morador |
 | Blueprints (luzes, presença) | Feito | No pacote; todo aparelho é campo, toda integração opcional |
 | Tuya (luzes, fechadura, câmeras, pote de ração) | Parcial | Conexão pelo Solar, pote de ração e caixa de areia feitos; câmeras a fazer |
 | Fechadura: estado, bateria, histórico, senha temporária para visitas | Parcial | Cartão com bateria; histórico e senha a fazer |

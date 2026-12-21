@@ -584,6 +584,36 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
       recusou = true;
     }
     ok(recusou, 'hoje: id de tarefa estranho é recusado');
+    const n = td.novaTarefa({ texto: '  Comprar   pão ', quando: 'amanha', urgente: true }, new Date(2026, 11, 31, 22));
+    ok(n.content === 'Comprar pão' && n.due_date === '2027-01-01' && n.priority === 4 && !('due_date' in td.novaTarefa({ texto: 'x', quando: '' })), 'hoje: tarefa nova com o texto limpo, o dia certo e a urgência', n);
+    let vazia = false;
+    try {
+      td.novaTarefa({ texto: '   ' });
+    } catch {
+      vazia = true;
+    }
+    let corpo = null;
+    globalThis.fetch = async (url, op) => {
+      corpo = { url, metodo: op?.method, tipo: op?.headers?.['Content-Type'], ...JSON.parse(op?.body || '{}') };
+      return Response.json({ id: 'n1', content: 'Ligar para a escola', due: { date: '2026-12-21' }, priority: 1 });
+    };
+    const criada = await td.criar('tok-bom', { texto: 'Ligar para a escola', quando: 'hoje' });
+    ok(vazia && corpo.url.endsWith('/api/v1/tasks') && corpo.metodo === 'POST' && corpo.tipo === 'application/json' && corpo.content === 'Ligar para a escola' && criada?.id === 'n1' && criada.vence === '2026-12-21', 'hoje: criar uma tarefa no Todoist (e recusar a vazia)', { corpo, criada });
+    const ed = td.camposDaTarefa({ texto: 'Revisar', descricao: 'com calma', data: '2026-12-22', hora: '14:30', prazo: '2026-12-30', prioridade: 3 });
+    const limpo = td.camposDaTarefa({ texto: 'Revisar', data: '', prazo: '' });
+    ok(ed.due_datetime === new Date('2026-12-22T14:30:00').toISOString() && ed.deadline_date === '2026-12-30' && ed.priority === 3 && ed.description === 'com calma' && limpo.due_string === 'no date' && limpo.deadline_date === null && !('deadline_date' in td.novaTarefa({ texto: 'x' })), 'hoje: editar manda dia e hora, prazo e prioridade (vazio tira)', { ed, limpo });
+    let prazoRuim = false;
+    try {
+      td.camposDaTarefa({ texto: 'x', prazo: '30/12/2026' });
+    } catch {
+      prazoRuim = true;
+    }
+    globalThis.fetch = async (url, op) => {
+      corpo = { url, ...JSON.parse(op?.body || '{}') };
+      return Response.json({ id: 'a1', content: 'Revisar', description: 'com calma', due: { date: '2026-12-22', datetime: '2026-12-22T17:30:00Z' }, deadline: { date: '2026-12-30' }, priority: 3 });
+    };
+    const editada = await td.editar('tok-bom', 'a1', { texto: 'Revisar', data: '2026-12-22', hora: '14:30', prazo: '2026-12-30', prioridade: 3 });
+    ok(prazoRuim && corpo.url.endsWith('/api/v1/tasks/a1') && editada.prazo === '2026-12-30' && editada.prioridade === 3 && editada.descricao === 'com calma' && editada.data === '2026-12-22' && /^\d{2}:\d{2}$/.test(editada.hora), 'hoje: editar no Todoist devolve a tarefa com o prazo (e recusa prazo mal escrito)', editada);
     globalThis.fetch = async (url) => (url.includes('/api/v1/') ? new Response('', { status: 410 }) : Response.json([{ id: 9, content: 'Da API antiga', due: { date: '2026-12-21', datetime: '2026-12-21T13:00:00Z' } }]));
     const v2 = await td.tarefas('tok-bom');
     ok(v2.length === 1 && v2[0].id === '9' && v2[0].vence === '2026-12-21T13:00:00Z', 'hoje: a API antiga serve de reserva', v2);
@@ -679,6 +709,34 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     globalThis.fetch = real;
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+}
+
+// 24. Lembretes das tarefas pelo Telegram: o Solar grava (src/main/lembretes.mjs), a assistente manda (pacote/assistente/lembretes.mjs).
+{
+  const le = await import(new URL('../src/main/lembretes.mjs', import.meta.url));
+  const agora = Date.parse('2026-12-21T12:00:00Z');
+  let d = le.daTarefa(null, 'a1', 'Pagar a conta', ['2026-12-21T13:00:00Z', '2026-12-22T09:00:00Z', '2026-12-21T13:00:00Z'], agora);
+  d = le.daTarefa(d, 'b2', 'Ligar', ['2026-12-21T15:00:00Z'], agora);
+  ok(d.lembretes.length === 3 && d.lembretes[0].tarefa === 'a1' && le.porTarefa(d, agora).a1.length === 2 && le.arquivoDe('a-1/..') === 'lembretes/a1.json', 'lembretes: por tarefa, sem repetir a mesma hora', d);
+  const trocado = le.daTarefa(d, 'a1', 'Pagar a conta', ['2026-12-23T10:00:00Z'], agora);
+  ok(le.porTarefa(trocado, agora).a1.length === 1 && le.porTarefa(trocado, agora).b2.length === 1 && le.semTarefa(trocado, 'b2').lembretes.every((l) => l.tarefa !== 'b2'), 'lembretes: editar troca só os da tarefa; concluir tira os dela');
+  let passado = false;
+  try {
+    le.daTarefa(null, 'a1', 'x', ['2026-12-20T10:00:00Z'], agora);
+  } catch {
+    passado = true;
+  }
+  ok(passado && le.limpar({ lembretes: [{ id: 'v', tarefa: 'a', texto: 'velho', quando: '2026-12-01T10:00:00Z' }, { id: 1 }] }, agora).lembretes.length === 0, 'lembretes: hora passada é recusada; velhos e estranhos saem');
+  const as = await import(new URL('../pacote/assistente/lembretes.mjs', import.meta.url));
+  const lista = [
+    { id: 'x1', texto: 'Na hora', quando: '2026-12-21T12:00:00Z' },
+    { id: 'x2', texto: 'Atrasado', quando: '2026-12-21T09:00:00Z' },
+    { id: 'x3', texto: 'Velho demais', quando: '2026-12-20T09:00:00Z' },
+    { id: 'x4', texto: 'Depois', quando: '2026-12-21T12:05:00Z' },
+    { id: 'x5', texto: 'Já foi', quando: '2026-12-21T11:59:00Z' },
+  ];
+  const v = as.vencidos(lista, { x5: agora - 30_000 }, agora);
+  ok(v.map((l) => l.id).join() === 'x1,x2' && as.mensagem(v[0], agora) === 'Lembrete: Na hora' && as.mensagem(v[1], agora).startsWith('Lembrete: Atrasado (era para as '), 'lembretes: a assistente manda os da hora e os atrasados até 12 h, uma vez só', v);
 }
 
 if (falhas) {

@@ -722,6 +722,29 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255,
 .hoje-item.feito .hoje-texto { text-decoration: line-through; color: var(--apagado); }
 .hoje-item.feito .icone { color: var(--ok); }
 .hoje-desfazer { flex: none; padding: 4px 12px; font-size: 12px; }
+.hoje-nova { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hoje-nova { align-items: flex-end; }
+.hoje-nova-texto { flex: 1 1 100%; min-width: 0; }
+.hoje-nova > label:not(.hoje-urgente) { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--apagado); }
+.hoje-nova select, .hoje-nova input[type='date'], .hoje-nova input[type='datetime-local'] { width: auto; }
+.hoje-nova > button[type='submit'] { margin-left: auto; }
+.hoje-dica { flex-basis: 100%; margin: 2px 0 6px; font-size: 12px; line-height: 1.5; }
+.hoje-editar-botao { flex: none; padding: 4px 12px; font-size: 12px; }
+.hoje-editar { display: flex; flex-direction: column; gap: 14px; width: min(560px, calc(100vw - 96px)); }
+.hoje-editar label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--apagado); }
+.hoje-editar textarea { resize: vertical; font: inherit; }
+.hoje-editar-linha { display: flex; flex-wrap: wrap; gap: 12px; }
+.hoje-editar-linha label { flex: 1 1 120px; }
+.hoje-lembretes { margin: 0; padding: 10px 14px 12px; border: 1px solid var(--borda); border-radius: 10px; }
+.hoje-lembretes legend { padding: 0 6px; font-size: 13px; color: var(--apagado); }
+.hoje-lembrete { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.hoje-lembrete span { flex: 1; font-variant-numeric: tabular-nums; }
+.hoje-lembrete input { flex: 1; width: auto; }
+.hoje-lembrete button { flex: none; padding: 5px 12px; font-size: 12px; }
+.hoje-editar-botoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hoje-urgente { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--apagado); cursor: pointer; }
+.hoje-urgente input { width: auto; margin: 0; accent-color: var(--aviso); }
+.hoje-nova .aviso { flex-basis: 100%; margin: 0; }
 @media (max-width: 900px) { .hoje { grid-template-columns: minmax(0, 1fr); } }
 
 /* Séries e filmes (do mordomo): as visões à esquerda (as da Agenda), pôsteres do TMDB. */
@@ -766,3 +789,4 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgba(255,
 .cinema-sessoes button { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .cinema-sessoes button small { font-size: 10px; color: var(--apagado); }
 .cinema-sessoes button:disabled { opacity: 0.45; }
+.luz-painel:has(.hoje-editar) { width: fit-content; max-width: calc(100vw - 48px); }

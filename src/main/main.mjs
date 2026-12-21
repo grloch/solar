@@ -19,6 +19,7 @@ import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda
 import { buscarLugares, criarPrevisao, localLimpo, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
 import * as todoist from './todoist.mjs';
+import * as lembretes from './lembretes.mjs';
 import * as series from './series.mjs';
 import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
@@ -513,17 +514,62 @@ ipcMain.handle('perfil:agendas-apagar', async (_e, id) => {
 async function tokenDoTodoist() {
   if (rede.ehRede(lerConfig())) return { rede: true };
   const { m } = await euMorador();
-  return { token: String(m.todoist_token || '').trim() };
+  return { m, token: String(m.todoist_token || '').trim() };
 }
+// Os lembretes (Telegram) das tarefas de um morador: ficam na casa, onde a assistente os lê.
+async function lembretesDe(m) {
+  try {
+    return lembretes.limpar(JSON.parse((await lerDaCasa(lerConfig().destino, lembretes.arquivoDe(m.id))) || 'null'));
+  } catch {
+    return lembretes.limpar(null);
+  }
+}
+const gravarLembretes = (m, d) => escreverNaCasa(lerConfig().destino, lembretes.arquivoDe(m.id), JSON.stringify(lembretes.limpar(d)) + '\n', { privado: true });
+// A tarefa com os lembretes dela (para a tela).
+const comLembretes = (lista, d) => {
+  const por = lembretes.porTarefa(d);
+  return lista.map((t) => ({ ...t, lembretes: por[t.id] || [] }));
+};
 const semTokenNaSaida = (e) => String(e?.name === 'TimeoutError' ? 'o Todoist não respondeu a tempo' : e?.message || e).replace(/Bearer \S+/g, '');
 ipcMain.handle('hoje:tarefas', async () => {
   try {
-    const { token, rede: deLonge } = await tokenDoTodoist();
+    const { m, token, rede: deLonge } = await tokenDoTodoist();
     if (deLonge) return { ok: true, rede: true, tarefas: [] };
     if (!token) return { ok: true, semToken: true, tarefas: [] };
-    return { ok: true, tarefas: await todoist.tarefas(token) };
+    const [lista, d] = await Promise.all([todoist.tarefas(token), lembretesDe(m)]);
+    return { ok: true, tarefas: comLembretes(lista, d), telegram: Boolean(String(m.telegram_chat || '').trim()) };
   } catch (e) {
     return { ok: false, mensagem: `Não deu para ler as tarefas: ${semTokenNaSaida(e)}.` };
+  }
+});
+// Criar (com um lembrete, se veio) e editar tudo numa tarefa (os lembretes dela passam a ser os que vieram).
+ipcMain.handle('hoje:criar', async (_e, pedido) => {
+  try {
+    const { m, token } = await tokenDoTodoist();
+    if (!token) throw new Error('sem o token do Todoist');
+    const quandos = pedido?.lembrete ? [pedido.lembrete] : [];
+    if (quandos.length) lembretes.daTarefa(null, 'conferir', '', quandos); // hora ruim avisa antes de criar
+    const t = await todoist.criar(token, pedido);
+    if (t && quandos.length) await gravarLembretes(m, lembretes.daTarefa(await lembretesDe(m), t.id, t.texto, quandos));
+    return { ok: true, tarefa: t && { ...t, lembretes: quandos.length ? lembretes.porTarefa(await lembretesDe(m))[t.id] || [] : [] } };
+  } catch (e) {
+    return { ok: false, mensagem: `Não deu para criar: ${semTokenNaSaida(e)}.` };
+  }
+});
+ipcMain.handle('hoje:editar', async (_e, pedido) => {
+  try {
+    const { m, token } = await tokenDoTodoist();
+    if (!token) throw new Error('sem o token do Todoist');
+    const quandos = Array.isArray(pedido?.lembretes) ? pedido.lembretes.slice(0, 20) : [];
+    const antes = await lembretesDe(m);
+    lembretes.daTarefa(antes, String(pedido?.id || 'x'), '', quandos); // hora ruim avisa antes de mudar o Todoist
+    const t = await todoist.editar(token, pedido?.id, pedido);
+    if (!t) throw new Error('o Todoist não devolveu a tarefa');
+    const d = lembretes.daTarefa(antes, t.id, t.texto, quandos);
+    await gravarLembretes(m, d);
+    return { ok: true, tarefa: comLembretes([t], d)[0] };
+  } catch (e) {
+    return { ok: false, mensagem: `Não deu para salvar: ${semTokenNaSaida(e)}.` };
   }
 });
 for (const [canal, fazer, falhou] of [
@@ -532,9 +578,14 @@ for (const [canal, fazer, falhou] of [
 ])
   ipcMain.handle(canal, async (_e, id) => {
     try {
-      const { token } = await tokenDoTodoist();
+      const { m, token } = await tokenDoTodoist();
       if (!token) throw new Error('sem o token do Todoist');
       await fazer(token, id);
+      // Concluída, os lembretes dela saem (desfazer não os traz de volta).
+      if (canal === 'hoje:concluir') {
+        const d = await lembretesDe(m);
+        if (d.lembretes.some((l) => l.tarefa === String(id))) await gravarLembretes(m, lembretes.semTarefa(d, id));
+      }
       return { ok: true };
     } catch (e) {
       return { ok: false, mensagem: `Não deu para ${falhou}: ${semTokenNaSaida(e)}.` };

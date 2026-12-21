@@ -1,9 +1,11 @@
 // A página Hoje, trazida da aba Hoje do mordomo: à esquerda, o que fazer no dia (os compromissos de hoje que ainda
-// não acabaram, com o tempo somado) e as tarefas abertas do Todoist (clicar conclui, com 3 s para desfazer); à
+// não acabaram, com o tempo somado) e as tarefas abertas do Todoist (criar uma nova no campo de cima, com dia, prazo e
+// lembrete; clicar conclui, com 3 s para desfazer; o botão Editar, ou o botão direito, edita tudo nela; os lembretes
+// vêm pelo Telegram, da assistente); à
 // direita, o que pede atenção (a casa, a chuva das próximas horas e as agendas com problema). Do mordomo ficaram de
 // fora as peças da casa dele (remédio, robô, Duolingo, séries); entram quando o Solar tiver cada uma.
-import { useEffect, useRef, useState } from 'react';
-import { Icone, Tela, Topo, type NomeIcone } from '../comum';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Dialogo, Icone, Tela, Topo, type NomeIcone } from '../comum';
 import { chamar, type Resposta } from '../solar';
 import { useCasa } from '../casa/loja';
 import { useAtencao, type Atencao } from '../casa/atencao';
@@ -16,11 +18,34 @@ const LER_MS = 5 * 60e3;
 interface Tarefa {
   id: string;
   texto: string;
+  descricao?: string;
   vence: string | null;
+  data?: string | null;
+  hora?: string | null;
+  prazo?: string | null; // o "Prazo" (Deadline) do Todoist
+  prioridade?: number;
   urgente: boolean;
+  lembretes?: string[]; // as horas (ISO) dos lembretes pelo Telegram
 }
+type Lista = Resposta & { tarefas: Tarefa[]; semToken?: boolean; rede?: boolean; telegram?: boolean };
+const PRIORIDADES: [number, string][] = [[4, 'Urgente'], [3, 'Alta'], [2, 'Média'], [1, 'Normal']];
+const todoistDaTarefa = (id: string) => `https://app.todoist.com/app/task/${encodeURIComponent(id)}`;
 
 const diaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const diaCurto = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+// "2026-12-21T14:30" (o campo datetime-local) a partir de um instante, na hora daqui.
+const campoDeHora = (iso: string) => {
+  const d = new Date(iso);
+  return `${diaLocal(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+// O prazo e o próximo lembrete, para a linha: "prazo 15/01 · lembrete 14:30".
+function extras(t: Tarefa) {
+  const partes: string[] = [];
+  if (t.prazo) partes.push(`prazo ${t.prazo === diaLocal(new Date()) ? 'hoje' : diaCurto(t.prazo)}`);
+  const l = (t.lembretes || [])[0];
+  if (l) partes.push(`lembrete ${diaLocal(new Date(l)) === diaLocal(new Date()) ? hora(Date.parse(l)) : `${diaCurto(diaLocal(new Date(l)))} ${hora(Date.parse(l))}`}`);
+  return partes.join(' · ');
+}
 // Vencimento curto: "atrasada", "hoje 10:00", "amanhã", "15/12".
 function vence(due: string): { texto: string; atrasada: boolean } {
   const comHora = due.length > 10;
@@ -56,7 +81,8 @@ function somaDoDia(eventos: Evento[], dia: number) {
   return lista.length ? `${duracao(Math.round(ms / 60e3))} em compromissos (${lista.length})` : '';
 }
 
-function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onClick, titulo }: { icone: NomeIcone; texto: string; hora?: string; detalhe?: string; urgente?: boolean; feito?: boolean; children?: React.ReactNode; onClick?: () => void; titulo?: string }) {
+// aoEditar: o botão direito na linha também abre a edição (pedido do usuário; o botão Editar fica sempre à vista).
+function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onClick, titulo, aoEditar }: { icone: NomeIcone; texto: string; hora?: string; detalhe?: string; urgente?: boolean; feito?: boolean; children?: React.ReactNode; onClick?: () => void; titulo?: string; aoEditar?: () => void }) {
   const corpo = (
     <>
       <Icone nome={icone} />
@@ -66,20 +92,137 @@ function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onCli
     </>
   );
   return (
-    <li className={`hoje-item ${urgente ? 'urgente' : ''} ${feito ? 'feito' : ''}`}>
+    <li className={`hoje-item ${urgente ? 'urgente' : ''} ${feito ? 'feito' : ''}`} onContextMenu={aoEditar && ((e) => (e.preventDefault(), aoEditar()))}>
       {onClick ? <button className="hoje-linha" onClick={onClick} title={titulo}>{corpo}</button> : <div className="hoje-linha">{corpo}</div>}
       {children}
     </li>
   );
 }
 
+// Uma tarefa nova no Todoist: o texto, o dia (hoje, amanhã, outro dia ou sem data), o prazo (a data-limite), se é
+// urgente e um lembrete pelo Telegram. Enter também adiciona.
+function NovaTarefa({ criada, telegram, irPerfil }: { criada: (t: Tarefa | null) => void; telegram: boolean; irPerfil: () => void }) {
+  const [texto, setTexto] = useState('');
+  const [quando, setQuando] = useState('hoje');
+  const [dia, setDia] = useState('');
+  const [prazo, setPrazo] = useState('');
+  const [lembrete, setLembrete] = useState('');
+  const [urgente, setUrgente] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState('');
+  async function adicionar(e: FormEvent) {
+    e.preventDefault();
+    if (!texto.trim() || ocupado) return;
+    setOcupado(true);
+    setErro('');
+    const pedido = { texto, urgente, prazo: prazo || null, lembrete: lembrete || null, ...(quando === 'dia' ? { data: dia || null } : { quando }) };
+    const r = await chamar<Resposta & { tarefa?: Tarefa | null }>('hoje:criar', pedido).catch((x) => ({ ok: false, mensagem: String(x?.message || x), tarefa: null }));
+    setOcupado(false);
+    if (!r.ok) return setErro(r.mensagem || 'Não deu para criar.');
+    setTexto('');
+    setUrgente(false);
+    setPrazo('');
+    setLembrete('');
+    criada(r.tarefa || null);
+  }
+  return (
+    <form className="hoje-nova" onSubmit={adicionar}>
+      <input data-campo="nova-tarefa" className="hoje-nova-texto" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nova tarefa" aria-label="Nova tarefa" maxLength={500} disabled={ocupado} />
+      <label>Dia
+        <select value={quando} onChange={(e) => setQuando(e.target.value)} disabled={ocupado}>
+          <option value="hoje">Hoje</option>
+          <option value="amanha">Amanhã</option>
+          <option value="dia">Outro dia</option>
+          <option value="">Sem data</option>
+        </select>
+      </label>
+      {quando === 'dia' && <label>Qual<input type="date" value={dia} onChange={(e) => setDia(e.target.value)} disabled={ocupado} /></label>}
+      <label title="A data-limite: no Todoist, o Prazo (Deadline)">Prazo<input type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={ocupado} /></label>
+      <label title="Vem pelo Telegram, da assistente">Lembrete<input type="datetime-local" value={lembrete} onChange={(e) => setLembrete(e.target.value)} disabled={ocupado} /></label>
+      <label className="hoje-urgente"><input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} disabled={ocupado} /> Urgente</label>
+      <button type="submit" disabled={ocupado || !texto.trim()}>{ocupado ? 'Adicionando...' : 'Adicionar'}</button>
+      {erro && <p className="aviso">{erro}</p>}
+      <p className="apagado hoje-dica">
+        No app do Todoist: a tarefa aparece na Caixa de entrada (e em Hoje, no dia dela); o prazo fica no detalhe da tarefa, como Prazo (Deadline).
+        {' '}{telegram ? 'Os lembretes chegam pelo Telegram, da assistente.' : <>Para receber os lembretes, ligue o Telegram em <button type="button" className="link" onClick={irPerfil}>Meu perfil</button>.</>}
+      </p>
+    </form>
+  );
+}
+
+// Editar tudo numa tarefa: texto, descrição, dia e hora, prazo, prioridade e os lembretes (Telegram).
+function EditarTarefa({ t, fechar, salva }: { t: Tarefa; fechar: () => void; salva: (t: Tarefa) => void }) {
+  const [texto, setTexto] = useState(t.texto);
+  const [descricao, setDescricao] = useState(t.descricao || '');
+  const [data, setData] = useState(t.data || '');
+  const [horaT, setHoraT] = useState(t.hora || '');
+  const [prazo, setPrazo] = useState(t.prazo || '');
+  const [prioridade, setPrioridade] = useState(t.prioridade || (t.urgente ? 4 : 1));
+  const [lembretes, setLembretes] = useState<string[]>((t.lembretes || []).map(campoDeHora));
+  const [novo, setNovo] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState('');
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (ocupado) return;
+    setOcupado(true);
+    setErro('');
+    const todos = novo ? [...lembretes, novo] : lembretes;
+    const r = await chamar<Resposta & { tarefa?: Tarefa }>('hoje:editar', { id: t.id, texto, descricao, data: data || null, hora: data && horaT ? horaT : null, prazo: prazo || null, prioridade, lembretes: todos }).catch((x) => ({ ok: false, mensagem: String(x?.message || x) }) as Resposta & { tarefa?: Tarefa });
+    setOcupado(false);
+    if (!r.ok || !r.tarefa) return setErro(r.mensagem || 'Não deu para salvar.');
+    salva(r.tarefa);
+  }
+  return (
+    <Dialogo id="editar-tarefa" titulo="Editar tarefa" fechar={fechar}>
+      <form className="hoje-editar" onSubmit={salvar}>
+        <label>Tarefa<input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={500} required disabled={ocupado} /></label>
+        <label>Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={3} maxLength={4000} disabled={ocupado} /></label>
+        <div className="hoje-editar-linha">
+          <label>Dia<input type="date" value={data} onChange={(e) => setData(e.target.value)} disabled={ocupado} /></label>
+          <label>Hora<input type="time" value={horaT} onChange={(e) => setHoraT(e.target.value)} disabled={ocupado || !data} /></label>
+          <label>Prazo<input type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={ocupado} /></label>
+          <label>Prioridade
+            <select value={prioridade} onChange={(e) => setPrioridade(Number(e.target.value))} disabled={ocupado}>
+              {PRIORIDADES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </select>
+          </label>
+        </div>
+        <fieldset className="hoje-lembretes" disabled={ocupado}>
+          <legend>Lembretes pelo Telegram</legend>
+          {lembretes.map((l, i) => (
+            <div key={l + i} className="hoje-lembrete">
+              <span>{diaCurto(l.slice(0, 10))} às {l.slice(11, 16)}</span>
+              <button type="button" onClick={() => setLembretes((x) => x.filter((_, j) => j !== i))}>Tirar</button>
+            </div>
+          ))}
+          <div className="hoje-lembrete">
+            <input type="datetime-local" value={novo} onChange={(e) => setNovo(e.target.value)} aria-label="Novo lembrete" />
+            <button type="button" disabled={!novo} onClick={() => (setLembretes((x) => [...x, novo]), setNovo(''))}>Adicionar lembrete</button>
+          </div>
+        </fieldset>
+        {erro && <p className="aviso">{erro}</p>}
+        <div className="hoje-editar-botoes">
+          <button type="submit" className="primario" disabled={ocupado || !texto.trim()}>{ocupado ? 'Salvando...' : 'Salvar'}</button>
+          <button type="button" onClick={fechar} disabled={ocupado}>Cancelar</button>
+          <button type="button" className="link" onClick={() => chamar('abrir:externo', todoistDaTarefa(t.id))}>Abrir no Todoist</button>
+        </div>
+      </form>
+    </Dialogo>
+  );
+}
+
+// A mesma ordem do Todoist daqui: por vencimento (sem data no fim), e as urgentes antes no mesmo dia.
+const emOrdem = (l: Tarefa[]) => [...l].sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999') || Number(b.urgente) - Number(a.urgente));
+
 // As tarefas do Todoist: clicar marca, e só depois de 3 s (sem desfazer) vai ao Todoist.
 function Tarefas({ irPerfil }: { irPerfil: () => void }) {
-  const [r, setR] = useState<(Resposta & { tarefas: Tarefa[]; semToken?: boolean; rede?: boolean }) | null>(null);
+  const [r, setR] = useState<Lista | null>(null);
+  const [editando, setEditando] = useState<Tarefa | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState('');
   const esperas = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const ler = () => chamar<Resposta & { tarefas: Tarefa[]; semToken?: boolean; rede?: boolean }>('hoje:tarefas').then(setR, (e) => setR({ ok: false, mensagem: String(e?.message || e), tarefas: [] }));
+  const ler = () => chamar<Lista>('hoje:tarefas').then(setR, (e) => setR({ ok: false, mensagem: String(e?.message || e), tarefas: [] }));
   useEffect(() => {
     ler();
     const t = setInterval(ler, LER_MS);
@@ -122,21 +265,29 @@ function Tarefas({ irPerfil }: { irPerfil: () => void }) {
         : !r.ok ? <p className="aviso">{r.mensagem}</p>
         : r.rede ? <p className="apagado">As tarefas aparecem no Solar que cuida da casa.</p>
         : r.semToken ? <p className="apagado">Para ver as tarefas do Todoist aqui, coloque o seu token em <button className="link" onClick={irPerfil}>Meu perfil</button>.</p>
-        : !r.tarefas.length ? <p className="apagado">Nenhuma tarefa aberta.</p>
+        : <NovaTarefa telegram={Boolean(r.telegram)} irPerfil={irPerfil} criada={(t) => (t ? setR((x) => x && { ...x, tarefas: emOrdem([...x.tarefas.filter((y) => y.id !== t.id), t]) }) : ler())} />}
+      {r?.ok && !r.rede && !r.semToken && (!r.tarefas.length ? <p className="apagado">Nenhuma tarefa aberta.</p>
         : (
           <ul className="hoje-lista">
             {r.tarefas.map((t) => {
               const v = t.vence ? vence(t.vence) : null;
               const marcada = marcadas.has(t.id);
               return (
-                <Linha key={t.id} icone={marcada ? 'feito' : 'circulo'} texto={t.texto} hora={v?.texto} urgente={!marcada && (v?.atrasada || t.urgente)} feito={marcada} onClick={() => tocar(t)} titulo={marcada ? 'Desfazer' : 'Concluir'}>
-                  {marcada && <button className="hoje-desfazer" onClick={() => tocar(t)}>Desfazer</button>}
+                <Linha key={t.id} icone={marcada ? 'feito' : 'circulo'} texto={t.texto} hora={v?.texto} detalhe={extras(t) || undefined} urgente={!marcada && (v?.atrasada || t.urgente || (!!t.prazo && t.prazo <= diaLocal(new Date())))} feito={marcada} onClick={() => tocar(t)} titulo={marcada ? 'Desfazer' : 'Concluir'} aoEditar={marcada ? undefined : () => setEditando(t)}>
+                  {marcada ? <button className="hoje-desfazer" onClick={() => tocar(t)}>Desfazer</button> : <button className="hoje-editar-botao" onClick={() => setEditando(t)} aria-label={`Editar ${t.texto}`}>Editar</button>}
                 </Linha>
               );
             })}
           </ul>
-        )}
+        ))}
       {erro && <p className="aviso">{erro}</p>}
+      {editando && (
+        <EditarTarefa
+          t={editando}
+          fechar={() => setEditando(null)}
+          salva={(t) => (setEditando(null), setR((x) => x && { ...x, tarefas: emOrdem(x.tarefas.map((y) => (y.id === t.id ? t : y))) }))}
+        />
+      )}
     </section>
   );
 }

@@ -10,6 +10,7 @@ import { registrar, quemEstaEmCasa, AVISAR_ADMINS, moradores } from './casa.mjs'
 import { iniciarPets } from './pets.mjs';
 import { iniciarPresenca } from './presenca.mjs';
 import { iniciarTelegram, avisar } from './telegram.mjs';
+import { iniciarLembretes } from './lembretes.mjs';
 
 // A conexão dos contêineres com a internet por IPv6 falha às vezes: IPv4 primeiro.
 dns.setDefaultResultOrder('ipv4first');
@@ -61,3 +62,4 @@ registrar(`assistente ligada: ${moradores().length} morador(es)`);
 iniciarPresenca();
 iniciarPets();
 iniciarTelegram();
+iniciarLembretes();

@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const CANAIS = [
   'estado', 'licenca:ler', 'licenca:conferir', 'ambiente:detectar', 'ambiente:preparar',
   'env:campos', 'env:salvar', 'env:ler', 'instalar', 'rede:procurar', 'rede:conectar', 'pilha:status', 'pilha:acao',
-  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'moradores:remover', 'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar', 'perfil:local-buscar', 'perfil:local', 'hoje:tarefas', 'hoje:concluir', 'hoje:reabrir', 'series:ler',
+  'pilha:atualizar', 'moradores:ler', 'moradores:salvar', 'moradores:remover', 'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar', 'perfil:local-buscar', 'perfil:local', 'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'series:ler',
   'cinema:ler', 'series:procurar', 'series:seguir', 'series:largar', 'agenda:eventos', 'vista:mostrar', 'docs:url', 'abrir:externo', 'atualizacao:instalar', 'casa:esquecer', 'casa:painel', 'casa:comando', 'casa:luz', 'casa:luzes', 'telegram:estado', 'telegram:convite', 'telegram:desligar', 'casa:pet', 'casa:pets', 'casa:pet-uso', 'casa:camera-abrir', 'casa:camera-candidato', 'casa:camera-fechar', 'casa:esconder', 'casa:tempo', 'tempo:30', 'sessao:entrar', 'sessao:sair', 'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso', 'permissoes:salvar',
   'rotinas:ler', 'rotinas:salvar', 'rotinas:ligar', 'rotinas:salvar-minha', 'rotinas:apagar', 'integracoes:ler', 'integracoes:atualizar', 'integracoes:tuya:comecar', 'integracoes:tuya:codigo', 'integracoes:tuya:confirmar', 'integracoes:tuya:lido', 'integracoes:desconectar', 'integracoes:cancelar',
 ];

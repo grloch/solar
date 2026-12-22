@@ -14,6 +14,7 @@ export interface PaginaDoMordomo {
   porQue?: string; // por que fica só no painel
   soAdmin?: boolean; // só o administrador vê (o sublink e a página)
   precisa?: string; // o sublink só aparece se a pessoa vê algum aparelho desse domínio
+  deMorador?: boolean; // é de uma pessoa (as tarefas, as séries, o Spotify): fica fora do painel da casa, que não é de ninguém
 }
 
 export const PAGINAS: PaginaDoMordomo[] = [
@@ -23,6 +24,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     resumo: 'O que fazer no dia e o que pede atenção, num lugar só.',
     mostra: ['Compromissos de hoje, com o tempo somado', 'Tarefas abertas (Todoist), que se concluem com um clique', 'O que pede atenção: portas, pilhas, areia, chuva, agendas com problema'],
     pc: true,
+    deMorador: true,
   },
   {
     id: 'agenda',
@@ -52,6 +54,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     resumo: 'Séries que cada um segue, cinemas e eventos perto de casa e os streamings.',
     mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões dos cinemas perto de casa, com o horário levando à compra', 'Eventos das próximas 2 semanas', 'Os streamings que cada um assina'],
     pc: true,
+    deMorador: true,
   },
   {
     id: 'historico',
@@ -93,6 +96,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     pc: false,
     celular: true,
     porQue: 'No computador, o próprio Spotify já está à mão.',
+    deMorador: true,
   },
   {
     id: 'computador',

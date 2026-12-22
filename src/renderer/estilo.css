@@ -1447,6 +1447,18 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .cortina-celular b { font-size: 18px; }
 .cortina-celular p { color: var(--apagado); }
 
+/* Painéis da casa (Meu perfil) e o código no login do celular */
+.paineis-da-casa { margin-top: 18px; padding-top: 18px; border-top: 1px solid rgb(var(--tinta) / 0.08); }
+.paineis-lista { list-style: none; padding: 0; margin: 8px 0 12px; }
+.paineis-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgb(var(--tinta) / 0.06); }
+.paineis-lista small { color: var(--apagado); margin-left: 6px; }
+.painel-novo { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.painel-novo label { flex: 1; min-width: 160px; }
+.painel-novo select, .painel-novo input { width: 100%; }
+.painel-codigo { margin: 12px 0; padding: 14px 16px; border-radius: 10px; background: rgb(var(--tinta) / 0.05); }
+.painel-codigo .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.12em; font-family: ui-monospace, Consolas, monospace; margin: 6px 0; }
+.entrar-codigo { font-size: 1.4rem; letter-spacing: 0.1em; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+
 /* Tema claro (fundo branco): as cores escritas direto acima, que só servem no escuro. */
 :root[data-fundo='branco'] {
   .lateral { background: rgb(0 0 0 / 0.03); }

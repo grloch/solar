@@ -35,28 +35,41 @@ import Perfis, { type PermAba } from './perfis/Perfis';
 import Rotinas from './rotinas/Rotinas';
 import { chamar, fundoDe, NO_CELULAR, useEvento, useMensagem, type Config, type Estado, type Resposta } from './solar';
 
-// Cada morador entra com o login dele (o mesmo da central).
+// Cada morador entra com o login dele (o mesmo da central). No celular, o painel da casa (o da parede, que não é de
+// ninguém) entra com o código que um administrador gera em Meu perfil.
 function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { rede: boolean; nomeCasa?: string; icone: string; aviso: string; usuario: string; entrou: () => void }) {
   const [usuario, setUsuario] = useState(sugerido);
   const [senha, setSenha] = useState('');
+  const [codigo, setCodigo] = useState('');
+  const [comCodigo, setComCodigo] = useState(false);
   const [msg, avisar] = useMensagem();
   useEffect(() => avisar(aviso, aviso && 'aviso'), [aviso, avisar]);
   const entrar = async () => {
     avisar('Entrando...');
-    const r = await chamar('sessao:entrar', { usuario, senha });
+    const r = comCodigo ? await chamar('sessao:entrar-painel', { codigo }) : await chamar('sessao:entrar', { usuario, senha });
     if (!r.ok) return avisar(r.mensagem, 'erro');
     entrou();
+  };
+  const trocar = () => {
+    setComCodigo((c) => !c);
+    avisar('');
   };
   return (
     <main className="login-tela">
       <form className="entrar" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
         <img src={icone} alt="" className="logo" />
         <h2>Entrar · {nomeCasa || 'Solar'}</h2>
-        <p className="sub">Use o seu usuário e a sua senha da casa.</p>
-        <label>Usuário<input id="entrar-usuario" autoComplete="username" spellCheck={false} autoFocus={!sugerido} value={usuario} onChange={(e) => setUsuario(e.target.value)} /></label>
-        <label>Senha<input id="entrar-senha" type="password" autoComplete="current-password" autoFocus={Boolean(sugerido)} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+        {comCodigo ? <>
+          <p className="sub">O código do painel da casa: um administrador gera em Meu perfil, no Solar do computador.</p>
+          <label>Código<input id="entrar-codigo" className="entrar-codigo" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="XXXX-XXXX" maxLength={12} value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} /></label>
+        </> : <>
+          <p className="sub">Use o seu usuário e a sua senha da casa.</p>
+          <label>Usuário<input id="entrar-usuario" autoComplete="username" spellCheck={false} autoFocus={!sugerido} value={usuario} onChange={(e) => setUsuario(e.target.value)} /></label>
+          <label>Senha<input id="entrar-senha" type="password" autoComplete="current-password" autoFocus={Boolean(sugerido)} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+        </>}
         <Msg m={msg} />
         <div className="acoes"><button className="primario">Entrar</button></div>
+        {NO_CELULAR && <button type="button" id="entrar-trocar" className="link" onClick={trocar}>{comCodigo ? 'Entrar com usuário e senha' : 'Painel da casa: entrar com código'}</button>}
         {rede && <button type="button" id="outra-casa" className="link" onClick={async () => (await chamar<boolean | Resposta>('casa:esquecer')) && location.reload()}>Conectar em outra casa</button>}
       </form>
     </main>
@@ -107,7 +120,8 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   // Sublinks de Casa: os só de administrador e os que pedem um aparelho (Impressora 3D só com impressora à vista).
   // Acompanha só a lista dos domínios presentes (texto), para não redesenhar a cada mudança de estado.
   const dominios = useSyncExternalStore(casa.assinar, () => [...new Set([...casa.itens.values(), ...casa.escondidos].map((i) => i.dominio).concat(casa.listas ? ['todo'] : []))].sort().join(' '));
-  const sublinks = DESTA_TELA.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)));
+  const painelDaCasa = Boolean(sessao.painelId); // o celular na parede, sem morador: as páginas de uma pessoa ficam de fora
+  const sublinks = DESTA_TELA.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)) && !(painelDaCasa && p.deMorador));
   // As impressoras que a pessoa vê (id do aparelho e nome): com mais de uma, cada uma vira um sublink da Impressora 3D.
   const listaImpressoras = useSyncExternalStore(casa.assinar, () =>
     JSON.stringify([...casa.itens.values(), ...casa.escondidos].filter((i) => i.dominio === 'impressora').map((i) => [i.id, i.nome]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))),

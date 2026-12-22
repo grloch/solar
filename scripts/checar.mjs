@@ -924,6 +924,10 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(pn.cookieDaPorta(8133) === 'solar_celular_8133' && pn.cookieDaPorta(8134) !== pn.cookieDaPorta(8133) && pn.lerCookie('solar_celular_8133=a; solar_celular_8134=b', pn.cookieDaPorta(8134)) === 'b', 'painel: um login guardado por porta (o Solar instalado e o do código no mesmo computador)');
   const agora = Date.now();
   ok(Object.keys(pn.sessoesValidas({ a: { sessao: { moradorId: 'a' }, em: agora }, b: { sessao: { moradorId: 'b' }, em: agora - 91 * 864e5 }, c: {} }, agora)).join() === 'a', 'painel: sessão vencida ou vazia não vale');
+  const codigoDoPainel = pn.gerarCodigo();
+  const codigos = Array.from({ length: 50 }, () => pn.gerarCodigo());
+  ok(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(codigoDoPainel) && new Set(codigos).size === 50, 'painel da casa: código de 8 letras e números, sem os que se confundem');
+  ok(pn.resumoDoCodigo(codigoDoPainel.toLowerCase().replace('-', ' ')) === pn.resumoDoCodigo(codigoDoPainel) && pn.resumoDoCodigo('AAAA-AAAA') !== pn.resumoDoCodigo('AAAA-AAAB'), 'painel da casa: o código vale digitado em minúsculas e sem o traço');
   let guardadas = {};
   const vistos = [];
   const p = pn.criarPainel({
@@ -935,6 +939,10 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     entrar: async (u, s) => {
       if (s !== 'certa') throw new Error('Usuário ou senha errados.');
       return { moradorId: 'm1', nome: 'Ana', perfil: 'morador' };
+    },
+    entrarPainel: async (c) => {
+      if (pn.resumoDoCodigo(c) !== pn.resumoDoCodigo(codigoDoPainel)) throw new Error('Código errado ou vencido.');
+      return { painelId: 'p1', moradorId: '', nome: 'Sala', perfil: 'morador' };
     },
     lerSessoes: () => guardadas,
     gravarSessoes: (g) => (guardadas = g),
@@ -957,6 +965,12 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const cookie = (r.headers.get('set-cookie') || '').split(';')[0];
   ok(!errada.valor.ok && (await r.json()).valor.ok && /HttpOnly/.test(r.headers.get('set-cookie')) && Object.keys(guardadas).length === 1 && !JSON.stringify(guardadas).includes(cookie.split('=')[1]), 'painel: entra com a senha certa e guarda só o resumo da sessão');
   const sem = await pedir('casa:painel');
+  const painelErrado = await (await pedir('sessao:entrar-painel', [{ codigo: 'AAAA-AAAA' }])).json();
+  const rp = await pedir('sessao:entrar-painel', [{ codigo: codigoDoPainel.toLowerCase() }]);
+  const doPainel = (rp.headers.get('set-cookie') || '').split(';')[0];
+  const comoPainel = await (await pedir('casa:painel', [1], doPainel)).json();
+  ok(!painelErrado.valor.ok && Boolean(doPainel) && comoPainel.ok && vistos.at(-1) === '', 'painel da casa: entra com o código, sem morador');
+  guardadas = Object.fromEntries(Object.entries(guardadas).filter(([, s]) => !s.sessao.painelId));
   const com = await (await pedir('casa:painel', [7], cookie)).json();
   const proibido = await pedir('instalar', [], cookie);
   const estado = await (await pedir('estado', [], cookie)).json();

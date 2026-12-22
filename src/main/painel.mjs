@@ -52,6 +52,19 @@ export function lerCookie(cabecalho, nome = COOKIE) {
 export function sessoesValidas(guardadas, agora = Date.now()) {
   return Object.fromEntries(Object.entries(guardadas || {}).filter(([, s]) => s?.sessao && agora - (s.em || 0) < DIAS_DA_SESSAO * 864e5));
 }
+// O código de um painel da casa: 8 letras e números sem os que se confundem (0 e O, 1 e I), mostrado como XXXX-XXXX.
+// Vale uma vez, por MINUTOS_DO_CODIGO; o Solar guarda só o resumo dele.
+export const MINUTOS_DO_CODIGO = 15;
+const LETRAS_DO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function gerarCodigo() {
+  const b = crypto.randomBytes(8);
+  const s = [...b].map((x) => LETRAS_DO_CODIGO[x % LETRAS_DO_CODIGO.length]).join('');
+  return `${s.slice(0, 4)}-${s.slice(4)}`;
+}
+// Como a pessoa digitou (minúsculas, sem o traço, com espaços) para a forma do que foi gerado.
+export const codigoLimpo = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const resumoDoCodigo = (c) => resumoDe(`painel:${codigoLimpo(c)}`);
+
 // O caminho pedido dentro da pasta das telas (nada fora dela).
 export function arquivoDe(pasta, url) {
   const rel = decodeURIComponent(String(url || '/').split('?')[0]).replace(/^\/+/, '') || 'index.html';
@@ -94,7 +107,7 @@ export async function liberarNoFirewall(porta, rodar = rodarSemTravar) {
 }
 
 // Liga o servidor. o: { pasta (das telas), porta, casa() -> nome da casa, dev (o Solar do código), tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
-// sessao, lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
+// sessao, entrarPainel(codigo) -> sessao (o painel da casa: { painelId, nome, perfil }, sem morador), lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
 export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
   const tentativas = new Map(); // endereço -> [quando] (senha errada)
@@ -132,12 +145,13 @@ export function criarPainel(o) {
     const { canal, args = [] } = await corpo(req);
     const s = sessaoDe(req);
     if (canal === 'estado') return json(res, 200, { ok: true, valor: o.estado(s?.sessao || null) });
-    if (canal === 'sessao:entrar') {
+    // Entrar: um morador, com o usuário e a senha dele, ou um painel da casa, com o código que um administrador gerou.
+    if (canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') {
       const ip = req.socket.remoteAddress || '';
       const recentes = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 10 * 60e3);
       if (recentes.length >= 8) return json(res, 200, { ok: true, valor: { ok: false, mensagem: 'Muitas tentativas. Espere alguns minutos.' } });
       try {
-        const sessao = await o.entrar(args[0]?.usuario, args[0]?.senha);
+        const sessao = canal === 'sessao:entrar' ? await o.entrar(args[0]?.usuario, args[0]?.senha) : await o.entrarPainel(args[0]?.codigo);
         const token = crypto.randomBytes(32).toString('base64url');
         gravar((l) => ({ ...l, [resumoDe(token)]: { sessao, em: Date.now() } }));
         tentativas.delete(ip);

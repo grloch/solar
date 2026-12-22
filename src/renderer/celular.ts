@@ -89,7 +89,7 @@ if (!('solar' in window)) {
     const resposta = await r.json().catch(() => ({ ok: false, mensagem: 'Resposta estranha do Solar.' }));
     if (!resposta.ok) throw new Error(resposta.mensagem || 'Não deu certo.');
     if (canal === 'estado' && resposta.valor?.config?.sessao) abrirEventos();
-    if (canal === 'sessao:entrar' && resposta.valor?.ok) abrirEventos();
+    if ((canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') && resposta.valor?.ok) abrirEventos();
     if (canal === 'sessao:sair') {
       fonte?.close();
       fonte = null;

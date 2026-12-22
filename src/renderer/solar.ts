@@ -47,7 +47,7 @@ export interface Config {
   assistente?: string;
   haUrl?: string;
   destino?: { tipo: string; host?: string };
-  sessao?: { moradorId?: string; nome: string; perfil: string };
+  sessao?: { moradorId?: string; painelId?: string; nome: string; perfil: string }; // painelId: o painel da casa (o celular na parede, sem morador)
   fundos?: Record<string, { pc?: Fundo; celular?: Fundo }>;
 }
 // O fundo de tela: as manchas que andam, preto ou branco (o tema claro). Cada morador escolhe em Meu perfil.

@@ -308,6 +308,8 @@ export const PREFERENCIAS = {
   somNoProtetor: (v) => (v === true ? true : undefined),
   // As cidades dos feriados estaduais e municipais na agenda ("4205407|Florianópolis|SC"; feriados.mjs).
   feriadosCidades: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^\d{7}\|[^|]{1,60}\|[A-Z]{2}$/.test(s)))].slice(0, 10),
+  // A agenda do morador também no painel da casa (o celular na parede): vem desligada, porque a agenda é de cada um.
+  agendaNoPainel: (v) => (v === true ? true : undefined),
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');

@@ -2,6 +2,7 @@
 // (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria e se atualiza
 // sozinho pelos Releases do GitHub.
 import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, session, powerMonitor } from 'electron';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -36,7 +37,7 @@ import { procurarBambu } from './bambu-rede.mjs';
 import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
-import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO } from './painel.mjs';
+import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO, gerarCodigo, resumoDoCodigo, MINUTOS_DO_CODIGO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
 import * as spotifyApi from './spotify.mjs';
 import { criarComputador } from './computador.mjs';
@@ -48,6 +49,8 @@ const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
 // casa ao sair (ele fecha e abre a cada arquivo salvo de src/main).
 const DEV = process.env.SOLAR_DEV === '1';
+// SOLAR_DEPURAR=<porta> npm run dev: as telas do Solar do código ficam abertas à depuração nessa porta (só no próprio computador).
+if (DEV && /^\d+$/.test(process.env.SOLAR_DEPURAR || '')) app.commandLine.appendSwitch('remote-debugging-port', process.env.SOLAR_DEPURAR);
 // Só no modo dev, para testar várias impressoras com uma: SOLAR_COPIA_IMPRESSORA=1 mostra uma cópia de cada, só
 // para ver (os comandos dela nunca chegam à impressora de verdade). Nada é gravado na central.
 const COPIA_IMPRESSORA = DEV && process.env.SOLAR_COPIA_IMPRESSORA === '1';
@@ -286,7 +289,7 @@ function comNivel(comodos, p, eu, { todos = false } = {}) {
 
 const semSegredos = (c) => {
   if (!c) return null;
-  const { ultimaLista, licencaEstado, celulares, ...resto } = c; // celulares: o resumo das sessões dos celulares
+  const { ultimaLista, licencaEstado, celulares, codigosDePainel, ...resto } = c; // celulares: o resumo das sessões dos celulares
   return resto;
 };
 
@@ -913,12 +916,31 @@ ipcMain.handle('feriados:buscar', async (_e, texto) => {
   }
 });
 // A de quem está usando: os links .ics dele (Meu perfil), lidos aqui (agenda.mjs). Ninguém vê a agenda de outro.
+// O painel da casa não é de ninguém: mostra as agendas de quem pediu em Meu perfil (cada uma com o nome do dono) e os
+// feriados de todas as cidades dos moradores, uma vez só.
+async function agendaDoPainel(inicio, fim, forcar) {
+  await contexto();
+  const todos = moradoresCache || [];
+  const agendas = [];
+  const eventos = [];
+  for (const m of todos.filter((x) => x.agendaNoPainel === true)) {
+    const r = await agendaDe(m, inicio, fim, { forcar }).catch(() => null);
+    if (!r) continue;
+    agendas.push(...r.agendas.filter((a) => a.id !== 'feriados').map((a) => ({ ...a, nome: `${a.nome} (${m.nome})` })));
+    eventos.push(...r.eventos.filter((e) => e.agenda !== 'feriados'));
+  }
+  const nacionais = feriados(inicio, fim);
+  const cidades = [...new Set(todos.flatMap((m) => m.feriadosCidades || []))].map(lerCidade);
+  const juntos = await feriadosLocais().juntar(nacionais, cidades, inicio, fim).catch(() => nacionais);
+  return { agendas: [...agendas, { id: 'feriados', nome: 'Feriados' }], eventos: [...eventos, ...juntos].sort((a, b) => a.inicio - b.inicio || a.fim - b.fim) };
+}
 ipcMain.handle('agenda:eventos', async (_e, { de, ate, forcar } = {}) => {
   try {
     if (rede.ehRede(lerConfig())) return { ok: true, agendas: [], eventos: feriados(Number(de), Number(ate)), semLinks: true, rede: true };
-    const { m } = await euMorador();
     const inicio = Number(de) || Date.now();
     const fim = Math.min(Number(ate) || inicio + 7 * 864e5, inicio + 400 * 864e5);
+    if (sessaoAtual()?.painelId) return { ok: true, ...(await agendaDoPainel(inicio, fim, Boolean(forcar))), semLinks: false, painel: true };
+    const { m } = await euMorador();
     const r = await agendaDe(m, inicio, fim, { forcar: Boolean(forcar) });
     // Os feriados das cidades da pessoa (Meu perfil) juntos aos nacionais, numa agenda só.
     const nacionais = r.eventos.filter((e) => e.agenda === 'feriados');
@@ -1343,7 +1365,7 @@ async function lerEventosPorTras() {
 // Os streamings que a pessoa assina (Lazer), a ordem do menu do celular e os gráficos do som. Ficam no moradores.json, como o
 // local: no Solar conectado pela rede, só se lê.
 let filaDePreferencias = Promise.resolve();
-const cidadesDe = (m) => ({ feriadosCidades: (m.feriadosCidades || []).map(lerCidade) });
+const cidadesDe = (m) => ({ feriadosCidades: (m.feriadosCidades || []).map(lerCidade), agendaNoPainel: m.agendaNoPainel === true });
 const somDe = (m) => ({ graficosDoSom: m.graficosDoSom !== false, estiloDoSom: m.estiloDoSom || 'barras', somNoProtetor: m.somNoProtetor === true });
 ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
   try {
@@ -1775,6 +1797,52 @@ async function entrarPeloCelular(usuario, senha) {
     fetch(`${c.haUrl}/auth/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.refresh_token }) }).catch(() => {});
   }
 }
+// Painéis da casa: o celular na parede não é de um morador. Um administrador gera em Meu perfil um código com o nome
+// do painel e o perfil que ele usa (o que ele vê e controla, como um morador daquele perfil; nunca o de administrador),
+// e o celular entra com ele. O código vale uma vez, por alguns minutos; o Solar guarda só o resumo. Tirar o painel
+// tira a sessão dele na hora.
+const paineisDaCasa = () => lerConfig().paineisDaCasa || {};
+const codigosValidos = () => (lerConfig().codigosDePainel || []).filter((c) => c.expira > Date.now());
+async function perfisDoPainel() {
+  const perfis = perfisDaCasa(await lerPermissoes(lerConfig().destino));
+  return Object.entries(perfis).filter(([id]) => id !== 'admin').map(([id, p]) => ({ id, rotulo: p.rotulo || id }));
+}
+soAdmin('paineis:ler', async () => {
+  const perfis = await perfisDoPainel();
+  const rotulo = (id) => perfis.find((p) => p.id === id)?.rotulo || id;
+  const sessoes = Object.values(lerConfig().celulares || {});
+  return {
+    ok: true,
+    perfis,
+    paineis: Object.entries(paineisDaCasa()).map(([id, p]) => ({ id, nome: p.nome, perfil: p.perfil, rotuloPerfil: rotulo(p.perfil), em: p.em, entrou: sessoes.some((s) => s.sessao?.painelId === id) })),
+    pendentes: codigosValidos().map((c) => ({ nome: c.nome, rotuloPerfil: rotulo(c.perfil), expira: c.expira })),
+  };
+});
+soAdmin('paineis:codigo', async (_e, { nome, perfil } = {}) => {
+  if (peloCelular()) throw new Error('Isso se faz no computador.');
+  const limpo = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!limpo) return { ok: false, mensagem: 'Dê um nome ao painel (por exemplo, Sala).' };
+  if (!(await perfisDoPainel()).some((p) => p.id === perfil)) return { ok: false, mensagem: 'Escolha o perfil do painel.' };
+  const codigo = gerarCodigo();
+  const expira = Date.now() + MINUTOS_DO_CODIGO * 60e3;
+  salvarConfig({ codigosDePainel: [...codigosValidos(), { resumo: resumoDoCodigo(codigo), nome: limpo, perfil, expira }] });
+  return { ok: true, codigo, expira, minutos: MINUTOS_DO_CODIGO };
+});
+soAdmin('paineis:tirar', async (_e, id) => {
+  const { [id]: saiu, ...ficam } = paineisDaCasa();
+  if (!saiu) return { ok: false, mensagem: 'Esse painel já tinha saído.' };
+  salvarConfig({ paineisDaCasa: ficam });
+  painel?.esquecer((s) => s.painelId === id);
+  return { ok: true, mensagem: `${saiu.nome} saiu: o celular volta para a tela de entrar.` };
+});
+async function entrarComoPainel(codigo) {
+  const resumo = resumoDoCodigo(codigo);
+  const c = codigosValidos().find((x) => x.resumo === resumo);
+  if (!c) throw new Error('Código errado ou vencido. Peça outro a um administrador (Meu perfil, no Solar do computador).');
+  const id = crypto.randomUUID();
+  salvarConfig({ codigosDePainel: codigosValidos().filter((x) => x.resumo !== resumo), paineisDaCasa: { ...paineisDaCasa(), [id]: { nome: c.nome, perfil: c.perfil, em: new Date().toISOString() } } });
+  return { painelId: id, moradorId: '', nome: c.nome, perfil: c.perfil };
+}
 const portaDoPainel = () => lerConfig().painel?.porta || (DEV ? PORTA_PADRAO + 1 : PORTA_PADRAO); // o dev roda junto com o instalado
 async function ligarPainel() {
   const c = lerConfig();
@@ -1789,6 +1857,7 @@ async function ligarPainel() {
     tratador: (canal) => TRATADORES.get(canal),
     comSessao: (sessao, fn) => doCelular.run({ sessao }, fn),
     entrar: entrarPeloCelular,
+    entrarPainel: entrarComoPainel,
     lerSessoes: () => lerConfig().celulares || {},
     gravarSessoes: (celulares) => salvarConfig({ celulares }),
     estado: (sessao) => {
@@ -1874,7 +1943,7 @@ soAdmin('painel:ligar', async (_e, ligar) => {
   salvarConfig({ painel: { ...lerConfig().painel, ligado: Boolean(ligar) } });
   if (!ligar) {
     await desligarPainel();
-    salvarConfig({ celulares: {} }); // desligar tira todos os celulares: ligar de novo pede o login outra vez
+    salvarConfig({ celulares: {}, paineisDaCasa: {} }); // desligar tira todos os celulares: ligar de novo pede o login outra vez
     return { ok: true, mensagem: 'Painel do celular desligado; os celulares saíram.' };
   }
   salvarConfig({ painel: { ...lerConfig().painel, firewallRecusado: false } }); // pedido de quem clicou: pergunta de novo

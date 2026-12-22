@@ -2,7 +2,7 @@
 // vem; o link nunca volta para a tela), com Apagar só dela. Abaixo, um campo para colar uma ou várias de uma vez,
 // que se juntam às que já estão.
 import { useEffect, useState } from 'react';
-import { Msg } from '../comum';
+import { Chave, Msg } from '../comum';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
 
 interface MinhaAgenda {
@@ -18,6 +18,15 @@ export default function MinhasAgendas({ rede }: { rede: boolean }) {
   const [confirmar, setConfirmar] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [msg, avisar] = useMensagem();
+  // A agenda também no painel da casa (o celular na parede, que não é de ninguém): vem desligada.
+  const [noPainel, setNoPainel] = useState<boolean | null>(null);
+  useEffect(() => void chamar<Resposta & { agendaNoPainel?: boolean }>('perfil:preferencias').then((r) => setNoPainel(r.ok ? Boolean(r.agendaNoPainel) : null), () => setNoPainel(null)), []);
+  const mudarNoPainel = async (sim: boolean) => {
+    setNoPainel(sim);
+    const r = await chamar<Resposta & { agendaNoPainel?: boolean }>('perfil:preferencias', { agendaNoPainel: sim }).catch((e) => ({ ok: false, mensagem: limparErro(e), agendaNoPainel: !sim }));
+    if (!r.ok) avisar(r.mensagem, 'erro');
+    setNoPainel(Boolean(r.agendaNoPainel));
+  };
 
   const ler = () =>
     chamar<Resposta & { agendas: MinhaAgenda[] }>('perfil:agendas').then(
@@ -71,6 +80,7 @@ export default function MinhasAgendas({ rede }: { rede: boolean }) {
           ))}
         </ul>
       )}
+      {!rede && noPainel !== null && Boolean(lista?.length) && <Chave nome="Mostrar a minha agenda no painel da casa" ligada={noPainel} mudar={(sim) => void mudarNoPainel(sim)} />}
       {!rede && (
         <>
           <label className="agendas-novas">

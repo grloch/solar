@@ -220,8 +220,79 @@ function PainelNoCelular() {
           </div>
         </div>
       )}
+      {p.ligado && p.admin && <PaineisDaCasa />}
       <Msg m={msg} />
     </section>
+  );
+}
+
+interface PainelDaCasa { id: string; nome: string; rotuloPerfil: string; entrou: boolean }
+// Os painéis da casa (o celular na parede, que não é de ninguém): o administrador gera um código com o nome e o perfil,
+// e o celular entra com ele, em vez de um usuário e senha. O código vale uma vez, por alguns minutos.
+function PaineisDaCasa() {
+  const [d, setD] = useState<{ perfis: { id: string; rotulo: string }[]; paineis: PainelDaCasa[]; pendentes: { nome: string; rotuloPerfil: string; expira: number }[] } | null>(null);
+  const [nome, setNome] = useState('');
+  const [perfil, setPerfil] = useState('');
+  const [codigo, setCodigo] = useState<{ codigo: string; nome: string; minutos: number } | null>(null);
+  const [msg, avisar] = useMensagem();
+  const ler = () => chamar<Resposta & NonNullable<typeof d>>('paineis:ler').then((r) => {
+    setD(r);
+    setPerfil((p) => p || r.perfis.find((x) => x.id === 'morador')?.id || r.perfis[0]?.id || '');
+  }, (e) => avisar(limparErro(e), 'erro'));
+  useEffect(() => void ler(), []);
+  // Enquanto o código está na tela, confere se o celular já entrou com ele.
+  useEffect(() => {
+    if (!codigo) return;
+    const t = setInterval(() => void ler(), 4000);
+    return () => clearInterval(t);
+  }, [codigo]);
+  if (!d) return null;
+  const gerar = async () => {
+    const r = await chamar<Resposta & { codigo: string; minutos: number }>('paineis:codigo', { nome, perfil }).catch((e) => ({ ok: false, mensagem: limparErro(e), codigo: '', minutos: 0 }));
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    avisar('');
+    setCodigo({ codigo: r.codigo, nome: nome.trim(), minutos: r.minutos });
+    setNome('');
+    ler();
+  };
+  const tirar = async (p: PainelDaCasa) => {
+    if (!confirm(`Tirar o painel "${p.nome}"? O celular dele volta para a tela de entrar.`)) return;
+    const r = await chamar('paineis:tirar', p.id).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
+    avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+    ler();
+  };
+  const entrouAgora = codigo && !d.pendentes.some((x) => x.nome === codigo.nome);
+  return (
+    <div className="paineis-da-casa">
+      <h4>Painéis da casa</h4>
+      <p className="apagado">Para o celular na parede, que não é de ninguém: ele entra com um código, em vez de um usuário, e vê e controla o que o perfil escolhido deixa. No painel da casa, os avisos aparecem e são falados.</p>
+      {d.paineis.length > 0 && (
+        <ul className="paineis-lista">
+          {d.paineis.map((p) => (
+            <li key={p.id}>
+              <span><b>{p.nome}</b> <small>{p.rotuloPerfil}{p.entrou ? '' : ' · saiu'}</small></span>
+              <button onClick={() => tirar(p)}>Tirar</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {codigo && (
+        <div className="painel-codigo" aria-live="polite">
+          {entrouAgora ? <p><b>{codigo.nome}</b> entrou.</p> : <>
+            <p>No celular de <b>{codigo.nome}</b>, toque em <i>Painel da casa: entrar com código</i> e digite:</p>
+            <p className="codigo">{codigo.codigo}</p>
+            <p className="apagado">Vale uma vez, pelos próximos {codigo.minutos} minutos.</p>
+          </>}
+          <div className="acoes esquerda"><button onClick={() => setCodigo(null)}>{entrouAgora ? 'Fechar' : 'Esconder o código'}</button></div>
+        </div>
+      )}
+      <form className="painel-novo" onSubmit={(e) => { e.preventDefault(); void gerar(); }}>
+        <label>Nome do painel<input id="painel-nome" placeholder="Ex.: Sala" maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} /></label>
+        <label>Perfil<select id="painel-perfil" value={perfil} onChange={(e) => setPerfil(e.target.value)}>{d.perfis.map((p) => <option key={p.id} value={p.id}>{p.rotulo}</option>)}</select></label>
+        <button id="painel-gerar" className="primario">Gerar o código</button>
+      </form>
+      <Msg m={msg} />
+    </div>
   );
 }
 

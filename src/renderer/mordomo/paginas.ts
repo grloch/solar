@@ -28,7 +28,7 @@ export const PAGINAS: PaginaDoMordomo[] = [
     id: 'agenda',
     nome: 'Agenda',
     resumo: 'Os próximos dias das agendas de quem está usando o Solar.',
-    mostra: ['Compromissos, dias hora a hora e mês, com as agendas em cores', 'Recusados e cancelados riscados', 'Feriados nacionais'],
+    mostra: ['Compromissos, dias hora a hora e mês, com as agendas em cores', 'Recusados e cancelados riscados', 'Feriados nacionais e, em Meu perfil, os estaduais e municipais das suas cidades'],
     pc: true,
   },
   {

@@ -306,6 +306,8 @@ export const PREFERENCIAS = {
   // O estilo deles (as barras são o padrão) e se o protetor de tela do painel vira os gráficos com a música.
   estiloDoSom: (v) => (['led', 'espelho', 'espiral', 'tunel', 'explosao', 'anel'].includes(v) ? v : undefined),
   somNoProtetor: (v) => (v === true ? true : undefined),
+  // As cidades dos feriados estaduais e municipais na agenda ("4205407|Florianópolis|SC"; feriados.mjs).
+  feriadosCidades: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^\d{7}\|[^|]{1,60}\|[A-Z]{2}$/.test(s)))].slice(0, 10),
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');

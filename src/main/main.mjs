@@ -16,6 +16,7 @@ import { criarPets } from './pets.mjs';
 import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
+import { criarFeriados, lerCidade } from './feriados.mjs';
 import { buscarLugares, criarPrevisao, localLimpo, nomeDoPonto, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
 import * as historico from './historico.mjs';
@@ -884,6 +885,16 @@ ipcMain.handle('perfil:senha', async (_e, { atual, nova } = {}) => {
 });
 
 // ---------- Agenda ----------
+let feriadosDaCasa = null;
+const feriadosLocais = () => (feriadosDaCasa ??= criarFeriados({ pasta: path.join(app.getPath('userData'), 'feriados') }));
+// A busca das cidades dos feriados (Meu perfil), na lista de municípios do IBGE.
+ipcMain.handle('feriados:buscar', async (_e, texto) => {
+  try {
+    return { ok: true, cidades: await feriadosLocais().buscar(String(texto || '').slice(0, 60)) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 // A de quem está usando: os links .ics dele (Meu perfil), lidos aqui (agenda.mjs). Ninguém vê a agenda de outro.
 ipcMain.handle('agenda:eventos', async (_e, { de, ate, forcar } = {}) => {
   try {
@@ -892,6 +903,10 @@ ipcMain.handle('agenda:eventos', async (_e, { de, ate, forcar } = {}) => {
     const inicio = Number(de) || Date.now();
     const fim = Math.min(Number(ate) || inicio + 7 * 864e5, inicio + 400 * 864e5);
     const r = await agendaDe(m, inicio, fim, { forcar: Boolean(forcar) });
+    // Os feriados das cidades da pessoa (Meu perfil) juntos aos nacionais, numa agenda só.
+    const nacionais = r.eventos.filter((e) => e.agenda === 'feriados');
+    const juntos = await feriadosLocais().juntar(nacionais, (m.feriadosCidades || []).map(lerCidade), inicio, fim).catch(() => nacionais);
+    r.eventos = [...r.eventos.filter((e) => e.agenda !== 'feriados'), ...juntos].sort((a, b) => a.inicio - b.inicio || a.fim - b.fim);
     return { ok: true, ...r, semLinks: !linksDe(m).length };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -1311,18 +1326,19 @@ async function lerEventosPorTras() {
 // Os streamings que a pessoa assina (Lazer), a ordem do menu do celular e os gráficos do som. Ficam no moradores.json, como o
 // local: no Solar conectado pela rede, só se lê.
 let filaDePreferencias = Promise.resolve();
+const cidadesDe = (m) => ({ feriadosCidades: (m.feriadosCidades || []).map(lerCidade) });
 const somDe = (m) => ({ graficosDoSom: m.graficosDoSom !== false, estiloDoSom: m.estiloDoSom || 'barras', somNoProtetor: m.somNoProtetor === true });
 ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
   try {
     const { m } = await euMorador();
-    if (mudar === undefined) return { ok: true, streamings: m.streamings || [], menuCelular: m.menuCelular || [], ...somDe(m), rede: rede.ehRede(lerConfig()) };
+    if (mudar === undefined) return { ok: true, streamings: m.streamings || [], menuCelular: m.menuCelular || [], ...somDe(m), ...cidadesDe(m), rede: rede.ehRede(lerConfig()) };
     if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
     // Em fila: cliques seguidos gravam na ordem em que chegaram (cada um lê e regrava o moradores.json).
     const gravar = filaDePreferencias.then(() => definirPreferencias(lerConfig().destino, m.id, mudar || {}));
     filaDePreferencias = gravar.catch(() => {});
     const novo = await gravar;
     moradoresCache = null;
-    return { ok: true, streamings: novo.streamings || [], menuCelular: novo.menuCelular || [], ...somDe(novo) };
+    return { ok: true, streamings: novo.streamings || [], menuCelular: novo.menuCelular || [], ...somDe(novo), ...cidadesDe(novo) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }

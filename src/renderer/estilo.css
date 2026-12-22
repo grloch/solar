@@ -1259,6 +1259,11 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 /* Onde tocar: uma lista, como no mordomo (o que toca agora em verde). */
 .spotify-aparelhos { display: flex; flex-direction: column; min-width: min(416px, 80vw); }
 .spotify-estilos { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.feriados-busca { margin-top: 12px; }
+.feriados-busca label { display: flex; flex-direction: column; gap: 6px; }
+.feriados-achadas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.feriados-achadas button { display: inline-flex; align-items: baseline; gap: 6px; }
+.feriados-achadas small { color: var(--apagado); font-size: 12px; }
 .som-estilos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .som-estilos button { display: inline-flex; align-items: center; gap: 8px; }
 .som-estilos button .icone { width: 18px; height: 18px; color: var(--apagado); }

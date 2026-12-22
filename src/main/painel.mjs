@@ -30,7 +30,7 @@ export const CANAIS_DO_CELULAR = new Set([
   'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso',
   'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'agenda:eventos',
   'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
-  'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
+  'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'feriados:buscar', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',

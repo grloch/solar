@@ -1237,6 +1237,46 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const bt = pc.juntarBluetooth([{ nome: 'Fone', bateria: 45, conectado: false }], mem, 60e3);
   ok(bt.length === 1 && bt[0].conectado && bt[0].carregando && pc.juntarBluetooth([{ nome: 'Fone', bateria: 45, conectado: false }], mem, 10 * 60e3)[0].conectado === false, 'computador: Bluetooth sem repetir, segue conectado por 3 min e carregando quando a bateria sobe');
 }
+{
+  // Feriados das cidades (dados inventados, sem internet): junto aos nacionais, um evento por dia e nome com o "Onde";
+  // o ano sem arquivo repete o anterior, com a Sexta-feira Santa recalculada pela Páscoa.
+  const fer = await import(new URL('../src/main/feriados.mjs', import.meta.url));
+  const ag = await import(new URL('../src/main/agenda.mjs', import.meta.url));
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'solar-feriados-'));
+  const dados = {
+    'municipios': [{ 'municipio-id': 4299901, 'municipio-nome': 'Vila Inventada', 'UF-sigla': 'SC' }, { 'municipio-id': 3599902, 'municipio-nome': 'Outra Vila', 'UF-sigla': 'SP' }],
+    'municipal/json/2026': [
+      { data: '03/04/2026', nome: 'Sexta-Feira Santa', descricao: 'Lei municipal 1', uf: 'SC', codigo_ibge: 4299901 },
+      { data: '10/05/2026', nome: 'Aniversário da Cidade', descricao: 'Lei municipal 2', uf: 'SC', codigo_ibge: 4299901 },
+      { data: '11/05/2026', nome: 'Aniversário da Cidade', descricao: 'Lei de outra', uf: 'SP', codigo_ibge: 3599902 },
+    ],
+    'estadual/json/2026': [{ data: '11/08/2026', nome: 'Dia do Estado', descricao: 'Lei estadual', uf: 'SC', codigo_ibge: null }],
+  };
+  const buscar = async (url) => {
+    const chave = String(url).includes('localidades') ? 'municipios' : String(url).replace(/^.*\/feriados\//, '').replace(/\.json$/, '');
+    return dados[chave] ? new Response(JSON.stringify(dados[chave]), { status: 200 }) : new Response('', { status: 404 });
+  };
+  const f = fer.criarFeriados({ pasta, buscar });
+  const achou = await f.buscar('vila inv');
+  const cidade = [{ id: '4299901', nome: 'Vila Inventada', uf: 'SC' }];
+  const ano = (a) => [new Date(a, 0, 1).getTime(), new Date(a + 1, 0, 1).getTime()];
+  const [de26, ate26] = ano(2026);
+  const r26 = await f.juntar(ag.feriados(de26, ate26), cidade, de26, ate26);
+  const sexta = r26.find((e) => /sexta/i.test(e.titulo));
+  const aniv = r26.find((e) => /anivers/i.test(e.titulo));
+  const [de27, ate27] = ano(2027);
+  const r27 = await f.juntar(ag.feriados(de27, ate27), cidade, de27, ate27);
+  const sexta27 = r27.filter((e) => /sexta/i.test(e.titulo));
+  fs.rmSync(pasta, { recursive: true, force: true });
+  ok(
+    achou.length === 1 && achou[0].id === '4299901' &&
+      sexta.local === 'Nacional · Municipal (Vila Inventada)' && r26.filter((e) => /sexta/i.test(e.titulo)).length === 1 &&
+      aniv.titulo === 'Aniversário da Cidade (Vila Inventada)' && r26.some((e) => e.local === 'Estadual (SC)') && !r26.some((e) => /Outra/.test(e.local)) &&
+      sexta27.length === 1 && new Date(sexta27[0].inicio).getDate() === 26 && sexta27[0].local.includes('Municipal') &&
+      r27.some((e) => /anivers/i.test(e.titulo) && new Date(e.inicio).getMonth() === 4 && new Date(e.inicio).getDate() === 10),
+    'feriados: as cidades escolhidas junto aos nacionais, um evento por feriado com o "Onde", e o ano sem arquivo repetido (a Páscoa recalculada)',
+  );
+}
 
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);

@@ -1,5 +1,5 @@
 // A página da Agenda: Compromissos (os próximos dias em lista, a mesma da Casa), Dias (hora a hora) e Mês (em
-// grade, andando de mês em mês). As agendas em cores, os feriados nacionais junto, e o ajuste num botão à vista.
+// grade, andando de mês em mês). As agendas em cores, os feriados (nacionais e os das cidades de Meu perfil) numa agenda só, e o ajuste num botão à vista.
 import { useEffect, useMemo, useRef, useState, type UIEvent, type WheelEvent } from 'react';
 import { Carregando, Tela, Topo } from '../comum';
 import { coresDe, diasDaAgenda, doDia, hora, inicioDoDia, maisDias, nomeDoDia, useAgenda, useAgora, useAjuste, visiveis, type Evento } from './dados';

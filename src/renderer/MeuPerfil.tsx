@@ -8,6 +8,7 @@ import { ESTILOS, NOME_ESTILO, useSomEscolhido } from './midia/Visualizador';
 import { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR } from './midia/MenuGrande';
 import LigarTelegram from './LigarTelegram';
 import MinhasAgendas from './agenda/MinhasAgendas';
+import MeusFeriados from './agenda/MeusFeriados';
 import LocalDoTempo, { type Local } from './tempo/LocalDoTempo';
 import { chamar, fundoDe, limparErro, NO_CELULAR, useMensagem, type Config, type Fundo, type Resposta } from './solar';
 
@@ -375,6 +376,7 @@ export default function MeuPerfil() {
       {!NO_CELULAR && <PainelNoCelular />}
       {!NO_CELULAR && <MenuDoCelular admin={p.admin} />}
       <MinhasAgendas rede={dados.rede} />
+      <MeusFeriados />
       <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
 
       <section className="grupo">

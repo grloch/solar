@@ -7,36 +7,37 @@ import { useAtencao } from './atencao';
 import { useCasa, type Previsao } from './loja';
 import { inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
 import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from '../agenda/Lista';
+import { t, LOCAL } from '../idioma';
 
-const horaMinuto = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const horaMinuto = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 
 export function Relogio({ nome }: { nome: string }) {
   const [hora, marcar] = useState(() => horaMinuto(new Date()));
   useEffect(() => {
-    const t = setInterval(() => marcar(horaMinuto(new Date())), 1000);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => marcar(horaMinuto(new Date())), 1000);
+    return () => clearInterval(relogio);
   }, []);
   const d = new Date();
   const h = d.getHours();
-  const data = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const data = d.toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <>
       <div className="casa-hora">{hora}</div>
       <div className="casa-data">{data[0].toUpperCase() + data.slice(1)}</div>
-      <div className="casa-ola">{h < 5 || h >= 18 ? 'Boa noite' : h < 12 ? 'Bom dia' : 'Boa tarde'}{nome && `, ${nome}`}</div>
+      <div className="casa-ola">{h < 5 || h >= 18 ? t('Boa noite') : h < 12 ? t('Bom dia') : t('Boa tarde')}{nome && `, ${nome}`}</div>
     </>
   );
 }
 
 // O tempo de agora e das próximas horas; clicar abre a página do Tempo.
-export function Tempo({ t, abrir }: { t: Previsao; abrir: () => void }) {
-  const [ic, nome] = [iconeDe(t.condicao), nomeDe(t.condicao)];
-  const horas = t.horas.filter((h) => new Date(h.quando).getTime() > Date.now());
+export function Tempo({ t: tempo, abrir }: { t: Previsao; abrir: () => void }) {
+  const [ic, nome] = [iconeDe(tempo.condicao), nomeDe(tempo.condicao)];
+  const horas = tempo.horas.filter((h) => new Date(h.quando).getTime() > Date.now());
   const chuva = horas.slice(0, 12).find((h) => h.chuva >= 0.5); // a partir de 0,5 mm na hora conta como chuva
   return (
-    <button className="casa-tempo" onClick={abrir} title="Abrir o Tempo" aria-label={`Tempo: ${nome}, ${Math.round(t.temperatura)} graus. Abrir o Tempo`}>
-      <div className="tempo-agora"><Icone nome={ic} /><span className="tempo-graus">{Number.isFinite(t.temperatura) && `${Math.round(t.temperatura)}°`}</span><span className="sub">{nome}{t.lugar && ` · ${t.lugar}`}</span></div>
-      {chuva && <span className="aviso">Chuva provável às {horaMinuto(new Date(chuva.quando))}</span>}
+    <button className="casa-tempo" onClick={abrir} title={t('Abrir o Tempo')} aria-label={t('Tempo: {nome}, {round} graus. Abrir o Tempo', { nome, round: Math.round(tempo.temperatura) })}>
+      <div className="tempo-agora"><Icone nome={ic} /><span className="tempo-graus">{Number.isFinite(tempo.temperatura) && `${Math.round(tempo.temperatura)}°`}</span><span className="sub">{nome}{tempo.lugar && ` · ${tempo.lugar}`}</span></div>
+      {chuva && <span className="aviso">{t('Chuva provável às {horaMinuto}', { horaMinuto: horaMinuto(new Date(chuva.quando)) })}</span>}
       <div className="tempo-horas">
         {horas.slice(0, 6).map((h) => <span key={h.quando}><small>{new Date(h.quando).getHours()}h</small><Icone nome={iconeDe(h.condicao)} />{Math.round(h.temperatura)}°</span>)}
       </div>
@@ -48,7 +49,7 @@ export function Tempo({ t, abrir }: { t: Previsao; abrir: () => void }) {
 // ao vivo da loja (o sensor de status); a peça, as camadas e o término, do impressora:ler enquanto houver impressão.
 const IMPRIMINDO = ['running', 'prepare', 'pause'];
 interface Impressao { vigia: string; nome: string; status: string; ativa: boolean; peca: string; progresso: number; fim: number | null; camada: number | null; camadas: number | null }
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hm = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 
 function Impressoes({ irImpressora }: { irImpressora: (vigia: string) => void }) {
   const casa = useCasa();
@@ -60,10 +61,10 @@ function Impressoes({ irImpressora }: { irImpressora: (vigia: string) => void })
     let vivo = true;
     const ler = () => chamar<Resposta & { impressoras?: Impressao[] }>('impressora:ler').then((r) => vivo && r.ok && setDados(r.impressoras || [])).catch(() => {});
     ler();
-    const t = setInterval(ler, 30e3);
+    const relogio = setInterval(ler, 30e3);
     return () => {
       vivo = false;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, [chave]);
   const ativas = dados.filter((i) => i.ativa && chave.includes(i.vigia + '='));
@@ -74,11 +75,11 @@ function Impressoes({ irImpressora }: { irImpressora: (vigia: string) => void })
         const pausada = i.status === 'pause';
         const detalhe = [
           pausada ? 'pausada' : i.status === 'prepare' ? 'preparando' : null,
-          i.fim && !pausada ? `termina às ${hm(i.fim)}` : null,
-          i.camada != null && i.camadas ? `camada ${i.camada} de ${i.camadas}` : null,
+          i.fim && !pausada ? t('termina às {hm}', { hm: hm(i.fim) }) : null,
+          i.camada != null && i.camadas ? t('camada {camada} de {camadas}', { camada: i.camada, camadas: i.camadas }) : null,
         ].filter(Boolean).join(' · ');
         return (
-          <button key={i.vigia} className={`casa-impressao ${pausada ? 'pausada' : ''}`} onClick={() => irImpressora(i.vigia)} aria-label={`${i.nome}: ${i.peca || 'imprimindo'}, ${i.progresso}%. Abrir a impressora`}>
+          <button key={i.vigia} className={`casa-impressao ${pausada ? 'pausada' : ''}`} onClick={() => irImpressora(i.vigia)} aria-label={t('{nome}: {peca}, {progresso}%. Abrir a impressora', { nome: i.nome, peca: i.peca || t('imprimindo'), progresso: i.progresso })}>
             <span className="casa-impressao-linha"><Icone nome="impressora" /><span>{i.peca || i.nome}</span><b>{i.progresso}%</b></span>
             <span className={`impressora-barra ${pausada ? 'pausada' : ''}`}><span style={{ width: `${i.progresso}%` }} /></span>
             {detalhe && <small>{detalhe}</small>}
@@ -94,14 +95,14 @@ function Agora({ irImpressora }: { irImpressora: (vigia: string) => void }) {
   const atencao = useAtencao();
   return (
     <section className="casa-agora">
-      <h3>Agora na casa</h3>
-      <div className="quem">{casa.moradores.map((m) => <span key={m.id} className={m.emCasa ? 'em-casa' : ''}>{m.nome} · {m.emCasa ? 'em casa' : 'fora'}</span>)}</div>
+      <h3>{t('Agora na casa')}</h3>
+      <div className="quem">{casa.moradores.map((m) => <span key={m.id} className={m.emCasa ? 'em-casa' : ''}>{m.nome} · {m.emCasa ? t('em casa') : t('fora')}</span>)}</div>
       <Impressoes irImpressora={irImpressora} />
       {atencao.length ? (
         <ul>
           {atencao.map((a) => <li key={a.id} className="atencao"><Icone nome={a.icone} /><span>{a.texto}</span><small>{a.detalhe}</small></li>)}
         </ul>
-      ) : <p className="sub">Tudo em ordem.</p>}
+      ) : <p className="sub">{t('Tudo em ordem.')}</p>}
     </section>
   );
 }
@@ -115,10 +116,10 @@ export function AgendaDaCasa({ irAgenda, irPerfil }: { irAgenda: () => void; irP
   return (
     <section className="casa-agenda">
       <div className="casa-agenda-topo">
-        <h3><button className="casa-agenda-link" onClick={irAgenda} title="Abrir a agenda">Agenda</button></h3>
+        <h3><button className="casa-agenda-link" onClick={irAgenda} title={t('Abrir a agenda')}>{t('Agenda')}</button></h3>
         <BotaoAjuste abrir={ajustar} />
       </div>
-      {!dados ? (erro ? <p className="sub">{erro}</p> : <p className="sub">Lendo a agenda...</p>) : (
+      {!dados ? (erro ? <p className="sub">{erro}</p> : <p className="sub">{t('Lendo a agenda...')}</p>) : (
         <>
           <AvisosDaAgenda dados={dados} irPerfil={irPerfil} />
           {!dados.semLinks && <ListaAgenda dados={dados} agora={agora} abrir={abrir} dias={3} />}
@@ -167,10 +168,10 @@ function FaixaDaCasa({ admin, irSpotify, irComputador, mostrou }: { admin: boole
         })
         .catch(() => {});
     ler();
-    const t = setInterval(ler, SPOTIFY_MS);
+    const relogio = setInterval(ler, SPOTIFY_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, []);
   useEffect(() => {
@@ -178,8 +179,8 @@ function FaixaDaCasa({ admin, irSpotify, irComputador, mostrou }: { admin: boole
     antes.current = spotify.tocando;
     if (!parou) return setParando(false);
     setParando(true);
-    const t = setTimeout(() => setParando(false), 5000);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => setParando(false), 5000);
+    return () => clearTimeout(relogio);
   }, [spotify.tocando]);
   const comSpotify = spotify.daqui && spotify.ligado;
   const aparece = admin || comSpotify;
@@ -188,10 +189,10 @@ function FaixaDaCasa({ admin, irSpotify, irComputador, mostrou }: { admin: boole
   }, [aparece, mostrou]);
   if (!aparece) return null;
   return (
-    <nav className="casa-faixa" aria-label="Atalhos">
-      {admin && <button onClick={irComputador} aria-label="Computador"><Icone nome="notebook" /></button>}
+    <nav className="casa-faixa" aria-label={t('Atalhos')}>
+      {admin && <button onClick={irComputador} aria-label={t('Computador')}><Icone nome="notebook" /></button>}
       {comSpotify && (
-        <button onClick={irSpotify} aria-label={spotify.tocando ? 'Spotify, tocando' : 'Spotify'} className={spotify.tocando ? 'tocando' : ''}>
+        <button onClick={irSpotify} aria-label={spotify.tocando ? t('Spotify, tocando') : t('Spotify')} className={spotify.tocando ? 'tocando' : ''}>
           <span className="casa-faixa-empilha">
             {(spotify.tocando || parando) && <span className={`equalizador ${spotify.tocando ? '' : 'parando'}`} aria-hidden="true"><i /><i /><i /><i /><i /></span>}
             <LogoDoSpotify />
@@ -205,8 +206,8 @@ function FaixaDaCasa({ admin, irSpotify, irComputador, mostrou }: { admin: boole
 export default function Casa({ nome, admin, irAgenda, irPerfil, irTempo, irImpressora, irSpotify, irComputador }: { nome: string; admin: boolean; irAgenda: () => void; irPerfil?: () => void; irTempo: () => void; irImpressora: (vigia: string) => void; irSpotify: () => void; irComputador: () => void }) {
   const casa = useCasa();
   useEffect(() => {
-    const t = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);
+    return () => clearInterval(relogio);
   }, [casa]);
   const [comFaixa, setComFaixa] = useState(() => NO_CELULAR && (admin || (spotifyVisto.daqui && spotifyVisto.ligado)));
   if (casa.lendo) return <Tela id="casa"><Carregando /></Tela>;

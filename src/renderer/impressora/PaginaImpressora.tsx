@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Carregando, Icone, Tela, Topo } from '../comum';
 import { chamar, limparErro, type Resposta } from '../solar';
+import { t, LOCAL } from '../idioma';
 
 interface Bandeja {
   id: string;
@@ -52,10 +53,10 @@ type Dados = Resposta & { impressoras?: Impressora[] };
 
 const LER_MS = 3000;
 const FOTO_MS = 2000;
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hm = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 // 110 -> "1h50"; 45 -> "45 min".
 const tempo = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`);
-const graus = (v: number | null, alvo?: number | null) => (v == null ? '–' : <>{Math.round(v)}°{alvo != null && alvo > 0 && <small> alvo {Math.round(alvo)}°</small>}</>);
+const graus = (v: number | null, alvo?: number | null) => (v == null ? '–' : <>{Math.round(v)}°{alvo != null && alvo > 0 && <small>{' '}{t('alvo {round}°', { round: Math.round(alvo) })}</small>}</>);
 
 // A câmera: uma foto a cada 2 s (a central assina o caminho; a da A1 não tem vídeo), só com a impressora ligada.
 function Camera({ id, ligada }: { id: string | null; ligada: boolean }) {
@@ -64,20 +65,20 @@ function Camera({ id, ligada }: { id: string | null; ligada: boolean }) {
     setFoto('');
     if (!id || !ligada) return;
     let vivo = true;
-    let t: ReturnType<typeof setTimeout>;
+    let relogio: ReturnType<typeof setTimeout>;
     const pegar = async () => {
       const r = await chamar<Resposta & { foto?: string }>('impressora:foto', id).catch(() => null);
       if (!vivo) return;
       if (r?.ok && r.foto) setFoto(r.foto);
-      t = setTimeout(pegar, FOTO_MS);
+      relogio = setTimeout(pegar, FOTO_MS);
     };
     pegar();
     return () => {
       vivo = false;
-      clearTimeout(t);
+      clearTimeout(relogio);
     };
   }, [id, ligada]);
-  return <div className="impressora-camera">{foto ? <img src={foto} alt="Câmera da impressora" /> : <span className="apagado">{!id ? 'Sem câmera' : ligada ? 'Ligando a câmera...' : 'Câmera desligada'}</span>}</div>;
+  return <div className="impressora-camera">{foto ? <img src={foto} alt={t('Câmera da impressora')} /> : <span className="apagado">{!id ? t('Sem câmera') : ligada ? t('Ligando a câmera...') : t('Câmera desligada')}</span>}</div>;
 }
 
 // O resumo no detalhe do aparelho, em Dispositivos: a câmera pequena, a peça, o andamento e as temperaturas.
@@ -86,34 +87,34 @@ export function ResumoImpressora({ vigia, abrir }: { vigia: string; abrir?: () =
   const [i, setI] = useState<Impressora | null | undefined>(undefined);
   useEffect(() => {
     let vivo = true;
-    let t: ReturnType<typeof setTimeout>;
+    let relogio: ReturnType<typeof setTimeout>;
     const ler = async () => {
       const r = await chamar<Dados>('impressora:ler').catch(() => null);
       if (!vivo) return;
       if (r?.ok) setI(r.impressoras?.find((x) => x.vigia === vigia) || null);
-      t = setTimeout(ler, LER_MS * 2);
+      relogio = setTimeout(ler, LER_MS * 2);
     };
     ler();
     return () => {
       vivo = false;
-      clearTimeout(t);
+      clearTimeout(relogio);
     };
   }, [vigia]);
   if (i === undefined) return <Carregando />;
   if (!i) return null;
   const filamento = i.bandejas.find((b) => b.ativa);
-  const detalhe = [i.restaMin != null && i.restaMin > 0 ? `faltam ${tempo(i.restaMin)}` : null, i.camada != null && i.camadas ? `camada ${i.camada} de ${i.camadas}` : null].filter(Boolean).join(' · ');
+  const detalhe = [i.restaMin != null && i.restaMin > 0 ? t('faltam {tempo}', { tempo: tempo(i.restaMin) }) : null, i.camada != null && i.camadas ? t('camada {camada} de {camadas}', { camada: i.camada, camadas: i.camadas }) : null].filter(Boolean).join(' · ');
   return (
     <section className="impressora-resumo">
       <Camera id={i.camera} ligada={i.online} />
       <div className="impressora-andamento">
-        <p className={`impressora-status ${i.status}`}>{i.statusTexto}{!i.online && i.status !== 'offline' && i.status !== 'unavailable' ? ' · sem conexão' : ''}</p>
+        <p className={`impressora-status ${i.status}`}>{i.statusTexto}{!i.online && i.status !== 'offline' && i.status !== 'unavailable' ? t(' · sem conexão') : ''}</p>
         {i.ativa ? (
           <>
-            <p className="impressora-peca">{i.peca || 'Impressão'}</p>
+            <p className="impressora-peca">{i.peca || t('Impressão')}</p>
             <div className="impressora-linha-pct">
               <span className="impressora-pct">{i.progresso}%</span>
-              {i.fim && i.status !== 'pause' && <span className="apagado">termina às {hm(i.fim)}</span>}
+              {i.fim && i.status !== 'pause' && <span className="apagado">{t('termina às {hm}', { hm: hm(i.fim) })}</span>}
             </div>
             <div className={`impressora-barra ${i.status === 'pause' ? 'pausada' : ''}`} role="progressbar" aria-valuenow={i.progresso} aria-valuemin={0} aria-valuemax={100}>
               <div style={{ width: `${i.progresso}%` }} />
@@ -121,14 +122,14 @@ export function ResumoImpressora({ vigia, abrir }: { vigia: string; abrir?: () =
             {detalhe && <p className="apagado">{detalhe}</p>}
           </>
         ) : (
-          <p className="apagado">{i.peca ? `Última peça: ${i.peca}` : 'Nenhuma impressão agora.'}</p>
+          <p className="apagado">{i.peca ? t('Última peça: {peca}', { peca: i.peca }) : t('Nenhuma impressão agora.')}</p>
         )}
         <dl className="impressora-resumo-valores">
-          <div><dt>Bico</dt><dd>{graus(i.bico)}</dd></div>
-          <div><dt>Mesa</dt><dd>{graus(i.mesa)}</dd></div>
-          {filamento && <div><dt>Filamento</dt><dd><span className="impressora-cor mini" style={filamento.cor ? { background: filamento.cor } : undefined} />{filamento.rotulo} · {filamento.nome || filamento.tipo}</dd></div>}
+          <div><dt>{t('Bico')}</dt><dd>{graus(i.bico)}</dd></div>
+          <div><dt>{t('Mesa')}</dt><dd>{graus(i.mesa)}</dd></div>
+          {filamento && <div><dt>{t('Filamento')}</dt><dd><span className="impressora-cor mini" style={filamento.cor ? { background: filamento.cor } : undefined} />{filamento.rotulo} · {filamento.nome || filamento.tipo}</dd></div>}
         </dl>
-        {abrir && <button id="abrir-impressora" onClick={abrir}>{i.nivel === 'controlar' ? 'Abrir: câmera, AMS e comandos' : 'Abrir: câmera e AMS'}</button>}
+        {abrir && <button id="abrir-impressora" onClick={abrir}>{i.nivel === 'controlar' ? t('Abrir: câmera, AMS e comandos') : t('Abrir: câmera e AMS')}</button>}
       </div>
     </section>
   );
@@ -144,24 +145,24 @@ function Painel({ i, recarregar }: { i: Impressora; recarregar: () => void }) {
     setEsperando(entidade);
     const r = await chamar<Resposta>('casa:comando', entidade, quer).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
     setEsperando('');
-    if (!r.ok) setErro(r.mensagem || 'A impressora não respondeu.');
+    if (!r.ok) setErro(r.mensagem || t('A impressora não respondeu.'));
     setParando(false);
     recarregar();
   }
-  const detalhe = [i.restaMin != null && i.restaMin > 0 ? `faltam ${tempo(i.restaMin)}` : null, i.camada != null && i.camadas ? `camada ${i.camada} de ${i.camadas}` : null].filter(Boolean).join(' · ');
+  const detalhe = [i.restaMin != null && i.restaMin > 0 ? t('faltam {tempo}', { tempo: tempo(i.restaMin) }) : null, i.camada != null && i.camadas ? t('camada {camada} de {camadas}', { camada: i.camada, camadas: i.camadas }) : null].filter(Boolean).join(' · ');
 
   return (
     <>
       <div className="impressora-topo">
         <Camera id={i.camera} ligada={i.online} />
         <div className="impressora-andamento">
-          <p className={`impressora-status ${i.status}`}>{i.statusTexto}{!i.online && i.status !== 'offline' && i.status !== 'unavailable' ? ' · sem conexão' : ''}</p>
+          <p className={`impressora-status ${i.status}`}>{i.statusTexto}{!i.online && i.status !== 'offline' && i.status !== 'unavailable' ? t(' · sem conexão') : ''}</p>
           {i.ativa ? (
             <>
-              <p className="impressora-peca">{i.peca || 'Impressão'}</p>
+              <p className="impressora-peca">{i.peca || t('Impressão')}</p>
               <div className="impressora-linha-pct">
                 <span className="impressora-pct">{i.progresso}%</span>
-                {i.fim && i.status !== 'pause' && <span className="apagado">termina às {hm(i.fim)}</span>}
+                {i.fim && i.status !== 'pause' && <span className="apagado">{t('termina às {hm}', { hm: hm(i.fim) })}</span>}
               </div>
               <div className={`impressora-barra ${i.status === 'pause' ? 'pausada' : ''}`} role="progressbar" aria-valuenow={i.progresso} aria-valuemin={0} aria-valuemax={100}>
                 <div style={{ width: `${i.progresso}%` }} />
@@ -170,25 +171,25 @@ function Painel({ i, recarregar }: { i: Impressora; recarregar: () => void }) {
               {i.fase && <p className="apagado">{i.fase}</p>}
             </>
           ) : (
-            i.peca && <p className="apagado">Última peça: {i.peca}</p>
+            i.peca && <p className="apagado">{t('Última peça: {peca}', { peca: i.peca })}</p>
           )}
           {controla && (
             <div className="impressora-botoes">
               {i.luz && (
                 <button className={`impressora-luz ${i.luz.acesa ? 'acesa' : ''}`} disabled={!i.luz.disponivel || esperando === i.luz.id} onClick={() => mandar(i.luz!.id, !i.luz!.acesa)}>
-                  <Icone nome="lampada" /> {i.luz.acesa ? 'Apagar a luz' : 'Acender a luz'}
+                  <Icone nome="lampada" /> {i.luz.acesa ? t('Apagar a luz') : t('Acender a luz')}
                 </button>
               )}
-              {i.ativa && i.status !== 'pause' && i.botoes.pausar && <button disabled={!!esperando} onClick={() => mandar(i.botoes.pausar!)}>Pausar</button>}
-              {i.status === 'pause' && i.botoes.continuar && <button disabled={!!esperando} onClick={() => mandar(i.botoes.continuar!)}>Continuar</button>}
-              {i.ativa && i.botoes.parar && !parando && <button className="perigo" disabled={!!esperando} onClick={() => setParando(true)}>Parar</button>}
+              {i.ativa && i.status !== 'pause' && i.botoes.pausar && <button disabled={!!esperando} onClick={() => mandar(i.botoes.pausar!)}>{t('Pausar')}</button>}
+              {i.status === 'pause' && i.botoes.continuar && <button disabled={!!esperando} onClick={() => mandar(i.botoes.continuar!)}>{t('Continuar')}</button>}
+              {i.ativa && i.botoes.parar && !parando && <button className="perigo" disabled={!!esperando} onClick={() => setParando(true)}>{t('Parar')}</button>}
             </div>
           )}
           {parando && (
             <div className="agendas-confirmar">
-              <span>Parar a impressão de {i.peca || 'agora'}? Não dá para continuar depois.</span>
-              <button className="perigo" onClick={() => mandar(i.botoes.parar!)}>Parar</button>
-              <button onClick={() => setParando(false)}>Cancelar</button>
+              <span>{i.peca ? t('Parar a impressão de {peca}? Não dá para continuar depois.', { peca: i.peca }) : t('Parar a impressão agora? Não dá para continuar depois.')}</span>
+              <button className="perigo" onClick={() => mandar(i.botoes.parar!)}>{t('Parar')}</button>
+              <button onClick={() => setParando(false)}>{t('Cancelar')}</button>
             </div>
           )}
           {erro && <p className="aviso">{erro}</p>}
@@ -196,11 +197,11 @@ function Painel({ i, recarregar }: { i: Impressora; recarregar: () => void }) {
       </div>
 
       <div className="impressora-valores">
-        <div><span>Bico</span><b>{graus(i.bico, i.bicoAlvo)}</b></div>
-        <div><span>Mesa</span><b>{graus(i.mesa, i.mesaAlvo)}</b></div>
-        {i.camara != null && <div><span>Câmara</span><b>{graus(i.camara)}</b></div>}
-        <div><span>Ventoinha</span><b>{i.ventoinha == null ? '–' : `${Math.round(i.ventoinha)}%`}</b></div>
-        <div><span>Velocidade</span><b>{i.velocidade || '–'}</b></div>
+        <div><span>{t('Bico')}</span><b>{graus(i.bico, i.bicoAlvo)}</b></div>
+        <div><span>{t('Mesa')}</span><b>{graus(i.mesa, i.mesaAlvo)}</b></div>
+        {i.camara != null && <div><span>{t('Câmara')}</span><b>{graus(i.camara)}</b></div>}
+        <div><span>{t('Ventoinha')}</span><b>{i.ventoinha == null ? '–' : `${Math.round(i.ventoinha)}%`}</b></div>
+        <div><span>{t('Velocidade')}</span><b>{i.velocidade || '–'}</b></div>
       </div>
 
       {i.bandejas.length > 0 && <Ams i={i} controla={controla} recarregar={recarregar} />}
@@ -215,7 +216,7 @@ function Ams({ i, controla, recarregar }: { i: Impressora; controla: boolean; re
   const [erro, setErro] = useState('');
   const salvar = async () => {
     const r = await chamar<Resposta>('impressora:rotulos', i.vigia, editando).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
-    if (!r.ok) return setErro(r.mensagem || 'Não deu para salvar.');
+    if (!r.ok) return setErro(r.mensagem || t('Não deu para salvar.'));
     setErro('');
     setEditando(null);
     recarregar();
@@ -224,21 +225,21 @@ function Ams({ i, controla, recarregar }: { i: Impressora; controla: boolean; re
     <section className="impressora-ams">
       <div className="impressora-ams-topo">
         <h3>AMS</h3>
-        {controla && !editando && <button className="link" onClick={() => setEditando(Object.fromEntries(i.bandejas.map((b) => [b.id, b.editado ? b.rotulo : ''])))}>Editar números</button>}
+        {controla && !editando && <button className="link" onClick={() => setEditando(Object.fromEntries(i.bandejas.map((b) => [b.id, b.editado ? b.rotulo : ''])))}>{t('Editar números')}</button>}
       </div>
-      {editando && <p className="sub">Escreva o número de cada bandeja. Em branco, fica o do visor da impressora.</p>}
+      {editando && <p className="sub">{t('Escreva o número de cada bandeja. Em branco, fica o do visor da impressora.')}</p>}
       <div className="impressora-bandejas">
         {i.bandejas.map((b) => (
           <div key={b.id} className={`impressora-bandeja ${b.ativa ? 'ativa' : ''} ${b.vazia ? 'vazia' : ''}`}>
             {editando ? (
-              <input className="impressora-rotulo-campo" aria-label={`Número da bandeja ${b.posicao}`} maxLength={12} placeholder={b.posicao} value={editando[b.id] ?? ''} onChange={(e) => setEditando({ ...editando, [b.id]: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
+              <input className="impressora-rotulo-campo" aria-label={t('Número da bandeja {posicao}', { posicao: b.posicao })} maxLength={12} placeholder={b.posicao} value={editando[b.id] ?? ''} onChange={(e) => setEditando({ ...editando, [b.id]: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && salvar()} />
             ) : (
-              <span className="impressora-rotulo" title={b.editado ? `No visor: ${b.posicao}` : undefined}>{b.rotulo}</span>
+              <span className="impressora-rotulo" title={b.editado ? t('No visor: {posicao}', { posicao: b.posicao }) : undefined}>{b.rotulo}</span>
             )}
                 <span className="impressora-cor" style={b.vazia || !b.cor ? undefined : { background: b.cor }} />
                 <span className="impressora-filamento">
-                  <b>{b.vazia ? 'Vazia' : b.nome || b.tipo || 'Filamento'}</b>
-                  {!b.vazia && <small className="apagado">{[b.tipo && b.tipo !== b.nome ? b.tipo : null, b.resta != null ? `${b.resta}%` : null, b.ativa ? 'em uso' : null].filter(Boolean).join(' · ')}</small>}
+                  <b>{b.vazia ? t('Vazia') : b.nome || b.tipo || t('Filamento')}</b>
+                  {!b.vazia && <small className="apagado">{[b.tipo && b.tipo !== b.nome ? b.tipo : null, b.resta != null ? `${b.resta}%` : null, b.ativa ? t('em uso') : null].filter(Boolean).join(' · ')}</small>}
                 </span>
           </div>
         ))}
@@ -246,8 +247,8 @@ function Ams({ i, controla, recarregar }: { i: Impressora; controla: boolean; re
       {erro && <p className="erro">{erro}</p>}
       {editando && (
         <div className="impressora-botoes">
-          <button className="primario" onClick={salvar}>Salvar</button>
-          <button onClick={() => (setEditando(null), setErro(''))}>Cancelar</button>
+          <button className="primario" onClick={salvar}>{t('Salvar')}</button>
+          <button onClick={() => (setEditando(null), setErro(''))}>{t('Cancelar')}</button>
         </div>
       )}
     </section>
@@ -266,18 +267,18 @@ export default function PaginaImpressora({ vigia }: { vigia: string | null }) {
   };
   useEffect(() => {
     ler();
-    const t = setInterval(ler, LER_MS);
-    return () => clearInterval(t);
+    const relogio = setInterval(ler, LER_MS);
+    return () => clearInterval(relogio);
   }, []);
   const lista = d?.impressoras || [];
   const i = lista.find((x) => x.vigia === vigia) ?? lista[0];
 
   return (
     <Tela id="impressora">
-      <Topo><h2>Impressora 3D</h2></Topo>
+      <Topo><h2>{t('Impressora 3D')}</h2></Topo>
       {!d ? <Carregando />
-        : !d.ok ? <p className="aviso">Não deu para falar com a central: {d.mensagem}</p>
-        : !i ? <p className="apagado">Nenhuma impressora 3D à vista. Um administrador conecta as Bambu Lab em Integrações; quem vê cada uma segue as permissões.</p>
+        : !d.ok ? <p className="aviso">{t('Não deu para falar com a central: {mensagem}', { mensagem: d.mensagem })}</p>
+        : !i ? <p className="apagado">{t('Nenhuma impressora 3D à vista. Um administrador conecta as Bambu Lab em Integrações; quem vê cada uma segue as permissões.')}</p>
         : (
           <div key={i.id} className="impressora troca">
             <p className="apagado impressora-nome">{i.nome}</p>

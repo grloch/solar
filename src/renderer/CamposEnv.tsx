@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react';
 import { Msg } from './comum';
 import { chamar, useMensagem } from './solar';
+import { t } from './idioma';
 
 interface CampoEnv {
   chave: string;
@@ -43,9 +44,9 @@ export function useCamposEnv(destinoPessoal: string) {
     setValores((v) => ({ ...v, ...novos }));
     setCampos((c) => ({ grupos: c.grupos.map((g) => ({ ...g, campos: g.campos.map((x) => ({ ...x, preenchido: x.preenchido || x.chave in novos })) })) }));
     const partes = [
-      n && `${n} campo(s) preenchido(s) acima`,
-      pessoais.length && `Pessoais (${destinoPessoal}): ${pessoais.join(', ')}`,
-      extras.length && `Guardadas como estão: ${extras.join(', ')}`,
+      n && t('{n} campo(s) preenchido(s) acima', { n }),
+      pessoais.length && t('Pessoais ({destino}): {lista}', { destino: destinoPessoal, lista: pessoais.join(', ') }),
+      extras.length && t('Guardadas como estão: {lista}', { lista: extras.join(', ') }),
     ].filter(Boolean);
     avisar(partes.join('. ') + (partes.length ? '.' : ''), 'ok');
   };
@@ -66,7 +67,7 @@ export const CamposEnv = ({ env }: { env: Env }) => (
           <div className="grade">
             {g.campos.map((c) => (
               <label key={c.chave}>{c.rotulo}
-                <input data-chave={c.chave} type={c.segredo ? 'password' : 'text'} value={env.valores[c.chave] || ''} placeholder={c.segredo && c.preenchido ? 'preenchido' : ''} autoComplete="off" spellCheck={false} onChange={(e) => env.mudar(c.chave, e.target.value)} />
+                <input data-chave={c.chave} type={c.segredo ? 'password' : 'text'} value={env.valores[c.chave] || ''} placeholder={c.segredo && c.preenchido ? t('preenchido') : ''} autoComplete="off" spellCheck={false} onChange={(e) => env.mudar(c.chave, e.target.value)} />
                 {c.ajuda && <small>{c.ajuda}</small>}
               </label>
             ))}

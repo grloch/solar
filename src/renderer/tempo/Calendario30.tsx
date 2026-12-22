@@ -3,6 +3,7 @@
 // nas temperaturas, ícone deduzido da chance de chuva). Vem do Open-Meteo pelo processo principal (previsao.mjs).
 import { Icone } from '../comum';
 import { iconeDe, nomeDe } from './condicoes';
+import { t, LOCAL, diasDaSemana } from '../idioma';
 
 export interface Dia30 {
   data: string; // AAAA-MM-DD
@@ -14,7 +15,7 @@ export interface Dia30 {
   tendencia: boolean;
 }
 
-const SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const SEMANA = diasDaSemana('narrow');
 const ANTIGA_MS = 6 * 3_600_000; // renova a cada 3 h; passou disso com folga, está falhando
 const dataLocal = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number);
@@ -33,8 +34,8 @@ function tom(c: string) {
 }
 
 export default function Calendario30({ dias, em }: { dias: Dia30[] | null; em: number | null }) {
-  if (!dias) return <p className="apagado tempo30-vazio">Lendo a previsão de 30 dias...</p>;
-  if (!dias.length) return <p className="apagado tempo30-vazio">Previsão de 30 dias indisponível agora.</p>;
+  if (!dias) return <p className="apagado tempo30-vazio">{t('Lendo a previsão de 30 dias...')}</p>;
+  if (!dias.length) return <p className="apagado tempo30-vazio">{t('Previsão de 30 dias indisponível agora.')}</p>;
   const antiga = em != null && Date.now() - em > ANTIGA_MS;
   // Um bloco por mês, cada um com a sua grade.
   const meses: Dia30[][] = [];
@@ -47,13 +48,13 @@ export default function Calendario30({ dias, em }: { dias: Dia30[] | null; em: n
   return (
     <section className="tempo30">
       <h3>
-        Próximos 30 dias
-        {antiga && <span className="nota">dados de {new Date(em!).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, sem conseguir atualizar</span>}
-        {iniTendencia && <span className="nota">a partir de {dataLocal(iniTendencia.data).toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric' })}, só tendência (≈)</span>}
+        {t('Próximos 30 dias')}
+        {antiga && <span className="nota">{t('dados de {quando}, sem conseguir atualizar', { quando: new Date(em!).toLocaleString(LOCAL, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) })}</span>}
+        {iniTendencia && <span className="nota">{t('a partir de {data}, só tendência (≈)', { data: dataLocal(iniTendencia.data).toLocaleDateString(LOCAL, { day: 'numeric', month: 'numeric' }) })}</span>}
       </h3>
       {meses.map((mes) => {
         const primeiro = dataLocal(mes[0].data);
-        const nome = primeiro.toLocaleDateString('pt-BR', { month: 'long' });
+        const nome = primeiro.toLocaleDateString(LOCAL, { month: 'long' });
         return (
           <div key={mes[0].data} className="tempo30-mes">
             <h4>{nome[0].toUpperCase() + nome.slice(1)}</h4>
@@ -65,7 +66,7 @@ export default function Calendario30({ dias, em }: { dias: Dia30[] | null; em: n
                 const dia = dataLocal(d.data);
                 return (
                   <div key={d.data} className={`tempo30-dia ${tom(c)} ${d.tendencia ? 'tendencia' : ''} ${d === dias[0] ? 'hoje' : ''}`}
-                    title={`${dia.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}: ${nomeDe(c) || ''}${d.chance != null ? `, ${d.chance}% de chance de chuva` : ''}`}>
+                    title={`${dia.toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'long' })}: ${nomeDe(c) || ''}${d.chance != null ? t(', {chance}% de chance de chuva', { chance: d.chance }) : ''}`}>
                     <span className="tempo30-topo"><span className="tempo30-numero">{dia.getDate()}</span><Icone nome={iconeDe(c)} /></span>
                     <span className="tempo30-temps"><b>{graus(d.max)}</b> <span className="apagado">{graus(d.min)}</span></span>
                   </div>

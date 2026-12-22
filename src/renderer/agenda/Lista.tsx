@@ -4,35 +4,36 @@
 import { useState } from 'react';
 import { Dialogo, Icone, LinkDoPerfil } from '../comum';
 import { DIAS_MAX, DIAS_MIN, coresDe, diasDaAgenda, doDia, emQuanto, hora, inicioDoDia, nomeDoDia, useAjuste, visiveis, type Agenda, type Dados, type Evento, type Fds } from './dados';
+import { t, LOCAL } from '../idioma';
 
 const BREVE_MS = 60 * 60e3;
 const IMINENTE_MS = 10 * 60e3;
 
 export function BotaoAjuste({ abrir }: { abrir: () => void }) {
-  return <button className="bloco-ajustes agenda-ajustar" title="Ajustar a agenda" aria-label="Ajustar a agenda" onClick={abrir}><Icone nome="ajustes" /></button>;
+  return <button className="bloco-ajustes agenda-ajustar" title={t('Ajustar a agenda')} aria-label={t('Ajustar a agenda')} onClick={abrir}><Icone nome="ajustes" /></button>;
 }
 
-const FDS: [Fds, string][] = [['mostrar', 'Mostrar'], ['esconder', 'Esconder'], ['compromisso', 'Só com compromisso']];
+const FDS: [Fds, string][] = [['mostrar', t('Mostrar')], ['esconder', t('Esconder')], ['compromisso', t('Só com compromisso')]];
 export function AjusteAgenda({ agendas, fechar, semDias }: { agendas: Agenda[]; fechar: () => void; semDias?: boolean }) {
   const [a, mudar] = useAjuste();
   const cores = coresDe(agendas);
   const opcao = (ativo: boolean, texto: string, fazer: () => void, extra = '') => <button key={texto} className={`opcao ${extra} ${ativo ? 'ativo' : ''}`} aria-pressed={ativo} onClick={fazer}>{texto}</button>;
   return (
-    <Dialogo id="agenda-ajuste" titulo="Ajustar a agenda" fechar={fechar}>
+    <Dialogo id="agenda-ajuste" titulo={t('Ajustar a agenda')} fechar={fechar}>
       <div className="agenda-opcoes">
         {!semDias && (
           <>
-            <h4>Quantos dias</h4>
+            <h4>{t('Quantos dias')}</h4>
             <div className="linha">{Array.from({ length: DIAS_MAX - DIAS_MIN + 1 }, (_, i) => DIAS_MIN + i).map((n) => opcao(a.dias === n, String(n), () => mudar({ ...a, dias: n }), 'numero'))}</div>
           </>
         )}
-        <h4>Fins de semana</h4>
-        <div className="linha">{FDS.map(([k, t]) => opcao(a.fds === k, t, () => mudar({ ...a, fds: k })))}</div>
-        <h4>Reuniões recusadas e canceladas</h4>
-        <div className="linha">{opcao(a.fora, 'Mostrar riscadas', () => mudar({ ...a, fora: true }))}{opcao(!a.fora, 'Esconder', () => mudar({ ...a, fora: false }))}</div>
+        <h4>{t('Fins de semana')}</h4>
+        <div className="linha">{FDS.map(([k, texto]) => opcao(a.fds === k, texto, () => mudar({ ...a, fds: k })))}</div>
+        <h4>{t('Reuniões recusadas e canceladas')}</h4>
+        <div className="linha">{opcao(a.fora, t('Mostrar riscadas'), () => mudar({ ...a, fora: true }))}{opcao(!a.fora, t('Esconder'), () => mudar({ ...a, fora: false }))}</div>
         {agendas.length > 0 && (
           <>
-            <h4>Agendas</h4>
+            <h4>{t('Agendas')}</h4>
             <div className="linha">
               {agendas.map((g) => {
                 const vendo = !a.ocultas.includes(g.id);
@@ -52,15 +53,15 @@ export function AjusteAgenda({ agendas, fechar, semDias }: { agendas: Agenda[]; 
 
 export function DetalheEvento({ e, agendas, fechar }: { e: Evento; agendas: Agenda[]; fechar: () => void }) {
   const cor = coresDe(agendas)[e.agenda];
-  const dia = new Date(e.inicio).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const quando = e.diaTodo ? `${dia}, o dia todo` : `${dia}, das ${hora(e.inicio)} às ${hora(e.fim)}`;
+  const dia = new Date(e.inicio).toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'long' });
+  const quando = e.diaTodo ? t('{dia}, o dia todo', { dia }) : t('{dia}, das {hora} às {hora2}', { dia, hora: hora(e.inicio), hora2: hora(e.fim) });
   return (
     <Dialogo id="agenda-evento" titulo={e.titulo} fechar={fechar}>
       <div className="agenda-detalhe">
         <p><span className="ponto-agenda" style={{ background: cor }} />{agendas.find((g) => g.id === e.agenda)?.nome}</p>
         <p>{quando[0].toUpperCase() + quando.slice(1)}</p>
-        {(e.cancelado || e.recusado || e.provisorio) && <p className="sub">{e.cancelado ? 'Cancelada' : e.recusado ? 'Recusada' : 'Convite sem resposta'}</p>}
-        {e.local && <p><b>Onde:</b> {e.local}</p>}
+        {(e.cancelado || e.recusado || e.provisorio) && <p className="sub">{e.cancelado ? t('Cancelada') : e.recusado ? t('Recusada') : t('Convite sem resposta')}</p>}
+        {e.local && <p><b>{t('Onde:')}</b> {e.local}</p>}
         {e.descricao && <pre className="agenda-descricao">{e.descricao}</pre>}
       </div>
     </Dialogo>
@@ -78,10 +79,10 @@ function Linha({ e, agora, cor, abrir }: { e: Evento; agora: number; cor: string
     <li className={`agenda-item ${andando ? 'agora' : ''} ${breve ? 'breve' : ''} ${iminente ? 'iminente' : ''} ${fora ? 'fora' : ''}`}>
       <button onClick={abrir} title={e.titulo}>
         <span className="ponto-agenda" style={{ background: cor }} />
-        <span className="agenda-hora">{e.diaTodo ? 'dia todo' : hora(e.inicio)}</span>
+        <span className="agenda-hora">{e.diaTodo ? t('dia todo') : hora(e.inicio)}</span>
         <span className="agenda-titulo">{e.titulo}</span>
-        {e.provisorio && !fora && <span className="agenda-pendente" title="Convite sem resposta" aria-label="convite sem resposta">?</span>}
-        {(andando || breve) && <span className="agenda-selo">{andando ? `agora · até ${hora(e.fim)}` : emQuanto(e.inicio, agora)}</span>}
+        {e.provisorio && !fora && <span className="agenda-pendente" title={t('Convite sem resposta')} aria-label={t('convite sem resposta')}>?</span>}
+        {(andando || breve) && <span className="agenda-selo">{andando ? t('agora · até {hora}', { hora: hora(e.fim) }) : emQuanto(e.inicio, agora)}</span>}
       </button>
     </li>
   );
@@ -104,7 +105,7 @@ export function ListaAgenda({ dados, agora, abrir, dias: fixos }: { dados: Dados
         return (
           <section key={dia} className="agenda-dia">
             <h4>{nomeDoDia(dia, hoje)}</h4>
-            {itens.length ? <ul>{itens.map((e) => <Linha key={e.id} e={e} agora={agora} cor={cores[e.agenda]} abrir={() => abrir(e)} />)}</ul> : <p className="sub">Nada mais hoje.</p>}
+            {itens.length ? <ul>{itens.map((e) => <Linha key={e.id} e={e} agora={agora} cor={cores[e.agenda]} abrir={() => abrir(e)} />)}</ul> : <p className="sub">{t('Nada mais hoje.')}</p>}
           </section>
         );
       })}
@@ -114,8 +115,8 @@ export function ListaAgenda({ dados, agora, abrir, dias: fixos }: { dados: Dados
 
 // Avisos de agenda: sem link, link com problema (sem mostrar o link) e o Solar conectado pela rede.
 export function AvisosDaAgenda({ dados, irPerfil }: { dados: Dados; irPerfil?: () => void }) {
-  if (dados.rede) return <p className="sub">A agenda aparece no Solar que cuida da casa.</p>;
-  if (dados.semLinks) return <p className="sub">Sem agenda ainda. Coloque os links .ics das suas agendas em <LinkDoPerfil ir={irPerfil} />.</p>;
+  if (dados.rede) return <p className="sub">{t('A agenda aparece no Solar que cuida da casa.')}</p>;
+  if (dados.semLinks) return <p className="sub">{t('Sem agenda ainda. Coloque os links .ics das suas agendas em')}{' '}<LinkDoPerfil ir={irPerfil} />.</p>;
   const ruins = dados.agendas.filter((g) => g.erro);
   return ruins.length ? <p className="sub aviso">{ruins.map((g) => `${g.nome}: ${g.erro}`).join('; ')}.</p> : null;
 }

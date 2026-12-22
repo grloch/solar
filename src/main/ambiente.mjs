@@ -3,6 +3,7 @@
 // Colima. Linux e Raspberry: Docker nativo.
 import { spawn, spawnSync } from 'node:child_process';
 import { rodar } from './executor.mjs';
+import { t } from './traduzir.mjs';
 
 const INSTALAR_DOCKER_LINUX =
   'curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker "$USER" && echo && echo "Pronto. Feche este terminal e clique em Conferir de novo no Solar."';
@@ -15,7 +16,7 @@ export async function detectar(destino) {
     r.wsl = wsl.codigo === 0 && wsl.saida.includes('ok');
     if (!r.wsl) {
       r.falta = 'wsl';
-      r.explicacao = 'O Windows precisa do WSL (o Linux dentro do Windows) com o Ubuntu. Instala uma vez e pede para reiniciar o computador.';
+      r.explicacao = t('O Windows precisa do WSL (o Linux dentro do Windows) com o Ubuntu. Instala uma vez e pede para reiniciar o computador.');
       return r;
     }
   }
@@ -27,7 +28,7 @@ export async function detectar(destino) {
   );
   if (d.codigo !== 0 && destino?.tipo === 'ssh') {
     r.falta = 'ssh';
-    r.explicacao = `Não consegui entrar por SSH (${d.erro || 'sem resposta'}). Libere a chave SSH deste computador no aparelho (ssh-copy-id) e confira o endereço.`;
+    r.explicacao = t('Não consegui entrar por SSH ({erro}). Libere a chave SSH deste computador no aparelho (ssh-copy-id) e confira o endereço.', { erro: d.erro || t('sem resposta') });
     return r;
   }
   const linhas = d.saida.split('\n').map((l) => l.trim());
@@ -35,18 +36,18 @@ export async function detectar(destino) {
     r.falta = 'docker';
     r.explicacao =
       process.platform === 'darwin' && r.destino === 'local'
-        ? 'Falta o Docker. No Mac, instale o Docker Desktop (docker.com) ou o Colima (brew install colima docker docker-compose && colima start).'
-        : 'Falta o Docker. O Solar abre um terminal com o instalador oficial (pede a sua senha do sistema).';
+        ? t('Falta o Docker. No Mac, instale o Docker Desktop (docker.com) ou o Colima (brew install colima docker docker-compose && colima start).')
+        : t('Falta o Docker. O Solar abre um terminal com o instalador oficial (pede a sua senha do sistema).');
     return r;
   }
   if (linhas.includes('SEM_SERVIDOR')) {
     r.falta = 'docker_parado';
-    r.explicacao = 'O Docker está instalado, mas parado (ou o seu usuário ainda não está no grupo docker: saia e entre de novo no sistema).';
+    r.explicacao = t('O Docker está instalado, mas parado (ou o seu usuário ainda não está no grupo docker: saia e entre de novo no sistema).');
     return r;
   }
   if (linhas.includes('SEM_COMPOSE')) {
     r.falta = 'compose';
-    r.explicacao = 'Falta o Docker Compose (plugin "docker compose").';
+    r.explicacao = t('Falta o Docker Compose (plugin "docker compose").');
     return r;
   }
   r.docker = linhas[0];
@@ -61,7 +62,7 @@ export async function detectar(destino) {
   );
   if (ocupada.saida.includes('OCUPADA')) {
     r.portaOcupada = porta;
-    r.explicacao = `A porta ${porta} já está em uso neste aparelho (outro Home Assistant?). Escolha outra porta para o HA do Solar em "Avançado" (ex.: ${porta + 1}).`;
+    r.explicacao = t('A porta {porta} já está em uso neste aparelho (outro Home Assistant?). Escolha outra porta para o HA do Solar em "Avançado" (ex.: {outra}).', { porta, outra: porta + 1 });
     return r;
   }
   r.pronto = true;
@@ -74,28 +75,28 @@ export function preparar(destino, falta) {
   if (falta === 'wsl') {
     // Pede administrador (UAC). Depois do reinício, o Ubuntu termina de instalar sozinho.
     abrir('powershell', ['-NoProfile', '-Command', 'Start-Process wsl -ArgumentList "--install","-d","Ubuntu" -Verb RunAs']);
-    return 'Abri a instalação do WSL (aceite o pedido de administrador). Ao terminar, reinicie o computador, abra o Ubuntu uma vez para criar o usuário e volte aqui.';
+    return t('Abri a instalação do WSL (aceite o pedido de administrador). Ao terminar, reinicie o computador, abra o Ubuntu uma vez para criar o usuário e volte aqui.');
   }
   if (falta === 'docker' || falta === 'compose') {
     if (destino?.tipo === 'ssh') {
-      return `Rode no aparelho (por SSH): ${INSTALAR_DOCKER_LINUX}`;
+      return t('Rode no aparelho (por SSH): {INSTALAR_DOCKER_LINUX}', { INSTALAR_DOCKER_LINUX });
     }
     if (process.platform === 'darwin') {
       abrir('open', ['https://www.docker.com/products/docker-desktop/']);
-      return 'Abri a página do Docker Desktop. Instale, abra uma vez e volte aqui.';
+      return t('Abri a página do Docker Desktop. Instale, abra uma vez e volte aqui.');
     }
     terminal(INSTALAR_DOCKER_LINUX);
-    return 'Abri um terminal com o instalador oficial do Docker. Siga por lá (pede a sua senha).';
+    return t('Abri um terminal com o instalador oficial do Docker. Siga por lá (pede a sua senha).');
   }
   if (falta === 'docker_parado') {
     if (process.platform === 'darwin') {
       abrir('open', ['-a', 'Docker']);
-      return 'Abri o Docker Desktop. Espere ele ficar pronto e confira de novo.';
+      return t('Abri o Docker Desktop. Espere ele ficar pronto e confira de novo.');
     }
     terminal('sudo service docker start || sudo systemctl start docker; echo; echo "Pronto. Volte ao Solar."');
-    return 'Abri um terminal para ligar o Docker.';
+    return t('Abri um terminal para ligar o Docker.');
   }
-  return 'Nada a instalar.';
+  return t('Nada a instalar.');
 }
 
 function abrir(cmd, args) {
@@ -113,9 +114,9 @@ function terminal(script) {
     abrir('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(segurar)}`]);
   } else {
     // Tenta os terminais mais comuns do Linux.
-    for (const [t, ...a] of [['x-terminal-emulator', '-e'], ['gnome-terminal', '--'], ['konsole', '-e'], ['xterm', '-e']]) {
-      if (spawnSync('sh', ['-c', `command -v ${t}`]).status === 0) {
-        abrir(t, [...a, 'bash', '-lc', segurar]);
+    for (const [texto, ...a] of [['x-terminal-emulator', '-e'], ['gnome-terminal', '--'], ['konsole', '-e'], ['xterm', '-e']]) {
+      if (spawnSync('sh', ['-c', `command -v ${texto}`]).status === 0) {
+        abrir(texto, [...a, 'bash', '-lc', segurar]);
         return;
       }
     }

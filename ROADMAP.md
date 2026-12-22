@@ -1,6 +1,6 @@
 # Roadmap do Solar
 
-Também na documentação: https://grloch.github.io/solar/#roadmap (manter os dois iguais).
+Também na documentação: https://grloch.github.io/solar/pt.html#roadmap (manter os dois iguais).
 
 ## Feito (0.1, 2026-12-19)
 
@@ -78,6 +78,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)
 - [x] Painel da casa com código (o administrador gera em Meu perfil, com o nome e o perfil; vale uma vez, por 15 minutos), sem as páginas de uma pessoa e com a agenda de quem pedir; os avisos e as perguntas com botões da casa nos celulares e no Telegram (script.solar_perguntar), valendo a primeira resposta, de onde vier, falados no painel da casa; no celular pessoal, as notificações com os botões mesmo com o app fechado (o serviço do app, ligado ao Solar pela rede de casa) e a presença pela conexão (2026-12-22)
 - [x] Celular sem pontas soltas: a presença pelo app contada pelo Solar enquanto a conexão do app está aberta (o relógio do celular para quando o Android dorme; testado com o sono profundo forçado), o app reconecta assim que o Wi-Fi de casa volta, pede uma vez para sair da economia de bateria e mostra no menu quando o Android bloqueia as notificações; as telas novas chegam sozinhas ao celular (sem toque por 1 min, como no mordomo; o painel da casa também recarrega às 4h); a busca do app em duas voltas (a primeira às vezes perdia o Solar do código); e o passo "Perguntar antes de seguir" nas rotinas montadas na tela (Sim e Não nos celulares e no Telegram; os passos de depois só com o Sim) (2026-12-22)
+- [x] Idiomas: inglês (o padrão), português e espanhol, escolhidos por cada morador em Meu perfil (Automático segue o idioma do aparelho), no computador, no celular, nos avisos, no bot do Telegram (cada conversa no idioma de quem fala, e o menu do "/" por idioma), nas notificações e no menu do app do Android e no instalador do Windows; um dicionário só (`src/main/idiomas/textos.json`, conferido pelo `npm run check`), horas em 24 h nos três e a documentação em três (`docs/index.html`, `pt.html`, `es.html`) (2026-12-22)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 

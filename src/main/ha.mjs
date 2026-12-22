@@ -1,6 +1,7 @@
 // Home Assistant da casa: achar o endereço, fazer a configuração inicial (o "onboarding") sem a
 // pessoa precisar passar pelas telas do HA, e guardar o acesso (refresh token) para entrar sozinho.
 import os from 'node:os';
+import { t } from './traduzir.mjs';
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -38,11 +39,11 @@ export async function acharUrl(destino, { minutos = 0, log } = {}) {
 }
 
 async function json(r) {
-  const t = await r.text();
+  const item = await r.text();
   try {
-    return JSON.parse(t);
+    return JSON.parse(item);
   } catch {
-    return { texto: t };
+    return { texto: item };
   }
 }
 
@@ -52,7 +53,7 @@ async function trocarCodigo(url, corpo) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: `${url}/`, ...corpo }), // corpo.client_id, se vier, vence
   });
-  if (!r.ok) throw Object.assign(new Error(`O HA recusou o login (${r.status}).`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(t('O HA recusou o login ({status}).', { status: r.status })), { status: r.status });
   return r.json();
 }
 
@@ -72,7 +73,7 @@ export async function configurarInicio(url, { nome, usuario, senha, casa, log })
     body: JSON.stringify({ client_id: `${url}/`, name: nome, username: usuario, password: senha, language: 'pt-BR' }),
   });
   const { auth_code } = await json(u);
-  if (!u.ok || !auth_code) throw new Error(`Não consegui criar o usuário do HA (${u.status}).`);
+  if (!u.ok || !auth_code) throw new Error(t('Não consegui criar o usuário do HA ({status}).', { status: u.status }));
   const tokens = await trocarCodigo(url, { grant_type: 'authorization_code', code: auth_code });
   const auth = { Authorization: `Bearer ${tokens.access_token}`, 'Content-Type': 'application/json' };
 
@@ -107,9 +108,9 @@ export async function entrarComSenha(url, usuario, senha) {
   const post = (caminho, corpo) =>
     fetch(`${url}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(json);
   const fluxo = await post('/auth/login_flow', { client_id, handler: ['homeassistant', null], redirect_uri: `${url}/?auth_callback=1` });
-  if (!fluxo.flow_id) throw new Error('A central da casa não respondeu ao login.');
+  if (!fluxo.flow_id) throw new Error(t('A central da casa não respondeu ao login.'));
   const r = await post(`/auth/login_flow/${fluxo.flow_id}`, { client_id, username: usuario, password: senha });
-  if (r.type !== 'create_entry') throw new Error(r.errors?.base === 'invalid_auth' ? 'Usuário ou senha errados.' : 'A central da casa recusou o login.');
+  if (r.type !== 'create_entry') throw Object.assign(new Error(r.errors?.base === 'invalid_auth' ? t('Usuário ou senha errados.') : t('A central da casa recusou o login.')), { senhaErrada: r.errors?.base === 'invalid_auth' });
   const tokens = await trocarCodigo(url, { grant_type: 'authorization_code', code: r.result });
   return { ...tokens, clientId: client_id };
 }
@@ -118,7 +119,7 @@ export async function entrarComSenha(url, usuario, senha) {
 // que é desfeito em seguida.
 export async function trocarSenha(url, usuario, atual, nova) {
   const tokens = await entrarComSenha(url, usuario, atual).catch((e) => {
-    throw new Error(/errados/.test(e.message) ? 'A senha atual não confere.' : e.message);
+    throw new Error(e.senhaErrada ? t('A senha atual não confere.') : e.message);
   });
   try {
     await comWebSocket(url, tokens.access_token, (ws) => ws({ type: 'config/auth_provider/homeassistant/change_password', current_password: atual, new_password: nova }));
@@ -150,8 +151,8 @@ export async function renovarCasa(config, refresh_token) {
   }
   // Basta uma tentativa sem resposta: a central pode ter subido no meio, e as outras são de endereços
   // que não são o da instalação (recusados mesmo com o acesso bom).
-  if (semResposta) throw Object.assign(new Error('A central da casa ainda não respondeu (ligando?).'), { foraDoAr: true });
-  throw new Error('O acesso guardado não vale mais.');
+  if (semResposta) throw Object.assign(new Error(t('A central da casa ainda não respondeu (ligando?).')), { foraDoAr: true });
+  throw new Error(t('O acesso guardado não vale mais.'));
 }
 
 // Token de longa duração (10 anos) para os serviços da casa (HA_TOKEN no .env).
@@ -172,11 +173,11 @@ export function comWebSocket(url, token, fn) {
         pendentes.set(i, { ok, erro });
         ws.send(JSON.stringify({ id: i, ...msg }));
       });
-    const timer = setTimeout(() => { ws.close(); reject(new Error('O HA não respondeu no WebSocket.')); }, 30000);
+    const timer = setTimeout(() => { ws.close(); reject(new Error(t('O HA não respondeu no WebSocket.'))); }, 30000);
     ws.onmessage = async (ev) => {
       const m = JSON.parse(ev.data);
       if (m.type === 'auth_required') return ws.send(JSON.stringify({ type: 'auth', access_token: token }));
-      if (m.type === 'auth_invalid') { clearTimeout(timer); ws.close(); return reject(new Error('Acesso ao HA recusado.')); }
+      if (m.type === 'auth_invalid') { clearTimeout(timer); ws.close(); return reject(new Error(t('Acesso ao HA recusado.'))); }
       if (m.type === 'auth_ok') {
         try {
           resolve(await fn(chamar));
@@ -194,7 +195,7 @@ export function comWebSocket(url, token, fn) {
         m.success ? p.ok(m.result) : p.erro(new Error(m.error?.message || 'erro'));
       }
     };
-    ws.onerror = () => { clearTimeout(timer); reject(new Error('Sem conexão com o HA.')); };
+    ws.onerror = () => { clearTimeout(timer); reject(new Error(t('Sem conexão com o HA.'))); };
   });
 }
 

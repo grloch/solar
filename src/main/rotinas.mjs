@@ -6,6 +6,7 @@ import { ehBanheiro, ehDoPet, ehPote } from './banheiro.mjs';
 import { comWebSocket } from './ha.mjs';
 import { api } from './integracoes.mjs';
 import { ESPERA_MINIMA, PREFIXO, TODAS_AS_LUZES, acoesDe, estadosDe, montarRotina, usadosPor } from './minhas-rotinas.mjs';
+import { t } from './traduzir.mjs';
 
 const PASTA = 'solar/';
 const DOMINIOS = ['automation', 'script'];
@@ -132,7 +133,7 @@ export async function lerRotinas(url, token, perfis = [], grupoTodos = '') {
 
 // Cria (sem id) ou altera uma rotina montada na tela.
 export async function salvarMinha(url, token, { id, definicao, ligada }) {
-  if (id && !ehMinha(id)) throw new Error('Rotina desconhecida.');
+  if (id && !ehMinha(id)) throw new Error(t('Rotina desconhecida.'));
   const { estados, registro } = await comWebSocket(url, token, async (ws) => ({ estados: await ws({ type: 'get_states' }), registro: await ws({ type: 'config/entity_registry/list' }) }));
   const corpo = montarRotina(definicao, estados, registro.find((r) => r.unique_id === 'solar_casa_vazia')?.entity_id);
   const novo = id || PREFIXO + Date.now().toString(36);
@@ -142,7 +143,7 @@ export async function salvarMinha(url, token, { id, definicao, ligada }) {
 const ehMinha = (id) => new RegExp(`^${PREFIXO}[a-z0-9]+$`).test(id);
 
 export async function apagarMinha(url, token, id) {
-  if (!ehMinha(id)) throw new Error('Só dá para apagar as rotinas que você criou.');
+  if (!ehMinha(id)) throw new Error(t('Só dá para apagar as rotinas que você criou.'));
   await api(url, token, `config/automation/config/${id}`, undefined, 'DELETE');
 }
 
@@ -150,7 +151,7 @@ async function gravar(url, token, dominio, id, corpo) {
   try {
     await api(url, token, `config/${dominio}/config/${id}`, corpo);
   } catch (e) {
-    throw new Error(`A central não aceitou: ${e.message}`);
+    throw new Error(t('A central não aceitou: {erro}', { erro: e.message }));
   }
 }
 
@@ -163,10 +164,10 @@ export function esperaSaudavel(valores) {
 }
 
 export async function salvarRotina(url, token, { dominio, caminho, valores, ligada }) {
-  if (!DOMINIOS.includes(dominio) || typeof caminho !== 'string' || !caminho.startsWith(PASTA)) throw new Error('Rotina desconhecida.');
+  if (!DOMINIOS.includes(dominio) || typeof caminho !== 'string' || !caminho.startsWith(PASTA)) throw new Error(t('Rotina desconhecida.'));
   const lista = await comWebSocket(url, token, (ws) => ws({ type: 'blueprint/list', domain: dominio }));
   const b = lista[caminho];
-  if (!b || b.error) throw new Error('Esta rotina não está na central (a casa precisa de atualização?).');
+  if (!b || b.error) throw new Error(t('Esta rotina não está na central (a casa precisa de atualização?).'));
   const id = idDe(caminho);
   const corpo = {
     alias: nomeDe(b),
@@ -179,7 +180,7 @@ export async function salvarRotina(url, token, { dominio, caminho, valores, liga
 
 async function ligarQuandoCarregar(url, token, id, ligada) {
   // A central recarrega as automações; espera a rotina aparecer para ligar ou desligar.
-  for (let t = 0; t < 20; t++) {
+  for (let instante = 0; instante < 20; instante++) {
     const estados = await api(url, token, 'states');
     const e = estados.find((x) => x.entity_id.startsWith('automation.') && x.attributes?.id === id);
     if (e) {
@@ -188,7 +189,7 @@ async function ligarQuandoCarregar(url, token, id, ligada) {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error('A rotina foi gravada, mas a central não a carregou. Veja em Avançado.');
+  throw new Error(t('A rotina foi gravada, mas a central não a carregou. Veja em Avançado.'));
 }
 
 // Liga ou desliga sem mexer na configuração. A que a pessoa aciona (script) entra ou sai de Dispositivos.
@@ -197,6 +198,6 @@ export async function ligarRotina(url, token, entidade, ligada) {
     await comWebSocket(url, token, (ws) => ws({ type: 'config/entity_registry/update', entity_id: entidade, hidden_by: ligada ? null : 'user' }));
     return;
   }
-  if (!/^automation\.[a-z0-9_]+$/.test(entidade)) throw new Error('Rotina desconhecida.');
+  if (!/^automation\.[a-z0-9_]+$/.test(entidade)) throw new Error(t('Rotina desconhecida.'));
   await api(url, token, `services/automation/${ligada ? 'turn_on' : 'turn_off'}`, { entity_id: entidade });
 }

@@ -8,14 +8,15 @@ import Comando from './Comando';
 import { useCasa } from './loja';
 import PainelLuz from './PainelLuz';
 import TodasAsLuzes from './TodasAsLuzes';
+import { t } from '../idioma';
 
 // Só aparelhos de verdade: cenas e rotinas (scripts) ficam na tela Rotinas e no bot.
 const NAO_SAO_APARELHOS = ['scene', 'script'];
 const GRUPOS: [string, (i: Item) => boolean][] = [
-  ['Luzes', (i) => i.dominio === 'light'],
-  ['Aparelhos', (i) => !['light', 'sensor', 'binary_sensor', ...NAO_SAO_APARELHOS, ...PETS].includes(i.dominio)],
-  ['Pets', (i) => PETS.includes(i.dominio)],
-  ['Sensores', (i) => ['sensor', 'binary_sensor'].includes(i.dominio)],
+  [t('Luzes'), (i) => i.dominio === 'light'],
+  [t('Aparelhos'), (i) => !['light', 'sensor', 'binary_sensor', ...NAO_SAO_APARELHOS, ...PETS].includes(i.dominio)],
+  [t('Pets'), (i) => PETS.includes(i.dominio)],
+  [t('Sensores'), (i) => ['sensor', 'binary_sensor'].includes(i.dominio)],
 ];
 
 // irImpressora: a página Impressora 3D, aberta pela página do aparelho (a impressora); irRobo, a do robô aspirador.
@@ -83,7 +84,7 @@ export default function Dispositivos({ volta, abriu, irImpressora, irRobo }: { v
       <div key={i.id} className={`bloco ${ligado(i) ? 'ligado' : ''} ${i.disponivel ? '' : 'indisponivel'} ${casa.esperando.has(i.id) ? 'esperando' : ''}`} data-id={i.id}>
         {organizar ? <div className="bloco-acao" title={i.nome}>{miolo}</div> : <button className="bloco-acao" title={i.nome} onClick={() => abrir(i.id)}>{miolo}</button>}
         {!organizar && comando(original)}
-        {organizar && !PETS.includes(i.dominio) && <button className="bloco-ajustes bloco-esconder" aria-label={`Esconder ${i.nome}`} onClick={() => esconder(i.id, true)}>Esconder</button>}
+        {organizar && !PETS.includes(i.dominio) && <button className="bloco-ajustes bloco-esconder" aria-label={t('Esconder {nome}', { nome: i.nome })} onClick={() => esconder(i.id, true)}>{t('Esconder')}</button>}
       </div>
     );
   };
@@ -105,24 +106,24 @@ export default function Dispositivos({ volta, abriu, irImpressora, irRobo }: { v
   }
   return (
     <Tela id="dispositivos" key="lista" ref={lista}>
-      <Topo><h2>Dispositivos</h2><p className="sub">Clique num aparelho para ver os detalhes{casa.admin && ' e quem tem acesso'}. A chave liga e desliga.</p></Topo>
+      <Topo><h2>{t('Dispositivos')}</h2><p className="sub">{casa.admin ? t('Clique num aparelho para ver os detalhes e quem tem acesso. A chave liga e desliga.') : t('Clique num aparelho para ver os detalhes. A chave liga e desliga.')}</p></Topo>
       <Msg m={casa.msg} />
-      {temComodos && <div className="agrupar"><span className="sub">Agrupar por</span>{[['tipo', 'Tipo'], ['comodo', 'Cômodo']].map(([id, nome]) => <button key={id} className={por === id ? 'ativo' : ''} onClick={() => escolherGrupo(id)}>{nome}</button>)}</div>}
-      {itens.filter((i) => i.dominio === 'light' && i.nivel === 'controlar').length > 1 && <div className="agrupar"><button id="abrir-luzes" onClick={() => abrirTodas(true)}>Todas as luzes</button><span className="sub">Acender, apagar, brilho, tom e cor de uma vez.</span></div>}
+      {temComodos && <div className="agrupar"><span className="sub">{t('Agrupar por')}</span>{[['tipo', t('Tipo')], ['comodo', t('Cômodo')]].map(([id, nome]) => <button key={id} className={por === id ? 'ativo' : ''} onClick={() => escolherGrupo(id)}>{nome}</button>)}</div>}
+      {itens.filter((i) => i.dominio === 'light' && i.nivel === 'controlar').length > 1 && <div className="agrupar"><button id="abrir-luzes" onClick={() => abrirTodas(true)}>{t('Todas as luzes')}</button><span className="sub">{t('Acender, apagar, brilho, tom e cor de uma vez.')}</span></div>}
       {casa.admin && (
         <div className="agrupar">
-          <button ref={botaoOrganizar} aria-pressed={organizar} onClick={() => setOrganizar(!organizar)}>{organizar ? 'Concluir' : n ? `Esconder itens (${n} ${n === 1 ? 'escondido' : 'escondidos'})` : 'Esconder itens'}</button>
-          {organizar && <span className="sub">O que você esconder some desta tela para todos. As rotinas continuam usando.</span>}
+          <button ref={botaoOrganizar} aria-pressed={organizar} onClick={() => setOrganizar(!organizar)}>{organizar ? t('Concluir') : n ? (n === 1 ? t('Esconder itens (1 escondido)') : t('Esconder itens ({n} escondidos)', { n })) : t('Esconder itens')}</button>
+          {organizar && <span className="sub">{t('O que você esconder some desta tela para todos. As rotinas continuam usando.')}</span>}
         </div>
       )}
       {comItens.map(([nome, l]) => <section key={nome} className="comodo"><h3>{nome}</h3><div className="blocos">{l.map(bloco)}</div></section>)}
-      {casa.carregada && !comItens.length && <p className="vazio">Ainda não há aparelhos na casa. Eles aparecem aqui assim que forem adicionados.</p>}
+      {casa.carregada && !comItens.length && <p className="vazio">{t('Ainda não há aparelhos na casa. Eles aparecem aqui assim que forem adicionados.')}</p>}
       {organizar && n > 0 && (
-        <section className="comodo"><h3>Escondidos</h3><div className="blocos">
+        <section className="comodo"><h3>{t('Escondidos')}</h3><div className="blocos">
           {casa.escondidos.map((i) => (
             <div key={i.id} className="bloco" data-id={i.id}>
               <div className="bloco-acao"><Icone nome={iconeDe(i)} /><span className="bloco-texto"><span className="nome">{i.nome}</span></span></div>
-              <button className="bloco-ajustes bloco-mostrar" aria-label={`Mostrar ${i.nome}`} onClick={() => esconder(i.id, false)}>Mostrar</button>
+              <button className="bloco-ajustes bloco-mostrar" aria-label={t('Mostrar {nome}', { nome: i.nome })} onClick={() => esconder(i.id, false)}>{t('Mostrar')}</button>
             </div>
           ))}
         </div></section>

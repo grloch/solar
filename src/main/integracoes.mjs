@@ -5,6 +5,7 @@
 import QRCode from 'qrcode';
 import { rodar, aspas } from './executor.mjs';
 import { comWebSocket } from './ha.mjs';
+import { t, nt } from './traduzir.mjs';
 
 // Componentes de fora do HA, com versão fixa (testada). Vão para homeassistant/custom_components.
 const COMPONENTES = {
@@ -32,7 +33,7 @@ export async function garantirComponente(destino, nome, log) {
     `echo ${c.versao} > /c/custom_components/${nome}/.solar-versao`,
   ].join(' && ');
   const r = await rodar(destino, `docker run --rm -v "$HOME/solar/homeassistant":/c alpine sh -c ${aspas(script)}`, { tempo: 300000 });
-  if (r.codigo !== 0) throw new Error(`Não consegui baixar o componente ${nome}: ${(r.erro || r.saida).slice(-300)}`);
+  if (r.codigo !== 0) throw new Error(t('Não consegui baixar o componente {nome}: {slice}', { nome, slice: (r.erro || r.saida).slice(-300) }));
   return true;
 }
 
@@ -49,7 +50,7 @@ export async function api(url, token, caminho, corpo, metodo) {
   try {
     j = JSON.parse(texto);
   } catch {}
-  if (!r.ok) throw Object.assign(new Error(j?.message || `A central respondeu ${r.status}.`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(j?.message || t('A central respondeu {status}.', { status: r.status })), { status: r.status });
   return j;
 }
 
@@ -122,7 +123,7 @@ export async function procurarMudancas(url, token, dominio, vista = {}) {
     if (parou) break;
   }
   // Conta que não carregou pareceria vazia, como se tudo tivesse saído.
-  if ((await entradas(url, token, dominio)).some((e) => e.state !== 'loaded')) throw new Error('A Tuya não respondeu agora. Tente de novo em alguns minutos.');
+  if ((await entradas(url, token, dominio)).some((e) => e.state !== 'loaded')) throw new Error(t('A Tuya não respondeu agora. Tente de novo em alguns minutos.'));
   return { foto, ...compararFotos(antes, foto) };
 }
 
@@ -140,7 +141,7 @@ const tokens = new Map(); // fluxo -> { token, codigo }
 async function qrDoPasso(r, fluxo, codigo) {
   const campo = (r.data_schema || []).find((c) => c.name === 'QR');
   const dados = campo?.selector?.qr_code?.data;
-  if (!dados) throw new Error('A central não mandou o QR code.');
+  if (!dados) throw new Error(t('A central não mandou o QR code.'));
   const token = new URLSearchParams(dados.split('?')[1] || '').get('token');
   if (token) tokens.set(fluxo, { token, codigo: codigo ?? tokens.get(fluxo)?.codigo });
   return QRCode.toDataURL(dados, { width: 320, margin: 2, errorCorrectionLevel: 'Q' });
@@ -151,9 +152,9 @@ async function qrDoPasso(r, fluxo, codigo) {
 const TUYA_LOGIN = 'https://apigw.iotbing.com/v1.0/m/life/home-assistant/qrcode/tokens';
 const TUYA_CLIENTE = 'HA_3y9q4ak7g4ephrvke'; // o cadastro da integração na Tuya (o app mostra "Home Assistant")
 export async function tuyaLido(fluxo) {
-  const t = tokens.get(fluxo);
-  if (!t?.token || !t.codigo) return false;
-  const r = await fetch(`${TUYA_LOGIN}/${encodeURIComponent(t.token)}?clientid=${TUYA_CLIENTE}&usercode=${encodeURIComponent(t.codigo)}`, {
+  const item = tokens.get(fluxo);
+  if (!item?.token || !item.codigo) return false;
+  const r = await fetch(`${TUYA_LOGIN}/${encodeURIComponent(item.token)}?clientid=${TUYA_CLIENTE}&usercode=${encodeURIComponent(item.codigo)}`, {
     signal: AbortSignal.timeout(15000),
   }).catch(() => null);
   const j = await r?.json().catch(() => null);
@@ -162,21 +163,21 @@ export async function tuyaLido(fluxo) {
 
 export async function tuyaComecar(url, token) {
   const r = await api(url, token, 'config/config_entries/flow', { handler: 'xtend_tuya', show_advanced_options: false });
-  if (r.type === 'abort') throw new Error(r.reason === 'already_configured' ? 'A Tuya já está conectada.' : `A central não começou a conexão (${r.reason}).`);
-  if (r.step_id !== 'user') throw new Error(`Passo inesperado da central: ${r.step_id || r.type}.`);
+  if (r.type === 'abort') throw Object.assign(new Error(r.reason === 'already_configured' ? t('A Tuya já está conectada.') : t('A central não começou a conexão ({reason}).', { reason: r.reason })), { jaConectada: r.reason === 'already_configured' });
+  if (r.step_id !== 'user') throw new Error(t('Passo inesperado da central: {v}.', { v: r.step_id || r.type }));
   return { fluxo: r.flow_id };
 }
 
 export async function tuyaCodigo(url, token, fluxo, codigo) {
   const r = await api(url, token, `config/config_entries/flow/${fluxo}`, { user_code: String(codigo || '').trim() });
   if (r.step_id === 'scan') return { ok: true, qr: await qrDoPasso(r, fluxo, String(codigo || '').trim()) };
-  return { ok: false, mensagem: `A Tuya não aceitou o código${mensagemTuya(r) ? ` (${mensagemTuya(r)})` : ''}. Confira o código de usuário no app.` };
+  return { ok: false, mensagem: mensagemTuya(r) ? t('A Tuya não aceitou o código ({motivo}). Confira o código de usuário no app.', { motivo: mensagemTuya(r) }) : t('A Tuya não aceitou o código. Confira o código de usuário no app.') };
 }
 
 // Depois de ler o QR code no app. env: as chaves da casa (TUYA_*), tz: o fuso da casa.
 export async function tuyaConfirmar(url, token, fluxo, env, tz) {
   let r = await api(url, token, `config/config_entries/flow/${fluxo}`, {});
-  if (r.step_id === 'scan') return { ok: false, qr: await qrDoPasso(r, fluxo), mensagem: 'O app ainda não confirmou. Leia o QR code novo e toque em Confirmar no app.' };
+  if (r.step_id === 'scan') return { ok: false, qr: await qrDoPasso(r, fluxo), mensagem: t('O app ainda não confirmou. Leia o QR code novo e toque em Confirmar no app.') };
   if (r.step_id !== 'configure_api') return fim(r);
   const comChaves = !!(env.TUYA_ACCESS_ID && env.TUYA_ACCESS_SECRET);
   const passo = (semNuvem) => ({
@@ -192,15 +193,15 @@ export async function tuyaConfirmar(url, token, fluxo, env, tz) {
   // As chaves da nuvem não serviram: conecta só com o app e avisa.
   if (comChaves && r.type === 'form') {
     r = await api(url, token, `config/config_entries/flow/${fluxo}`, passo(true));
-    if (r.type === 'create_entry') return { ok: true, aviso: 'Conectado pelo app. As chaves da nuvem (Chaves › Tuya) não funcionaram; confira o Access ID, o Secret e o e-mail e a senha do app.' };
+    if (r.type === 'create_entry') return { ok: true, aviso: t('Conectado pelo app. As chaves da nuvem (Chaves › Tuya) não funcionaram; confira o Access ID, o Secret e o e-mail e a senha do app.') };
   }
   return fim(r);
 }
 
 function fim(r) {
   if (r.type === 'create_entry') return { ok: true };
-  if (r.type === 'abort') return { ok: false, mensagem: r.reason === 'already_configured' ? 'Esta conta da Tuya já está conectada.' : `A central parou a conexão (${r.reason}).` };
-  return { ok: false, mensagem: `A central não terminou a conexão${mensagemTuya(r) ? ` (${mensagemTuya(r)})` : ''}.` };
+  if (r.type === 'abort') return { ok: false, mensagem: r.reason === 'already_configured' ? t('Esta conta da Tuya já está conectada.') : t('A central parou a conexão ({reason}).', { reason: r.reason }) };
+  return { ok: false, mensagem: mensagemTuya(r) ? t('A central não terminou a conexão ({motivo}).', { motivo: mensagemTuya(r) }) : t('A central não terminou a conexão.') };
 }
 
 export async function cancelarFluxo(url, token, fluxo) {
@@ -212,20 +213,20 @@ export async function cancelarFluxo(url, token, fluxo) {
 // Uma conexão por impressora: o IP, o número de série e o código de acesso, que a própria impressora mostra
 // (no visor: Configurações › Rede, "LAN only" e "Access code"). O código vai só para a central; o Solar não guarda.
 const ERROS_BAMBU = {
-  cannot_connect_local_timeout: 'a impressora não respondeu nesse endereço. Confira o IP e se ela está ligada e na mesma rede',
-  cannot_connect_local_access_denied: 'a impressora recusou o código de acesso. Confira o código no visor (ele muda quando a impressora reinicia a rede)',
-  cannot_connect_local_incorrect_serial: 'o número de série não é desta impressora',
-  cannot_connect_local_incorrect_address: 'a impressora recusou a conexão nesse endereço. Confira o IP',
-  cannot_connect_local_address_unreachable: 'não deu para chegar nesse endereço. Confira o IP',
-  cannot_connect_local_unknown: 'a impressora não aceitou a conexão',
+  cannot_connect_local_timeout: nt('a impressora não respondeu nesse endereço. Confira o IP e se ela está ligada e na mesma rede'),
+  cannot_connect_local_access_denied: nt('a impressora recusou o código de acesso. Confira o código no visor (ele muda quando a impressora reinicia a rede)'),
+  cannot_connect_local_incorrect_serial: nt('o número de série não é desta impressora'),
+  cannot_connect_local_incorrect_address: nt('a impressora recusou a conexão nesse endereço. Confira o IP'),
+  cannot_connect_local_address_unreachable: nt('não deu para chegar nesse endereço. Confira o IP'),
+  cannot_connect_local_unknown: nt('a impressora não aceitou a conexão'),
 };
 export function dadosDaBambu({ ip, serie, codigo } = {}) {
   const host = String(ip || '').trim();
   const serial = String(serie || '').trim().toUpperCase().replace(/\s+/g, '');
   const access = String(codigo || '').trim();
-  if (!/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i.test(host)) throw new Error('Escreva o endereço (IP) da impressora, como aparece no visor dela.');
-  if (!/^[A-Z0-9]{8,20}$/.test(serial)) throw new Error('O número de série tem só letras e números (no visor ou na etiqueta da impressora).');
-  if (!/^[A-Za-z0-9]{4,16}$/.test(access)) throw new Error('O código de acesso tem só letras e números (no visor da impressora).');
+  if (!/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i.test(host)) throw new Error(t('Escreva o endereço (IP) da impressora, como aparece no visor dela.'));
+  if (!/^[A-Z0-9]{8,20}$/.test(serial)) throw new Error(t('O número de série tem só letras e números (no visor ou na etiqueta da impressora).'));
+  if (!/^[A-Za-z0-9]{4,16}$/.test(access)) throw new Error(t('O código de acesso tem só letras e números (no visor da impressora).'));
   return { host, serial, access_code: access };
 }
 // Liga uma impressora: abre o fluxo, escolhe "na rede local" e manda os dados. Erro no passo: fecha o fluxo.
@@ -235,9 +236,9 @@ export async function bambuConectar(url, token, pedido) {
   const fluxo = r.flow_id;
   try {
     // `final`: não adianta tentar de novo (a central já está de pé e respondeu).
-    if (r.type === 'abort') throw Object.assign(new Error(`A central não começou a conexão (${r.reason}).`), { final: true });
+    if (r.type === 'abort') throw Object.assign(new Error(t('A central não começou a conexão ({reason}).', { reason: r.reason })), { final: true });
     if (r.step_id === 'user') r = await api(url, token, `config/config_entries/flow/${fluxo}`, { printer_mode: 'lan' });
-    if (r.step_id !== 'Lan') throw Object.assign(new Error(`Passo inesperado da central: ${r.step_id || r.type}.`), { final: true });
+    if (r.step_id !== 'Lan') throw Object.assign(new Error(t('Passo inesperado da central: {v}.', { v: r.step_id || r.type })), { final: true });
     r = await api(url, token, `config/config_entries/flow/${fluxo}`, {
       ...d,
       print_cache_count: '100',
@@ -248,10 +249,10 @@ export async function bambuConectar(url, token, pedido) {
     });
     if (r.type === 'create_entry') return { ok: true, nova: true };
     if (r.type === 'abort' && r.reason === 'already_configured_updated') return { ok: true, nova: false };
-    if (r.type === 'abort') return { ok: false, mensagem: `A central parou a conexão (${r.reason}).` };
+    if (r.type === 'abort') return { ok: false, mensagem: t('A central parou a conexão ({reason}).', { reason: r.reason }) };
     const erro = r.errors?.base;
     await cancelarFluxo(url, token, fluxo);
-    return { ok: false, mensagem: `Não conectou: ${ERROS_BAMBU[erro] || erro || 'a central não terminou a conexão'}.` };
+    return { ok: false, mensagem: t('Não conectou: {motivo}.', { motivo: ERROS_BAMBU[erro] ? t(ERROS_BAMBU[erro]) : erro || t('a central não terminou a conexão') }) };
   } catch (e) {
     if (fluxo) await cancelarFluxo(url, token, fluxo);
     throw e;

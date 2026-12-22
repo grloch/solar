@@ -6,6 +6,7 @@ import {
   type Campo, type Campos, type Casa, type Lugares, type Rotina, type Valores,
 } from './logica';
 import { BarraBrilho, BarraHora, BarraMinutos, BarraNumero, Escolha, Janela, OpcoesAparelho, Quadro, Sumiu, TextoRico, porQueMinimo } from './pecas';
+import { t } from '../idioma';
 
 interface Contexto {
   casa: Casa;
@@ -19,15 +20,15 @@ interface Contexto {
 function CampoAviso({ valor, mudar }: { valor: any[]; mudar: (v: any[]) => void }) {
   const [ligado, ligar] = useState(ehAviso(valor));
   const [texto, escrever] = useState<string>(ehAviso(valor) ? valor[0].data?.texto || '' : '');
-  const guardar = (sim: boolean, t: string) => {
+  const guardar = (sim: boolean, texto2: string) => {
     ligar(sim);
-    escrever(t);
-    mudar(sim && t.trim() ? [{ action: 'script.solar_avisar', data: { texto: t.trim(), para: 'admins' } }] : []);
+    escrever(texto2);
+    mudar(sim && texto2.trim() ? [{ action: 'script.solar_avisar', data: { texto: texto2.trim(), para: 'admins' } }] : []);
   };
   return (
     <>
-      <div className="checks"><label><Chave ligada={ligado} mudar={(sim) => guardar(sim, texto)} />Avisar os administradores pela assistente</label></div>
-      <input type="text" placeholder="Mensagem" aria-label="Mensagem" value={texto} onChange={(e) => guardar(ligado, e.target.value)} />
+      <div className="checks"><label><Chave ligada={ligado} mudar={(sim) => guardar(sim, texto)} />{t('Avisar os administradores pela assistente')}</label></div>
+      <input type="text" placeholder={t('Mensagem')} aria-label={t('Mensagem')} value={texto} onChange={(e) => guardar(ligado, e.target.value)} />
     </>
   );
 }
@@ -45,7 +46,7 @@ function CampoDoPacote({ k, d, c }: { k: string; d: Campo; c: Contexto }) {
     const ops = opcoesPara(casa, [...lista(v), ...lista(c.aberta[k])], serveNoCampo(casa, d));
     const sumiu = <Sumiu casa={casa} ids={lista(c.gravados[k])} />;
     if (d.selector!.entity?.multiple) return campo(<>{sumiu}<Escolha ops={ops} marcados={lista(v)} grupoTodos={aceitaPessoas(d) ? casa.grupoTodos : ''} mudar={mudar} /></>, 'escolha');
-    return campo(<>{sumiu}<select value={v || ''} aria-label={nome} onChange={(e) => mudar(e.target.value)}><option value="">(nenhum)</option><OpcoesAparelho ops={ops} /></select></>);
+    return campo(<>{sumiu}<select value={v || ''} aria-label={nome} onChange={(e) => mudar(e.target.value)}><option value="">{t('(nenhum)')}</option><OpcoesAparelho ops={ops} /></select></>);
   }
   if (tipo === 'number') {
     const n = d.selector!.number || {};
@@ -61,10 +62,10 @@ function CampoDoPacote({ k, d, c }: { k: string; d: Campo; c: Contexto }) {
   }
   if (tipo === 'action') {
     const outra = lista(v).length > 0 && !ehAviso(v);
-    return <div className="campo" data-campo={k}><b>{nome}</b>{outra ? <small>Configurado na central (Avançado); fica como está.</small> : <CampoAviso valor={v} mudar={mudar} />}</div>;
+    return <div className="campo" data-campo={k}><b>{nome}</b>{outra ? <small>{t('Configurado na central (Avançado); fica como está.')}</small> : <CampoAviso valor={v} mudar={mudar} />}</div>;
   }
   if (tipo === 'text') return campo(<input type="text" aria-label={nome} value={v ?? ''} onChange={(e) => mudar(e.target.value)} />);
-  return <div className="campo" data-campo={k}><b>{nome}</b><small>Campo ajustável só em Avançado.</small></div>;
+  return <div className="campo" data-campo={k}><b>{nome}</b><small>{t('Campo ajustável só em Avançado.')}</small></div>;
 }
 
 function QuadroDoPacote({ campos, l, c }: { campos: Campos; l: Lugares; c: Contexto }) {
@@ -72,12 +73,12 @@ function QuadroDoPacote({ campos, l, c }: { campos: Campos; l: Lugares; c: Conte
   return (
     <>
       <div className="campo">
-        <b>O que acontece com cada aparelho</b>
-        <small>Arraste para a coluna, ou use os botões do cartão.</small>
+        <b>{t('O que acontece com cada aparelho')}</b>
+        <small>{t('Arraste para a coluna, ou use os botões do cartão.')}</small>
         <Sumiu casa={c.casa} ids={usadosNoQuadro(l, c.gravados)} />
         {ops.length
           ? <Quadro ops={ops} nota={campos[l.acender].description} onde={(id) => colunaNoPacote(l, c.valores, id)} mover={(id, para) => c.mudar(moverNoPacote(l, c.valores, id, para))} />
-          : <p className="sub">Esta casa ainda não tem luzes.</p>}
+          : <p className="sub">{t('Esta casa ainda não tem luzes.')}</p>}
       </div>
       {l.brilho && <CampoDoPacote k={l.brilho} d={{ ...campos[l.brilho], name: 'Brilho das luzes em Acender' }} c={c} />}
     </>
@@ -101,7 +102,7 @@ function CamposDoPacote({ campos, c }: { campos: Campos; c: Contexto }) {
       );
     if (l && doQuadro.includes(k)) return k === primeiro ? <QuadroDoPacote key={k} campos={campos} l={l} c={c} /> : null;
     if (fim && k === 'inicio')
-      return <div key={k} className="campo"><b>Só neste horário</b>{d.description && <small><TextoRico t={d.description} /></small>}<Janela de={c.valores.inicio} ate={c.valores[fim]} mudar={(inicio, ate) => c.mudar({ ...c.valores, inicio, [fim]: ate })} /></div>;
+      return <div key={k} className="campo"><b>{t('Só neste horário')}</b>{d.description && <small><TextoRico t={d.description} /></small>}<Janela de={c.valores.inicio} ate={c.valores[fim]} mudar={(inicio, ate) => c.mudar({ ...c.valores, inicio, [fim]: ate })} /></div>;
     if (lado && k === 'sinal_rede') return <div key={k} className="lado-a-lado"><CampoDoPacote k={k} d={d} c={c} /><CampoDoPacote k="espera" d={campos.espera} c={c} /></div>;
     if (k === fim || (lado && k === 'espera')) return null;
     return <CampoDoPacote key={k} k={k} d={d} c={c} />;

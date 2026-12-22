@@ -3,36 +3,37 @@
 // um vira uma Pessoa no Home Assistant, que é o que as rotinas e os blueprints usam.
 import crypto from 'node:crypto';
 import { ler, escrever, rodar } from './executor.mjs';
+import { t, nt } from './traduzir.mjs';
 
 // Perfis: o que cada morador pode no Home Assistant, no bot e nos avisos. "pode" é a lista que a
 // assistente consulta antes de atender um pedido (no bot e no painel). Estes são os de fábrica; os que
 // o administrador cria ficam nas permissões (perfisDaCasa, em permissoes.mjs).
 export const PERFIS = {
   admin: {
-    rotulo: 'Administrador',
-    descricao: 'Tudo, inclusive o Solar (chaves, moradores, atualização). No HA, administrador.',
+    rotulo: nt('Administrador'),
+    descricao: nt('Tudo, inclusive o Solar (chaves, moradores, atualização). No HA, administrador.'),
     grupoHa: 'system-admin',
     soRedeDeCasa: false,
     pode: ['luzes', 'cenas', 'porta', 'cameras', 'rotinas', 'visitas', 'avisos_da_casa', 'configurar'],
   },
   morador: {
-    rotulo: 'Morador',
-    descricao: 'Usa a casa toda (luzes, porta, câmeras, rotinas, visitas) e recebe os avisos dele; não mexe nas chaves nem na configuração.',
+    rotulo: nt('Morador'),
+    descricao: nt('Usa a casa toda (luzes, porta, câmeras, rotinas, visitas) e recebe os avisos dele; não mexe nas chaves nem na configuração.'),
     grupoHa: 'system-users',
     soRedeDeCasa: false,
     pode: ['luzes', 'cenas', 'porta', 'cameras', 'rotinas', 'visitas', 'avisos_da_casa'],
   },
   crianca: {
-    rotulo: 'Criança',
-    descricao: 'Luzes e cenas. Não abre a porta, não vê câmeras, não mexe em rotinas. Os administradores são avisados quando ela chega ou sai. No HA, só entra pela rede de casa.',
+    rotulo: nt('Criança'),
+    descricao: nt('Luzes e cenas. Não abre a porta, não vê câmeras, não mexe em rotinas. Os administradores são avisados quando ela chega ou sai. No HA, só entra pela rede de casa.'),
     grupoHa: 'system-users',
     soRedeDeCasa: true,
     pode: ['luzes', 'cenas'],
     avisarAdmins: ['chegou', 'saiu'],
   },
   visita: {
-    rotulo: 'Visita',
-    descricao: 'Hóspede ou visita que fica um tempo: entra só pela rede de casa e vê só o que o administrador liberar em Perfis (começa com luzes e cenas). Conta como alguém em casa.',
+    rotulo: nt('Visita'),
+    descricao: nt('Hóspede ou visita que fica um tempo: entra só pela rede de casa e vê só o que o administrador liberar em Perfis (começa com luzes e cenas). Conta como alguém em casa.'),
     grupoHa: 'system-users',
     soRedeDeCasa: true,
     pode: ['luzes', 'cenas'],
@@ -47,28 +48,35 @@ function opcoesDePerfil(perfis) {
 // "env": a chave do .env antigo (de uma casa de um morador só) que vira esse campo.
 // "uso_unico": usado ao salvar e não guardado (a senha do HA fica só no HA).
 export const CAMPOS_MORADOR = [
-  { chave: 'nome', rotulo: 'Nome', obrigatorio: true },
+  { chave: 'nome', rotulo: nt('Nome'), obrigatorio: true },
   {
     chave: 'perfil',
-    rotulo: 'Perfil',
+    rotulo: nt('Perfil'),
     opcoes: opcoesDePerfil(PERFIS),
   },
-  { chave: 'usuario_ha', rotulo: 'Login no Home Assistant (opcional)', ajuda: 'Para ele entrar pelo app ou navegador. Em branco, sem login.' },
-  { chave: 'senha_ha', rotulo: 'Senha do login', ajuda: 'Só para criar o login (mínimo 8 caracteres); não fica guardada no Solar.', segredo: true, uso_unico: true },
-  { chave: 'assistente', rotulo: 'Nome do mordomo dele', ajuda: 'Em branco, usa o nome da assistente da casa.' },
+  { chave: 'usuario_ha', rotulo: nt('Login no Home Assistant (opcional)'), ajuda: nt('Para ele entrar pelo app ou navegador. Em branco, sem login.') },
+  { chave: 'senha_ha', rotulo: nt('Senha do login'), ajuda: nt('Só para criar o login (mínimo 8 caracteres); não fica guardada no Solar.'), segredo: true, uso_unico: true },
+  { chave: 'assistente', rotulo: nt('Nome do mordomo dele'), ajuda: nt('Em branco, usa o nome da assistente da casa.') },
   // Não se digita: liga-se pelo link de uso único (telegram.mjs). A tela mostra se está ligado.
-  { chave: 'telegram_chat', rotulo: 'Telegram', ajuda: 'Para onde vão os avisos dele e de onde ele fala com o bot.', env: 'TELEGRAM_CHAT', vinculo: true },
-  { chave: 'telegram_token', rotulo: 'Bot próprio (opcional)', ajuda: 'Token de um bot só dele (crie no @BotFather e mande /start para ele); em branco, usa o bot da casa. Não use um bot que já roda em outro programa.', segredo: true },
-  { chave: 'agendas', rotulo: 'Agendas (links .ics, um por linha)', multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
-  { chave: 'todoist_token', rotulo: 'Token do Todoist', segredo: true, env: 'TODOIST_TOKEN' },
-  { chave: 'gmail_usuario', rotulo: 'Gmail', env: 'GMAIL_USUARIO' },
-  { chave: 'gmail_senha_app', rotulo: 'Senha de app do Google', segredo: true, env: 'GMAIL_SENHA_APP' },
-  { chave: 'duolingo_usuario', rotulo: 'Usuário do Duolingo', env: 'DUOLINGO_USUARIO' },
-  { chave: 'duolingo_lembrete', rotulo: 'Hora do lembrete do Duolingo', env: 'DUOLINGO_LEMBRETE' },
-  { chave: 'tmdb_token', rotulo: 'Token do TMDB (filmes e séries)', ajuda: 'O token de leitura da API do TMDB (themoviedb.org, em Configurações, API).', segredo: true, env: 'TMDB_TOKEN' },
-  { chave: 'celular_mac', rotulo: 'MAC do celular (presença)', ajuda: 'O MAC que o celular usa no Wi-Fi da casa (o Android usa um aleatório por rede).' },
+  { chave: 'telegram_chat', rotulo: nt('Telegram'), ajuda: nt('Para onde vão os avisos dele e de onde ele fala com o bot.'), env: 'TELEGRAM_CHAT', vinculo: true },
+  { chave: 'telegram_token', rotulo: nt('Bot próprio (opcional)'), ajuda: nt('Token de um bot só dele (crie no @BotFather e mande /start para ele); em branco, usa o bot da casa. Não use um bot que já roda em outro programa.'), segredo: true },
+  { chave: 'agendas', rotulo: nt('Agendas (links .ics, um por linha)'), multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
+  { chave: 'todoist_token', rotulo: nt('Token do Todoist'), segredo: true, env: 'TODOIST_TOKEN' },
+  { chave: 'gmail_usuario', rotulo: nt('Gmail'), env: 'GMAIL_USUARIO' },
+  { chave: 'gmail_senha_app', rotulo: nt('Senha de app do Google'), segredo: true, env: 'GMAIL_SENHA_APP' },
+  { chave: 'duolingo_usuario', rotulo: nt('Usuário do Duolingo'), env: 'DUOLINGO_USUARIO' },
+  { chave: 'duolingo_lembrete', rotulo: nt('Hora do lembrete do Duolingo'), env: 'DUOLINGO_LEMBRETE' },
+  { chave: 'tmdb_token', rotulo: nt('Token do TMDB (filmes e séries)'), ajuda: nt('O token de leitura da API do TMDB (themoviedb.org, em Configurações, API).'), segredo: true, env: 'TMDB_TOKEN' },
+  { chave: 'celular_mac', rotulo: nt('MAC do celular (presença)'), ajuda: nt('O MAC que o celular usa no Wi-Fi da casa (o Android usa um aleatório por rede).') },
 ];
 
+// Um campo como vai para a tela: os textos no idioma de quem pediu (as listas ficam em português, marcadas com nt).
+export const naTela = (c) => ({
+  ...c,
+  rotulo: t(c.rotulo),
+  ...(c.ajuda && { ajuda: t(c.ajuda) }),
+  ...(c.opcoes && { opcoes: c.opcoes.map((o) => ({ ...o, rotulo: t(o.rotulo), ...(o.descricao && { descricao: t(o.descricao) }) })) }),
+});
 export const CHAVES_PESSOAIS = CAMPOS_MORADOR.filter((c) => c.env).map((c) => c.env);
 // O que cada um muda em "Meu perfil" (além do nome): perfil, login e Telegram ficam com o administrador e o link.
 export const CAMPOS_PESSOAIS = CAMPOS_MORADOR.filter((c) => !['nome', 'perfil', 'usuario_ha', 'senha_ha', 'telegram_chat'].includes(c.chave));
@@ -240,18 +248,18 @@ export function primeiroMorador(nome, envColado = {}, usuario = '') {
 // sempre como estavam. A senha do login novo no HA é a exceção: é só a inicial, e ele troca no HA.
 export const ehEu = (m, euUserId) => Boolean(euUserId) && m.ha_user_id === euUserId;
 export function mesclar(antigos, daTela, euUserId, perfis = PERFIS) {
-  return daTela.map((t) => {
-    const antigo = antigos.find((a) => a.id === t.id) || {};
-    const m = { ...antigo, id: t.id || novoId() };
+  return daTela.map((item) => {
+    const antigo = antigos.find((a) => a.id === item.id) || {};
+    const m = { ...antigo, id: item.id || novoId() };
     const meu = ehEu(antigo, euUserId);
     for (const c of CAMPOS_MORADOR) {
-      if (!(c.chave in t) || c.vinculo) continue; // campo que não veio da tela (ou que não se digita): mantém o que já estava
+      if (!(c.chave in item) || c.vinculo) continue; // campo que não veio da tela (ou que não se digita): mantém o que já estava
       if (c.segredo && !c.uso_unico && !meu) continue; // segredo de outro morador: intocável
-      if (c.segredo && (t.limpar || []).includes(c.chave)) {
+      if (c.segredo && (item.limpar || []).includes(c.chave)) {
         m[c.chave] = ''; // o próprio morador apagou (em branco, sem isso, quer dizer "mantém o que estava")
         continue;
       }
-      const v = (t[c.chave] ?? '').toString().trim();
+      const v = (item[c.chave] ?? '').toString().trim();
       if (c.segredo && !v) continue;
       m[c.chave] = v;
     }
@@ -268,7 +276,7 @@ export async function ligarTelegram(destino, id, chat) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
   const lista = dados.moradores || [];
   const m = lista.find((x) => x.id === id);
-  if (!m) throw new Error('Morador não encontrado.');
+  if (!m) throw new Error(t('Morador não encontrado.'));
   for (const x of lista) if (chat && String(x.telegram_chat || '') === String(chat)) x.telegram_chat = '';
   m.telegram_chat = String(chat || '');
   await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
@@ -277,7 +285,7 @@ export async function ligarTelegram(destino, id, chat) {
 
 // Um segredo de um morador que não se digita (a conta do Spotify): grava só no arquivo dele. Vazio apaga.
 export async function definirSegredo(destino, id, chave, valor) {
-  if (!SEGREDOS.includes(chave)) throw new Error('Segredo desconhecido.');
+  if (!SEGREDOS.includes(chave)) throw new Error(t('Segredo desconhecido.'));
   const arq = arqSegredos(id);
   const dados = JSON.parse((await ler(destino, arq).catch(() => '')) || '{}');
   if (valor) dados[chave] = valor;
@@ -290,7 +298,7 @@ export async function definirLocal(destino, id, local) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
   const lista = dados.moradores || [];
   const m = lista.find((x) => x.id === id);
-  if (!m) throw new Error('Morador não encontrado.');
+  if (!m) throw new Error(t('Morador não encontrado.'));
   if (local) m.local_tempo = local;
   else delete m.local_tempo;
   await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
@@ -314,12 +322,14 @@ export const PREFERENCIAS = {
   agendaNoPainel: (v) => (v === true ? true : undefined),
   // O app do Android conta que o morador está em casa (a conexão dele com o Solar): ganha um rastreador como o do MAC.
   presencaApp: (v) => (v === true ? true : undefined),
+  // O idioma escolhido em Meu perfil, para a assistente (o Telegram); sem ele, o do Telegram da pessoa.
+  idioma: (v) => (['en', 'pt', 'es'].includes(v) ? v : undefined),
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
   const lista = dados.moradores || [];
   const m = lista.find((x) => x.id === id);
-  if (!m) throw new Error('Morador não encontrado.');
+  if (!m) throw new Error(t('Morador não encontrado.'));
   for (const [chave, limpar] of Object.entries(PREFERENCIAS)) {
     if (!(chave in (mudar || {}))) continue;
     const v = limpar(mudar[chave]);
@@ -362,13 +372,13 @@ export async function cortarTelegram(destino, saem, ficam) {
 
 // Confere o que só dá para conferir com todos juntos. Devolve a mensagem do problema, ou ''.
 export function conferir(moradores) {
-  if (!moradores.some((m) => m.perfil === 'admin')) return 'A casa precisa de pelo menos um administrador.';
+  if (!moradores.some((m) => m.perfil === 'admin')) return t('A casa precisa de pelo menos um administrador.');
   for (const m of moradores) {
-    if (m.usuario_ha && !/^[a-z0-9._-]+$/.test(m.usuario_ha)) return `Login de ${m.nome}: só letras minúsculas, números, ponto, traço ou sublinhado.`;
-    if (m.usuario_ha && !m.ha_user_id && (m.senha_ha || '').length < 8) return `Para criar o login de ${m.nome}, a senha precisa de pelo menos 8 caracteres.`;
+    if (m.usuario_ha && !/^[a-z0-9._-]+$/.test(m.usuario_ha)) return t('Login de {nome}: só letras minúsculas, números, ponto, traço ou sublinhado.', { nome: m.nome });
+    if (m.usuario_ha && !m.ha_user_id && (m.senha_ha || '').length < 8) return t('Para criar o login de {nome}, a senha precisa de pelo menos 8 caracteres.', { nome: m.nome });
   }
   const logins = moradores.map((m) => m.usuario_ha).filter(Boolean);
-  if (new Set(logins).size !== logins.length) return 'Dois moradores com o mesmo login.';
+  if (new Set(logins).size !== logins.length) return t('Dois moradores com o mesmo login.');
   return '';
 }
 
@@ -379,7 +389,7 @@ export const paraGuardar = (moradores) =>
 // Para a tela: segredos só dizem se estão preenchidos.
 export function moradoresParaTela(moradores, euUserId, perfis = PERFIS) {
   return {
-    campos: CAMPOS_MORADOR.map((c) => (c.chave === 'perfil' ? { ...c, opcoes: opcoesDePerfil(perfis) } : c)),
+    campos: CAMPOS_MORADOR.map((c) => naTela(c.chave === 'perfil' ? { ...c, opcoes: opcoesDePerfil(perfis) } : c)),
     moradores: moradores.map((m) =>
       Object.fromEntries([
         ['id', m.id],
@@ -403,7 +413,7 @@ export async function rastreadorNaPessoa(chamarWs, m) {
   const pessoa = [...(existentes.storage || [])].find((p) => p.id === m.pessoa);
   if (!pessoa) return false;
   const rastreador = `device_tracker.${m.pessoa}`;
-  const outros = (pessoa.device_trackers || []).filter((t) => t !== rastreador);
+  const outros = (pessoa.device_trackers || []).filter((item) => item !== rastreador);
   const novos = temPresenca(m) ? [...outros, rastreador] : outros;
   if (JSON.stringify(novos) === JSON.stringify(pessoa.device_trackers || [])) return false;
   await chamarWs({ type: 'person/update', person_id: pessoa.id, name: pessoa.name, user_id: pessoa.user_id || null, device_trackers: novos, picture: pessoa.picture || null });

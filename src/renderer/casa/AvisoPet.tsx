@@ -5,6 +5,7 @@ import { Chave, Msg } from '../comum';
 import { aceitaPessoas, aoAbrir, serveNoCampo, type Casa, type Rotina, type Valores } from '../rotinas/logica';
 import { BarraNumero, Escolha } from '../rotinas/pecas';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
+import { t } from '../idioma';
 
 // rotina: o id do blueprint; texto: o que ela faz, para a pessoa.
 export default function AvisoPet({ rotina: ROTINA, titulo, texto }: { rotina: string; titulo: string; texto: string }) {
@@ -18,12 +19,12 @@ export default function AvisoPet({ rotina: ROTINA, titulo, texto }: { rotina: st
   useEffect(() => {
     aberto.current = true;
     chamar<Resposta & Casa>('rotinas:ler').then((r) => {
-      const t = r.ok && r.rotinas.find((x) => x.id === ROTINA);
-      if (!aberto.current || !t) return; // casa antiga, sem a rotina: nada a mostrar
-      setValores(aoAbrir(r, t.campos, t.valores));
-      setLigada(t.configurada && t.ligada);
+      const item = r.ok && r.rotinas.find((x) => x.id === ROTINA);
+      if (!aberto.current || !item) return; // casa antiga, sem a rotina: nada a mostrar
+      setValores(aoAbrir(r, item.campos, item.valores));
+      setLigada(item.configurada && item.ligada);
       setCasa(r);
-      setRotina(t);
+      setRotina(item);
     }, () => {});
     return () => {
       aberto.current = false;
@@ -39,10 +40,10 @@ export default function AvisoPet({ rotina: ROTINA, titulo, texto }: { rotina: st
     clearTimeout(pendente.current.t);
     const salvar = async () => {
       pendente.current = {};
-      if (aberto.current) avisar('Salvando...');
+      if (aberto.current) avisar(t('Salvando...'));
       const r = await chamar<Resposta>('rotinas:salvar', { dominio: rotina.dominio, caminho: rotina.caminho, valores: v, ligada: sim }).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
       if (!aberto.current) return;
-      avisar(r.ok ? 'Salvo.' : `Não salvou: ${r.mensagem}`, r.ok ? 'ok' : 'erro');
+      avisar(r.ok ? t('Salvo.') : t('Não salvou: {mensagem}', { mensagem: r.mensagem }), r.ok ? 'ok' : 'erro');
       if (!r.ok) setLigada(ligada);
     };
     pendente.current = { salvar, t: setTimeout(salvar, jaJa ? 0 : 800) };
@@ -53,10 +54,10 @@ export default function AvisoPet({ rotina: ROTINA, titulo, texto }: { rotina: st
     <section data-aviso={ROTINA} className="perfil-cartao pet-aviso">
       <div className="aviso-linha"><h3>{titulo}</h3><Chave nome={titulo} ligada={ligada} mudar={(sim) => mudar(valores, sim, true)} /></div>
       <p className="sub">{texto} {horas?.description}</p>
-      {horas && <BarraNumero valor={Number(valores.horas ?? horas.default ?? 12)} min={n.min ?? 1} max={n.max ?? 48} unidade="h" nome={horas.name || 'Tempo'} mudar={(h) => mudar({ ...valores, horas: h }, ligada)} />}
+      {horas && <BarraNumero valor={Number(valores.horas ?? horas.default ?? 12)} min={n.min ?? 1} max={n.max ?? 48} unidade="h" nome={horas.name || t('Tempo')} mudar={(h) => mudar({ ...valores, horas: h }, ligada)} />}
       {rotina.campos.avisar && (
         <div className="pet-aviso-quem">
-          <h4>Quem recebe</h4>
+          <h4>{t('Quem recebe')}</h4>
           <Escolha ops={casa.opcoes.filter((o) => serveNoCampo(casa, rotina.campos.avisar)(o) && (!o.fora || ([] as string[]).concat(valores.avisar as string[]).includes(o.id)))} marcados={([] as string[]).concat((valores.avisar as string[]) || [])} grupoTodos={aceitaPessoas(rotina.campos.avisar) ? casa.grupoTodos : ''} mudar={(avisar) => mudar({ ...valores, avisar }, ligada)} />
         </div>
       )}

@@ -37,6 +37,7 @@ import Moradores from './Moradores';
 import Perfis, { type PermAba } from './perfis/Perfis';
 import Rotinas from './rotinas/Rotinas';
 import { chamar, fundoDe, NO_CELULAR, useEvento, useMensagem, type Config, type Estado, type Resposta } from './solar';
+import { t, LOCAL, IDIOMA, seguirIdioma } from './idioma';
 
 // Cada morador entra com o login dele (o mesmo da central). No celular, o painel da casa (o da parede, que não é de
 // ninguém) entra com o código que um administrador gera em Meu perfil.
@@ -48,7 +49,7 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
   const [msg, avisar] = useMensagem();
   useEffect(() => avisar(aviso, aviso && 'aviso'), [aviso, avisar]);
   const entrar = async () => {
-    avisar('Entrando...');
+    avisar(t('Entrando...'));
     const r = comCodigo ? await chamar('sessao:entrar-painel', { codigo }) : await chamar('sessao:entrar', { usuario, senha });
     if (!r.ok) return avisar(r.mensagem, 'erro');
     entrou();
@@ -61,31 +62,31 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
     <main className="login-tela">
       <form className="entrar" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
         <img src={icone} alt="" className="logo" />
-        <h2>Entrar · {nomeCasa || 'Solar'}</h2>
+        <h2>{t('Entrar · {casa}', { casa: nomeCasa || t('Solar') })}</h2>
         {comCodigo ? <>
-          <p className="sub">O código do painel da casa: um administrador gera em Meu perfil, no Solar do computador.</p>
-          <label>Código<input id="entrar-codigo" className="entrar-codigo" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="XXXX-XXXX" maxLength={12} value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} /></label>
+          <p className="sub">{t('O código do painel da casa: um administrador gera em Meu perfil, no Solar do computador.')}</p>
+          <label>{t('Código')}<input id="entrar-codigo" className="entrar-codigo" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="XXXX-XXXX" maxLength={12} value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} /></label>
         </> : <>
-          <p className="sub">Use o seu usuário e a sua senha da casa.</p>
-          <label>Usuário<input id="entrar-usuario" autoComplete="username" spellCheck={false} autoFocus={!sugerido} value={usuario} onChange={(e) => setUsuario(e.target.value)} /></label>
-          <label>Senha<input id="entrar-senha" type="password" autoComplete="current-password" autoFocus={Boolean(sugerido)} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
+          <p className="sub">{t('Use o seu usuário e a sua senha da casa.')}</p>
+          <label>{t('Usuário')}<input id="entrar-usuario" autoComplete="username" spellCheck={false} autoFocus={!sugerido} value={usuario} onChange={(e) => setUsuario(e.target.value)} /></label>
+          <label>{t('Senha')}<input id="entrar-senha" type="password" autoComplete="current-password" autoFocus={Boolean(sugerido)} value={senha} onChange={(e) => setSenha(e.target.value)} /></label>
         </>}
         <Msg m={msg} />
-        <div className="acoes"><button className="primario">Entrar</button></div>
-        {NO_CELULAR && <button type="button" id="entrar-trocar" className="link" onClick={trocar}>{comCodigo ? 'Entrar com usuário e senha' : 'Painel da casa: entrar com código'}</button>}
-        {rede && <button type="button" id="outra-casa" className="link" onClick={async () => (await chamar<boolean | Resposta>('casa:esquecer')) && location.reload()}>Conectar em outra casa</button>}
+        <div className="acoes"><button className="primario">{t('Entrar')}</button></div>
+        {NO_CELULAR && <button type="button" id="entrar-trocar" className="link" onClick={trocar}>{comCodigo ? t('Entrar com usuário e senha') : t('Painel da casa: entrar com código')}</button>}
+        {rede && <button type="button" id="outra-casa" className="link" onClick={async () => (await chamar<boolean | Resposta>('casa:esquecer')) && location.reload()}>{t('Conectar em outra casa')}</button>}
       </form>
     </main>
   );
 }
 
 const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administrador
-  ['casa', 'Casa', false], ['dispositivos', 'Dispositivos', false], ['rotinas', 'Rotinas', true], ['moradores', 'Moradores', true],
-  ['perfis', 'Perfis', true], ['integracoes', 'Integrações', true], ['status', 'Status', true], ['avancado', 'Avançado', true],
-  ['perfil', 'Meu perfil', false],
+  ['casa', t('Casa'), false], ['dispositivos', t('Dispositivos'), false], ['rotinas', t('Rotinas'), true], ['moradores', t('Moradores'), true],
+  ['perfis', t('Perfis'), true], ['integracoes', t('Integrações'), true], ['status', t('Status'), true], ['avancado', t('Avançado'), true],
+  ['perfil', t('Meu perfil'), false],
 ];
 // Avançado agrupa a central, as chaves, as prévias dos avatares, a versão e a documentação, num submenu na lateral.
-const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['avatares', 'Avatares'], ['sobre', 'Versão'], ['docs', 'Documentação']];
+const SUBABAS = [['avancado', t('Central da casa')], ['chaves', t('Chaves')], ['avatares', t('Avatares')], ['sobre', t('Versão')], ['docs', t('Documentação')]];
 // Conectado a uma casa que outro Solar cuida, estas telas ficam lá.
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
 // No celular (o painel), ficam de fora as telas de cuidar da casa: elas se fazem no computador.
@@ -100,7 +101,7 @@ function Grupo({ nome, aberto, mudar, children, botao }: { nome: string; aberto:
     <>
       <div className="aba-linha">
         {botao}
-        <button className={`aba-seta ${aberto ? 'aberta' : ''}`} aria-expanded={aberto} aria-label={`${aberto ? 'Fechar' : 'Abrir'} ${nome}`} title={aberto ? 'Fechar' : 'Abrir'} onClick={() => mudar(!aberto)}>
+        <button className={`aba-seta ${aberto ? 'aberta' : ''}`} aria-expanded={aberto} aria-label={`${aberto ? t('Fechar') : t('Abrir')} ${nome}`} title={aberto ? t('Fechar') : t('Abrir')} onClick={() => mudar(!aberto)}>
           <span aria-hidden="true" />
         </button>
       </div>
@@ -128,7 +129,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const sublinks = DESTA_TELA.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)) && !(painelDaCasa && p.deMorador));
   // As impressoras que a pessoa vê (id do aparelho e nome): com mais de uma, cada uma vira um sublink da Impressora 3D.
   const listaImpressoras = useSyncExternalStore(casa.assinar, () =>
-    JSON.stringify([...casa.itens.values(), ...casa.escondidos].filter((i) => i.dominio === 'impressora').map((i) => [i.id, i.nome]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))),
+    JSON.stringify([...casa.itens.values(), ...casa.escondidos].filter((i) => i.dominio === 'impressora').map((i) => [i.id, i.nome]).sort((a, b) => a[1].localeCompare(b[1], LOCAL))),
   );
   const impressoras = JSON.parse(listaImpressoras) as [string, string][];
   const [impressora, setImpressora] = useState<string | null>(null);
@@ -242,8 +243,8 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const [barra, setBarra] = useState(false);
   useEffect(() => {
     if (!barra || menu) return;
-    const t = setTimeout(() => setBarra(false), BARRA_MS);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => setBarra(false), BARRA_MS);
+    return () => clearTimeout(relogio);
   }, [barra, menu]);
   const soAvatar = NO_CELULAR && aba === 'm:avatar' && usaAvatar() && !menu && !barra;
   const aqui = onde && <div className="aqui" aria-current="page" title={onde}>{onde}</div>;
@@ -251,13 +252,13 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
     <div className={`console ${menu ? 'menu-aberto' : ''} ${NO_CELULAR && aba !== inicio && !soAvatar ? 'com-voltar' : ''} ${soAvatar ? 'so-avatar' : ''}`} hidden={!visivel} onKeyDown={(e) => menu && e.key === 'Escape' && abrirMenu(false)}>
       {fundoDe(config) === 'animado' && <Fundo />}
       {/* O voltar do celular, igual ao do Spotify: a borda esquerda inteira, abaixo da barra de cima (menos na Casa). */}
-      {NO_CELULAR && aba !== inicio && aba !== 'm:spotify' && !soAvatar && <button className="celular-voltar" aria-label="Voltar" onClick={() => void voltar.current()}><Icone nome="voltar" /></button>}
+      {NO_CELULAR && aba !== inicio && aba !== 'm:spotify' && !soAvatar && <button className="celular-voltar" aria-label={t('Voltar')} onClick={() => void voltar.current()}><Icone nome="voltar" /></button>}
       {NO_CELULAR && !soAvatar && (
         <header className="celular-topo">
-          <button className="celular-menu" aria-label="Menu" aria-expanded={menu} onClick={() => abrirMenu(!menu)}><span /><span /><span /></button>
+          <button className="celular-menu" aria-label={t('Menu')} aria-expanded={menu} onClick={() => abrirMenu(!menu)}><span /><span /><span /></button>
           <Recados pagina={aba === 'casa' ? '' : nomeDaAba(aba)} />
           {aba !== 'casa' && ehPainel() && (
-            <button className={`celular-fixar ${fixa ? 'ativo' : ''}`} aria-pressed={fixa} aria-label={fixa ? 'Soltar a página (volta sozinha à Casa)' : 'Fixar a página na tela'} title={fixa ? 'Fixada: não volta sozinha à Casa' : 'Fixar a página na tela'} onClick={() => setFixa(!fixa)}>
+            <button className={`celular-fixar ${fixa ? 'ativo' : ''}`} aria-pressed={fixa} aria-label={fixa ? t('Soltar a página (volta sozinha à Casa)') : t('Fixar a página na tela')} title={fixa ? t('Fixada: não volta sozinha à Casa') : t('Fixar a página na tela')} onClick={() => setFixa(!fixa)}>
               <Icone nome="fixar" />
             </button>
           )}
@@ -265,12 +266,12 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       )}
       {NO_CELULAR && menu && <div className="celular-veu" onClick={() => abrirMenu(false)} />}
       {NO_CELULAR ? (
-        <nav className="lateral menu-grande" aria-label="Menu" hidden={!menu}>
+        <nav className="lateral menu-grande" aria-label={t('Menu')} hidden={!menu}>
           {menu && <MenuGrande blocos={blocosDoMenu} fechar={() => abrirMenu(false)} sair={sair} nome={sessao.nome} versao={`${config.assistente ? `${config.assistente} · ` : ''}v${versao}`} />}
         </nav>
       ) : (
       <nav className="lateral">
-        <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || 'Solar'}</span></div>
+        <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || t('Solar')}</span></div>
         {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => {
           const botao = <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => { abrir(id === 'avancado' && sub ? aba : id); if (['casa', 'perfis', 'avancado'].includes(id)) expandir(id, true); }}>{nome}</button>;
           return (
@@ -298,7 +299,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
               ) : id === 'perfis' ? (
                 <Grupo nome={nome} aberto={aberto('perfis')} mudar={(a) => expandir('perfis', a)} botao={botao}>
                   <div className="submenu">
-                    {([['perfis', 'Perfis'], ['permissoes', 'Permissões']] as [PermAba, string][]).map(([p, n]) => (
+                    {([['perfis', t('Perfis')], ['permissoes', t('Permissões')]] as [PermAba, string][]).map(([p, n]) => (
                       <div key={p} className="aba-grupo">
                         <button data-perm-aba={p} className={aba === 'perfis' && permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); if (aba === 'perfis') setVolta((v) => v + 1); else abrir('perfis'); }}>{n}</button>
                         {aba === 'perfis' && permAba === p && aqui && <div className="submenu">{aqui}</div>}
@@ -319,7 +320,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
             </div>
           );
         })}
-        <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
+        <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>{t('Trocar de usuário')}</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
       </nav>
       )}
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
@@ -367,7 +368,7 @@ export default function App() {
 
   const iniciar = useCallback(async () => {
     const e = await chamar<Estado>('estado');
-    if (e.config?.instalado) document.title = `Solar · ${e.config.casa}`;
+    if (e.config?.instalado) document.title = t('Solar · {casa}', { casa: e.config.casa });
     setEstado(e);
     pedirEntrada(null);
   }, []);
@@ -381,13 +382,26 @@ export default function App() {
   useEvento('sessao:mudou', () => void chamar<Estado>('estado').then(setEstado));
   useEvento<{ usuario?: string }>('casa:entrar', ({ usuario }) => pedirEntrada({ usuario: usuario || '' }));
   useEvento<{ estado: string; versao: string }>('atualizacao', (a) => {
-    if (a.estado === 'pronta') avisar(`Versão ${a.versao} do Solar pronta.`, 'aviso', { rotulo: 'Reiniciar e atualizar', acao: () => chamar('atualizacao:instalar') });
+    if (a.estado === 'pronta') avisar(t('Versão {versao} do Solar pronta.', { versao: a.versao }), 'aviso', { rotulo: t('Reiniciar e atualizar'), acao: () => chamar('atualizacao:instalar') });
   });
-  useEvento<{ texto?: string; para?: string }>('casa:atualizando', (a) => avisar(a.texto || `Atualizando a casa para a versão ${a.para}...`, 'aviso'));
-  useEvento<{ erro?: string }>('casa:atualizada', (a) => avisar(a.erro ? `A atualização da casa falhou: ${a.erro}` : '', 'erro'));
-  useEvento('casa:ligando', () => avisar('Ligando a casa...', 'aviso'));
-  useEvento<{ erro?: string }>('casa:ligada', (a) => avisar(a.erro ? `A casa não ligou: ${a.erro}` : '', 'erro'));
-  useEvento('casa:desligando', () => avisar('Desligando a casa...', 'aviso'));
+  useEvento<{ texto?: string; para?: string }>('casa:atualizando', (a) => avisar(a.texto || t('Atualizando a casa para a versão {para}...', { para: a.para }), 'aviso'));
+  useEvento<{ erro?: string }>('casa:atualizada', (a) => avisar(a.erro ? t('A atualização da casa falhou: {erro}', { erro: a.erro }) : '', 'erro'));
+  useEvento('casa:ligando', () => avisar(t('Ligando a casa...'), 'aviso'));
+  useEvento<{ erro?: string }>('casa:ligada', (a) => avisar(a.erro ? t('A casa não ligou: {erro}', { erro: a.erro }) : '', 'erro'));
+  useEvento('casa:desligando', () => avisar(t('Desligando a casa...'), 'aviso'));
+
+  // O idioma de quem entrou (Meu perfil): se for outro que o desta tela, ela recarrega nele. O computador diz ao Solar
+  // qual é o desta tela, para as mensagens dele saírem no mesmo (o celular manda o dele em cada pedido).
+  const carregou = Boolean(estado);
+  const idiomaEscolhido = estado?.config?.idioma || '';
+  useEffect(() => {
+    if (!carregou) return;
+    window.SolarApp?.idioma?.(idiomaEscolhido); // o app do Android: o menu e as notificações dele
+    seguirIdioma(idiomaEscolhido);
+  }, [carregou, idiomaEscolhido]);
+  useEffect(() => {
+    if (!NO_CELULAR) void chamar('idioma:aparelho', IDIOMA).catch(() => {});
+  }, []);
 
   // O fundo de quem entrou (Meu perfil): o estilo.css troca as cores pelo data-fundo do <html>.
   const fundo = fundoDe(estado?.config);
@@ -406,7 +420,7 @@ export default function App() {
       <div className="barra-titulo" />
       {!config?.instalado ? <Instalador estado={estado} icone={icone} pronto={iniciar} /> : (
         <>
-          {entrar && <Login key={pedido?.usuario || ''} nomeCasa={config.casa} icone={icone} usuario={pedido?.usuario || ''} rede={rede} aviso={!pedido ? '' : rede ? 'O seu acesso não vale mais. Entre de novo.' : 'A casa precisa que um administrador entre de novo para reconectar.'} entrou={() => { setEntradas((n) => n + 1); iniciar(); }} />}
+          {entrar && <Login key={pedido?.usuario || ''} nomeCasa={config.casa} icone={icone} usuario={pedido?.usuario || ''} rede={rede} aviso={!pedido ? '' : rede ? t('O seu acesso não vale mais. Entre de novo.') : t('A casa precisa que um administrador entre de novo para reconectar.')} entrou={() => { setEntradas((n) => n + 1); iniciar(); }} />}
           {config.sessao && <Console key={`${entradas}:${config.sessao.nome}`} config={config} versao={estado.versao} icone={icone} faixa={faixa} visivel={!pedido} sair={async () => { await chamar('sessao:sair'); saiuNoApp(); iniciar(); }} />}
         </>
       )}

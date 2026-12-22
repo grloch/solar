@@ -3,6 +3,7 @@
 // sozinho quando a página não tem menu (entrar, Solar fora do ar), para nunca faltar "Trocar de casa".
 import { useEffect, useState } from 'react';
 import { chamar } from '../solar';
+import { t } from '../idioma';
 
 declare global {
   interface Window {
@@ -18,6 +19,7 @@ declare global {
       presenca?: () => boolean;
       notificacoes?: () => boolean;
       bateria?: () => boolean;
+      idioma?: (idioma: string) => void;
     };
   }
 }
@@ -70,20 +72,20 @@ export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
   };
   const avisos = typeof a.avisos === 'function' && a.avisos();
   const bloqueados = avisos && typeof a.notificacoes === 'function' && !a.notificacoes();
-  const nomeDosAvisos = bloqueados ? 'Avisos com o app fechado: o Android bloqueou (tocar para liberar)' : avisos ? 'Avisos com o app fechado: ligados' : 'Avisos com o app fechado: desligados';
+  const nomeDosAvisos = bloqueados ? t('Avisos com o app fechado: o Android bloqueou (tocar para liberar)') : avisos ? t('Avisos com o app fechado: ligados') : t('Avisos com o app fechado: desligados');
   // A economia de bateria do Android atrasa os avisos com o celular dormindo: a opção some quando o app está livre dela.
   const bateria = typeof a.bateria === 'function' && !a.bateria() && (avisos || Boolean(a.presenca?.()));
   return [
-    { id: 'recarregar', nome: 'Recarregar', icone: 'recarregar', fazer: fazer('recarregar') },
-    ...(painel ? [{ id: 'tela-inicial', nome: inicio ? 'Deixar de ser a tela inicial' : 'Usar como tela inicial', icone: 'casa' as const, fazer: fazer('tela-inicial') }] : []),
+    { id: 'recarregar', nome: t('Recarregar'), icone: 'recarregar', fazer: fazer('recarregar') },
+    ...(painel ? [{ id: 'tela-inicial', nome: inicio ? t('Deixar de ser a tela inicial') : t('Usar como tela inicial'), icone: 'casa' as const, fazer: fazer('tela-inicial') }] : []),
     // No celular pessoal: os avisos como notificação com o app fechado e a presença pela conexão com o Solar.
     ...(!painel && typeof a.avisos === 'function' ? [
       { id: 'avisos', nome: nomeDosAvisos, icone: 'sino' as const, fazer: fazer('avisos') },
-      { id: 'presenca', nome: a.presenca?.() ? 'Contar que estou em casa: ligado' : 'Contar que estou em casa: desligado', icone: 'pessoa' as const, fazer: fazer('presenca') },
-      ...(bateria ? [{ id: 'bateria', nome: 'Deixar o app ligado com o celular dormindo', icone: 'bateria' as const, fazer: fazer('bateria') }] : []),
+      { id: 'presenca', nome: a.presenca?.() ? t('Contar que estou em casa: ligado') : t('Contar que estou em casa: desligado'), icone: 'pessoa' as const, fazer: fazer('presenca') },
+      ...(bateria ? [{ id: 'bateria', nome: t('Deixar o app ligado com o celular dormindo'), icone: 'bateria' as const, fazer: fazer('bateria') }] : []),
     ] : []),
-    { id: 'avatar', nome: usaAvatar() ? 'Deixar de usar como avatar' : 'Usar como avatar', icone: 'olhos', fazer: avatar },
-    { id: 'modo', nome: painel ? 'Usar como meu celular' : 'Usar como painel da casa', icone: 'celular', fazer: fazer('modo') },
-    { id: 'trocar-casa', nome: 'Trocar de casa', icone: 'trocar', fazer: fazer('trocar-casa') },
+    { id: 'avatar', nome: usaAvatar() ? t('Deixar de usar como avatar') : t('Usar como avatar'), icone: 'olhos', fazer: avatar },
+    { id: 'modo', nome: painel ? t('Usar como meu celular') : t('Usar como painel da casa'), icone: 'celular', fazer: fazer('modo') },
+    { id: 'trocar-casa', nome: t('Trocar de casa'), icone: 'trocar', fazer: fazer('trocar-casa') },
   ];
 }

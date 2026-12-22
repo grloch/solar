@@ -6,6 +6,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Msg } from '../comum';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
+import { t } from '../idioma';
+import { tb } from '../rico';
 
 export interface Local {
   nome: string;
@@ -20,7 +22,7 @@ export interface Local {
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
 const MAPA = `${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`;
 const NOMES = `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`;
-const ATRIBUICAO = '© Esri, HERE, Garmin, OpenStreetMap';
+const ATRIBUICAO = t('© Esri, HERE, Garmin, OpenStreetMap');
 const COMECO: [number, number] = [-15, -50]; // sem local escolhido: o mapa começa longe, no meio do continente
 const alfinete = (classe: string) => L.divIcon({ className: `local-alfinete ${classe}`, iconSize: [18, 18], iconAnchor: [9, 9] });
 
@@ -47,7 +49,7 @@ export default function LocalDoTempo({ local, rede, mudou }: { local: Local | nu
     if (lugar) return setPonto(lugar);
     const n = ++pedido.current;
     setNomeando(true);
-    setPonto({ nome: 'Ponto no mapa', regiao: '', latitude: lat, longitude: lon, fuso: 'auto' });
+    setPonto({ nome: t('Ponto no mapa'), regiao: '', latitude: lat, longitude: lon, fuso: 'auto' });
     const r = await chamar<Resposta & { lugar?: Local }>('perfil:local-ponto', lat, lon).catch(() => null);
     if (n !== pedido.current) return;
     setNomeando(false);
@@ -93,14 +95,14 @@ export default function LocalDoTempo({ local, rede, mudou }: { local: Local | nu
 
   const procurar = async (e: FormEvent) => {
     e.preventDefault();
-    if (texto.trim().length < 2) return avisar('Escreva pelo menos duas letras do lugar.', 'erro');
+    if (texto.trim().length < 2) return avisar(t('Escreva pelo menos duas letras do lugar.'), 'erro');
     setOcupado(true);
     avisar('');
     const r = await chamar<Resposta & { lugares?: Local[] }>('perfil:local-buscar', texto).catch((x) => ({ ok: false, mensagem: limparErro(x), lugares: [] }));
     setOcupado(false);
     if (!r.ok) return avisar(r.mensagem, 'erro');
     setAchados(r.lugares || []);
-    if (!r.lugares?.length) avisar('Nada encontrado com esse nome. Tente a rua com a cidade, ou marque no mapa.', 'erro');
+    if (!r.lugares?.length) avisar(t('Nada encontrado com esse nome. Tente a rua com a cidade, ou marque no mapa.'), 'erro');
   };
   // Um lugar da lista: o mapa vai até ele e ela fica marcada (ainda falta "Usar este local").
   const irPara = (l: Local) => {
@@ -128,17 +130,17 @@ export default function LocalDoTempo({ local, rede, mudou }: { local: Local | nu
 
   return (
     <section className="grupo local-tempo">
-      <h3>Meu local</h3>
-      <p className="sub">O tempo e os cinemas perto seguem o seu local. Sem escolher, vale o da casa.</p>
+      <h3>{t('Meu local')}</h3>
+      <p className="sub">{t('O tempo e os cinemas perto seguem o seu local. Sem escolher, vale o da casa.')}</p>
       <div className="local-atual">
-        <span>{local ? <>Seu local: <b>{local.nome}</b>{local.regiao && <span className="apagado"> · {local.regiao}</span>}</> : 'Seu local é o da casa.'}</span>
-        {local && !rede && <button disabled={ocupado} onClick={() => escolher(null)}>Usar o da casa</button>}
+        <span>{local ? <>{t('Seu local:')}{' '}<b>{local.nome}</b>{local.regiao && <span className="apagado"> · {local.regiao}</span>}</> : t('Seu local é o da casa.')}</span>
+        {local && !rede && <button disabled={ocupado} onClick={() => escolher(null)}>{t('Usar o da casa')}</button>}
       </div>
       {!rede && (
         <>
           <form className="local-busca" onSubmit={procurar}>
-            <input data-campo="local-busca" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cidade, bairro, rua ou endereço" aria-label="Procurar cidade, bairro, rua ou endereço" autoComplete="off" spellCheck={false} />
-            <button type="submit" disabled={ocupado || !texto.trim()}>Procurar</button>
+            <input data-campo="local-busca" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={t('Cidade, bairro, rua ou endereço')} aria-label={t('Procurar cidade, bairro, rua ou endereço')} autoComplete="off" spellCheck={false} />
+            <button type="submit" disabled={ocupado || !texto.trim()}>{t('Procurar')}</button>
           </form>
           {achados && achados.length > 0 && (
             <ul className="local-achados">
@@ -149,17 +151,17 @@ export default function LocalDoTempo({ local, rede, mudou }: { local: Local | nu
               ))}
             </ul>
           )}
-          <p className="sub local-dica">Ou clique no mapa para marcar o lugar. Pelo teclado: com o mapa em foco, as setas movem e + e − aproximam; depois, <i>Marcar o centro do mapa</i>.</p>
+          <p className="sub local-dica">{tb('Ou clique no mapa para marcar o lugar. Pelo teclado: com o mapa em foco, as setas movem e + e − aproximam; depois, <i>Marcar o centro do mapa</i>.')}</p>
           <div className="local-mapa-caixa">
-            <div ref={caixa} className="local-mapa" tabIndex={0} aria-label="Mapa para escolher o seu local" />
+            <div ref={caixa} className="local-mapa" tabIndex={0} aria-label={t('Mapa para escolher o seu local')} />
             <span className="local-mira" aria-hidden="true" />
           </div>
           <div className="local-ponto">
             <span>
-              {ponto ? <>Marcado: <b>{ponto.nome}</b>{ponto.regiao && <span className="apagado"> · {ponto.regiao}</span>}<span className="apagado"> · {ponto.latitude.toFixed(4)}, {ponto.longitude.toFixed(4)}</span>{nomeando && <span className="apagado"> (procurando o nome...)</span>}</> : <span className="apagado">Nenhum ponto marcado.</span>}
+              {ponto ? <>{t('Marcado:')} <b>{ponto.nome}</b>{ponto.regiao && <span className="apagado"> · {ponto.regiao}</span>}<span className="apagado"> · {ponto.latitude.toFixed(4)}, {ponto.longitude.toFixed(4)}</span>{nomeando && <span className="apagado">{' '}{t('(procurando o nome...)')}</span>}</> : <span className="apagado">{t('Nenhum ponto marcado.')}</span>}
             </span>
-            <button onClick={centro} disabled={ocupado}>Marcar o centro do mapa</button>
-            <button className="primario" disabled={!ponto || ocupado} onClick={() => ponto && escolher(ponto)}>Usar este local</button>
+            <button onClick={centro} disabled={ocupado}>{t('Marcar o centro do mapa')}</button>
+            <button className="primario" disabled={!ponto || ocupado} onClick={() => ponto && escolher(ponto)}>{t('Usar este local')}</button>
           </div>
         </>
       )}

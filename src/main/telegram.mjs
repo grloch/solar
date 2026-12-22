@@ -5,6 +5,7 @@
 // moradores.json. Quem ainda não tem o Telegram ligado não fala com o bot.
 import crypto from 'node:crypto';
 import { escrever, ler, rodar } from './executor.mjs';
+import { t } from './traduzir.mjs';
 export { ligarTelegram } from './moradores.mjs';
 
 export const CONVITES = 'telegram-convites.json';
@@ -49,7 +50,7 @@ let doToken = { token: '', nome: '' };
 export async function nomeDoBot(token, api = 'https://api.telegram.org') {
   if (doToken.token === token && doToken.nome) return doToken.nome;
   const r = await fetch(`${api}/bot${token}/getMe`, { signal: AbortSignal.timeout(10000) }).then((x) => x.json()).catch(() => null);
-  if (!r?.ok || !r.result?.username) throw new Error('O Telegram não reconheceu o token do bot (Avançado, Chaves).');
+  if (!r?.ok || !r.result?.username) throw new Error(t('O Telegram não reconheceu o token do bot (Avançado, Chaves).'));
   doToken = { token, nome: r.result.username };
   return doToken.nome;
 }

@@ -5,6 +5,7 @@
 // Local -> estado (OpenStreetMap, uma vez por local) -> cidades do estado com cinema no Ingresso -> cinemas de cada
 // cidade, com coordenadas -> os do raio (guardados por uma semana) -> as sessões de cada um (a cada 3 horas).
 import fs from 'node:fs';
+import { t, nt } from './traduzir.mjs';
 
 const API = 'https://api-content.ingresso.com/v0';
 export const RAIO_KM = 25;
@@ -67,7 +68,7 @@ export function juntar(cinemas, sessoes, hoje = hojeLocal()) {
         const horarios = (m.rooms ?? [])
           .flatMap((r) => r.sessions ?? [])
           .filter((s) => /^\d{2}:\d{2}$/.test(s.time ?? ''))
-          .map((s) => ({ hora: s.time, tipos: [...new Set((s.types ?? []).map((t) => TIPO_CURTO[t.name]).filter(Boolean))], url: linkDoIngresso(s.siteURL) }))
+          .map((s) => ({ hora: s.time, tipos: [...new Set((s.types ?? []).map((item) => TIPO_CURTO[item.name]).filter(Boolean))], url: linkDoIngresso(s.siteURL) }))
           .sort((a, b) => a.hora.localeCompare(b.hora));
         if (!horarios.length) continue;
         if (!filmes.has(m.id)) {
@@ -104,13 +105,13 @@ async function cinemasPerto(lugar, uf) {
   const ponto = { lat: lugar.latitude, lng: lugar.longitude };
   const listas = await emLotes(cities, 6, async (cidade) => {
     const l = await json(`${API}/theaters/city/${encodeURIComponent(cidade.id)}?partnership=home`).catch(() => []);
-    return (Array.isArray(l) ? l : l.items ?? []).map((t) => ({ ...t, cidade: String(cidade.id) }));
+    return (Array.isArray(l) ? l : l.items ?? []).map((item) => ({ ...item, cidade: String(cidade.id) }));
   });
   return listas
     .flat()
-    .filter((t) => Number.isFinite(t.geolocation?.lat) && Number.isFinite(t.geolocation?.lng))
-    .map((t) => ({ id: String(t.id), cidade: t.cidade, nome: String(t.name ?? 'Cinema'), km: Math.round(km(ponto, t.geolocation) * 10) / 10 }))
-    .filter((t) => t.km <= RAIO_KM)
+    .filter((item) => Number.isFinite(item.geolocation?.lat) && Number.isFinite(item.geolocation?.lng))
+    .map((item2) => ({ id: String(item2.id), cidade: item2.cidade, nome: String(item2.name ?? 'Cinema'), km: Math.round(km(ponto, item2.geolocation) * 10) / 10 }))
+    .filter((item3) => item3.km <= RAIO_KM)
     .sort((a, b) => a.km - b.km);
 }
 
@@ -154,7 +155,7 @@ export function criarCinema(arquivo) {
   }
 
   return async function ler(lugar, { forcar = false } = {}) {
-    if (!Number.isFinite(lugar?.latitude) || !Number.isFinite(lugar?.longitude)) return paraTela(null, 'a central não sabe onde a casa fica');
+    if (!Number.isFinite(lugar?.latitude) || !Number.isFinite(lugar?.longitude)) return paraTela(null, t('a central não sabe onde a casa fica'));
     const chave = `${lugar.latitude.toFixed(2)},${lugar.longitude.toFixed(2)}`;
     const g = guardado[chave];
     const velho = !g || g.uf === undefined || (g.uf && Date.now() - (g.em ?? 0) > SESSOES_MS);

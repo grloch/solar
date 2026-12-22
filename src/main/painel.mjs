@@ -14,6 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { noIdioma, t } from './traduzir.mjs';
 
 export const PORTA_PADRAO = 8133;
 export const DIAS_DA_SESSAO = 90;
@@ -32,7 +33,7 @@ export const CANAIS_DO_CELULAR = new Set([
   'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
   'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'computador:encerrar', 'computador:casa', 'computador:reiniciar-servico', 'computador:esquecer-bluetooth', 'feriados:buscar', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
-  'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
+  'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:idioma', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
   'avisos:ler', 'avisos:responder', 'presenca:sinal', 'presenca:app',
 ]);
@@ -129,28 +130,32 @@ export function criarPainel(o) {
       let b = '';
       req.on('data', (c) => {
         b += c;
-        if (b.length > 2e6) req.destroy(new Error('pedido grande demais'));
+        if (b.length > 2e6) req.destroy(new Error(t('pedido grande demais')));
       });
       req.on('end', () => {
         try {
           ok(JSON.parse(b || '{}'));
         } catch {
-          falha(new Error('pedido inválido'));
+          falha(new Error(t('pedido inválido')));
         }
       });
       req.on('error', falha);
     });
   const gravar = (mudar) => o.gravarSessoes(mudar(sessoesValidas(o.lerSessoes())));
 
+  // Cada pedido responde no idioma da tela do celular que pediu.
   async function chamar(req, res) {
-    const { canal, args = [] } = await corpo(req);
+    const pedido = await corpo(req);
+    return noIdioma(pedido.idioma, () => atender(req, res, pedido));
+  }
+  async function atender(req, res, { canal, args = [] }) {
     const s = sessaoDe(req);
     if (canal === 'estado') return json(res, 200, { ok: true, valor: o.estado(s?.sessao || null) });
     // Entrar: um morador, com o usuário e a senha dele, ou um painel da casa, com o código que um administrador gerou.
     if (canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') {
       const ip = req.socket.remoteAddress || '';
-      const recentes = (tentativas.get(ip) || []).filter((t) => Date.now() - t < 10 * 60e3);
-      if (recentes.length >= 8) return json(res, 200, { ok: true, valor: { ok: false, mensagem: 'Muitas tentativas. Espere alguns minutos.' } });
+      const recentes = (tentativas.get(ip) || []).filter((item) => Date.now() - item < 10 * 60e3);
+      if (recentes.length >= 8) return json(res, 200, { ok: true, valor: { ok: false, mensagem: t('Muitas tentativas. Espere alguns minutos.') } });
       try {
         const sessao = canal === 'sessao:entrar' ? await o.entrar(args[0]?.usuario, args[0]?.senha) : await o.entrarPainel(args[0]?.codigo);
         const token = crypto.randomBytes(32).toString('base64url');
@@ -166,10 +171,10 @@ export function criarPainel(o) {
       if (s) gravar((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== s.resumo)));
       return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': [`${nomeDoCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`, `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`] });
     }
-    if (!s) return json(res, 401, { ok: false, mensagem: 'Entre com o seu usuário.' });
-    if (!CANAIS_DO_CELULAR.has(canal)) return json(res, 403, { ok: false, mensagem: 'Isso não se faz pelo celular.' });
+    if (!s) return json(res, 401, { ok: false, mensagem: t('Entre com o seu usuário.') });
+    if (!CANAIS_DO_CELULAR.has(canal)) return json(res, 403, { ok: false, mensagem: t('Isso não se faz pelo celular.') });
     const fn = o.tratador(canal);
-    if (!fn) return json(res, 404, { ok: false, mensagem: 'Canal desconhecido.' });
+    if (!fn) return json(res, 404, { ok: false, mensagem: t('Canal desconhecido.') });
     try {
       const valor = await o.comSessao(s.sessao, () => fn({ celular: true }, ...args));
       return json(res, 200, { ok: true, valor: valor === undefined ? null : valor });
@@ -180,7 +185,7 @@ export function criarPainel(o) {
 
   function eventos(req, res) {
     const s = sessaoDe(req);
-    if (!s) return json(res, 401, { ok: false, mensagem: 'Entre com o seu usuário.' });
+    if (!s) return json(res, 401, { ok: false, mensagem: t('Entre com o seu usuário.') });
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
     res.write('retry: 3000\n\n');
     const c = { res, resumo: s.resumo };

@@ -8,33 +8,34 @@ import { chamar, type Resposta } from '../solar';
 import type { Hora, Previsao } from '../casa/loja';
 import { iconeDe, nomeDe } from './condicoes';
 import Calendario30, { type Dia30 } from './Calendario30';
+import { t, LOCAL } from '../idioma';
 
 const RELE_MS = 10 * 60e3; // a central renova a previsão a cada 10 min
 const ANTIGO_MS = 60 * 60e3; // 1 h sem chegar nada novo: a previsão não está atualizando
 const JANELA = 24; // horas no gráfico
 
 const mesmoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const num = (v: number, casas = 1) => v.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const num = (v: number, casas = 1) => v.toLocaleString(LOCAL, { maximumFractionDigits: casas });
 const mm = (v?: number) => `${num(v ?? 0)} mm`;
-const hora = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hora = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 const diaCurto = (d: Date) => {
-  const t = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-  return t[0].toUpperCase() + t.slice(1);
+  const texto = d.toLocaleDateString(LOCAL, { weekday: 'short' }).replace('.', '');
+  return texto[0].toUpperCase() + texto.slice(1);
 };
 function nomeDia(d: Date, hoje: Date) {
-  if (mesmoDia(d, hoje)) return 'Hoje';
+  if (mesmoDia(d, hoje)) return t('Hoje');
   const amanha = new Date(hoje);
   amanha.setDate(hoje.getDate() + 1);
-  return mesmoDia(d, amanha) ? 'Amanhã' : diaCurto(d);
+  return mesmoDia(d, amanha) ? t('Amanhã') : diaCurto(d);
 }
 
 // Camadas do gráfico, de cima para baixo, cada uma na sua faixa de altura e na sua cor (os valores vão escritos
 // nos pontos, sem eixo): temperatura e vento em linha, chuva em barras. As ligadas ficam guardadas.
 type Metrica = 'temp' | 'vento' | 'chuva';
 const METRICAS: { key: Metrica; nome: string; icone: NomeIcone; cor: string }[] = [
-  { key: 'temp', nome: 'Temperatura', icone: 'sol', cor: '#f0a35e' },
-  { key: 'vento', nome: 'Vento', icone: 'vento', cor: '#b0bec5' },
-  { key: 'chuva', nome: 'Chuva', icone: 'chuva', cor: '#4a8fe0' },
+  { key: 'temp', nome: t('Temperatura'), icone: 'sol', cor: '#f0a35e' },
+  { key: 'vento', nome: t('Vento'), icone: 'vento', cor: '#b0bec5' },
+  { key: 'chuva', nome: t('Chuva'), icone: 'chuva', cor: '#4a8fe0' },
 ];
 const GUARDA = 'tempo.camadas';
 const guardadas = (): Metrica[] => {
@@ -48,7 +49,7 @@ const guardadas = (): Metrica[] => {
 const valor = (h: Hora, m: Metrica) => (m === 'temp' ? h.temperatura : m === 'chuva' ? h.chuva ?? 0 : h.vento ?? 0);
 
 export default function PaginaTempo() {
-  const [t, setT] = useState<Previsao | null | undefined>(undefined);
+  const [tempo, setT] = useState<Previsao | null | undefined>(undefined);
   const [trinta, setTrinta] = useState<{ dias: Dia30[] | null; em: number | null }>({ dias: null, em: null });
   useEffect(() => {
     let vivo = true;
@@ -74,14 +75,14 @@ export default function PaginaTempo() {
   const [inicio, setInicio] = useState(0);
   const [sel, setSel] = useState(0);
   // Só as horas que ainda vêm (a hora corrente entra).
-  const futuras = useMemo(() => (t?.horas || []).filter((h) => new Date(h.quando).getTime() > Date.now() - 3_600_000), [t]);
+  const futuras = useMemo(() => (tempo?.horas || []).filter((h) => new Date(h.quando).getTime() > Date.now() - 3_600_000), [tempo]);
 
-  if (t === undefined) return <Tela id="tempo"><Topo><h2>Tempo</h2></Topo><Carregando /></Tela>;
-  if (!t)
+  if (tempo === undefined) return <Tela id="tempo"><Topo><h2>{t('Tempo')}</h2></Topo><Carregando /></Tela>;
+  if (!tempo)
     return (
       <Tela id="tempo">
-        <Topo><h2>Tempo</h2></Topo>
-        <p className="apagado">A central ainda não tem uma previsão do tempo. Ela vem da integração de clima da casa (a Met.no já vem na instalação).</p>
+        <Topo><h2>{t('Tempo')}</h2></Topo>
+        <p className="apagado">{t('A central ainda não tem uma previsão do tempo. Ela vem da integração de clima da casa (a Met.no já vem na instalação).')}</p>
       </Tela>
     );
 
@@ -89,11 +90,11 @@ export default function PaginaTempo() {
   const camadas = METRICAS.filter((m) => ligadas.includes(m.key));
   const janela = futuras.slice(inicio, inicio + JANELA);
   const atual = janela[Math.min(sel, janela.length - 1)];
-  const dias = t.dias || [];
-  const unidade = t.unidadeVento || 'km/h';
-  const antigo = t.em != null && Date.now() - t.em > ANTIGO_MS;
-  const nasce = t.nasce ? new Date(t.nasce) : null;
-  const poe = t.poe ? new Date(t.poe) : null;
+  const dias = tempo.dias || [];
+  const unidade = tempo.unidadeVento || 'km/h';
+  const antigo = tempo.em != null && Date.now() - tempo.em > ANTIGO_MS;
+  const nasce = tempo.nasce ? new Date(tempo.nasce) : null;
+  const poe = tempo.poe ? new Date(tempo.poe) : null;
 
   // Cada camada ligada ganha uma faixa igual da altura (em %). Dentro dela: temperatura entre a mínima e a máxima;
   // chuva e vento a partir de zero, com teto mínimo de 1 mm e 20 km/h, para garoa e brisa não parecerem muito.
@@ -128,22 +129,22 @@ export default function PaginaTempo() {
     <Tela id="tempo">
       <Topo>
         <div className="tempo-cabecalho">
-          <h2>Tempo{t.lugar && <span className="tempo-lugar"> · {t.lugar}</span>}</h2>
+          <h2>{t('Tempo')}{tempo.lugar && <span className="tempo-lugar"> · {tempo.lugar}</span>}</h2>
           <div className="tempo-bloco">
-            <Icone nome={iconeDe(t.condicao)} />
-            <div className="tempo-linhas"><b className="tempo-temperatura">{Math.round(t.temperatura)}°</b><span>{nomeDe(t.condicao)}</span></div>
+            <Icone nome={iconeDe(tempo.condicao)} />
+            <div className="tempo-linhas"><b className="tempo-temperatura">{Math.round(tempo.temperatura)}°</b><span>{nomeDe(tempo.condicao)}</span></div>
           </div>
           <div className="tempo-linhas apagado">
-            {t.umidade != null && <span>umidade {Math.round(t.umidade)}%</span>}
-            {t.vento != null && <span>vento {Math.round(t.vento)} {unidade}{t.uv != null && <> · UV {Math.round(t.uv)}</>}</span>}
+            {tempo.umidade != null && <span>{t('umidade {round}%', { round: Math.round(tempo.umidade) })}</span>}
+            {tempo.vento != null && <span>{t('vento {n} {unidade}', { n: Math.round(tempo.vento), unidade })}{tempo.uv != null && <> · UV {Math.round(tempo.uv)}</>}</span>}
           </div>
           {nasce && poe && (
             <div className="tempo-linhas apagado">
-              <span className="tempo-bloco pequeno"><Icone nome="sol" /> nasce {hora(nasce)}</span>
-              <span className="tempo-bloco pequeno"><Icone nome="lua" /> pôr {hora(poe)}</span>
+              <span className="tempo-bloco pequeno"><Icone nome="sol" /> {t('nasce {hora}', { hora: hora(nasce) })}</span>
+              <span className="tempo-bloco pequeno"><Icone nome="lua" />{' '}{t('pôr {hora}', { hora: hora(poe) })}</span>
             </div>
           )}
-          {antigo && <span className="tempo-antigo">previsão de {new Date(t.em!).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>}
+          {antigo && <span className="tempo-antigo">{t('previsão de {quando}', { quando: new Date(tempo.em!).toLocaleString(LOCAL, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) })}</span>}
         </div>
       </Topo>
 
@@ -155,10 +156,10 @@ export default function PaginaTempo() {
               <span className="tempo-quando">{nomeDia(new Date(atual.quando), agora)}, {new Date(atual.quando).getHours()}h</span>
               <Icone nome={iconeDe(atual.condicao)} />
               <b>{Math.round(atual.temperatura)}°</b>
-              <span className="apagado">chuva {mm(atual.chuva)} · vento {Math.round(atual.vento ?? 0)} {unidade}</span>
+              <span className="apagado">{t('chuva {mm} · vento {round} {unidade}', { mm: mm(atual.chuva), round: Math.round(atual.vento ?? 0), unidade })}</span>
             </div>
           )}
-          <div className="tempo-camadas" role="group" aria-label="Camadas do gráfico">
+          <div className="tempo-camadas" role="group" aria-label={t('Camadas do gráfico')}>
             {METRICAS.map((m) => {
               const on = ligadas.includes(m.key);
               return (
@@ -170,7 +171,7 @@ export default function PaginaTempo() {
           </div>
         </div>
 
-        {!janela.length ? <p className="apagado">Sem a previsão por hora agora.</p> : (
+        {!janela.length ? <p className="apagado">{t('Sem a previsão por hora agora.')}</p> : (
           <div className="tempo-horas-grafico">
             <div className="tempo-grafico" aria-hidden="true">
               {camadas.map(({ key: m, cor }) => {
@@ -210,7 +211,7 @@ export default function PaginaTempo() {
               {janela.map((h, i) => {
                 const d = new Date(h.quando);
                 return (
-                  <button key={h.quando} className={`tempo-coluna ${i === sel ? 'sel' : ''}`} onClick={() => setSel(i)} aria-pressed={i === sel} aria-label={`${nomeDia(d, agora)}, ${d.getHours()}h: ${Math.round(h.temperatura)} graus, ${nomeDe(h.condicao)}`}>
+                  <button key={h.quando} className={`tempo-coluna ${i === sel ? 'sel' : ''}`} onClick={() => setSel(i)} aria-pressed={i === sel} aria-label={t('{nomeDia}, {getHours}h: {round} graus, {nomeDe}', { nomeDia: nomeDia(d, agora), getHours: d.getHours(), round: Math.round(h.temperatura), nomeDe: nomeDe(h.condicao) })}>
                     {/* a meia-noite marca a virada do dia */}
                     <span className={`tempo-hora ${d.getHours() === 0 ? 'virada' : ''}`}>{d.getHours() === 0 ? diaCurto(d) : i % 3 === 0 || i === sel ? `${d.getHours()}h` : ''}</span>
                     <Icone nome={iconeDe(h.condicao)} />
@@ -229,14 +230,14 @@ export default function PaginaTempo() {
               const temHoras = futuras.some((h) => mesmoDia(new Date(h.quando), data));
               const ativo = atual && mesmoDia(new Date(atual.quando), data);
               return (
-                <button key={d.quando} className={`tempo-dia ${ativo ? 'ativo' : ''} ${temHoras ? '' : 'sem-horas'}`} onClick={() => irParaDia(data)} disabled={!temHoras} title={temHoras ? 'Ver as horas desse dia no gráfico' : 'Sem previsão por hora para esse dia'}>
+                <button key={d.quando} className={`tempo-dia ${ativo ? 'ativo' : ''} ${temHoras ? '' : 'sem-horas'}`} onClick={() => irParaDia(data)} disabled={!temHoras} title={temHoras ? t('Ver as horas desse dia no gráfico') : t('Sem previsão por hora para esse dia')}>
                   <span className="tempo-linha-dia">
                     <span className="apagado">{nomeDia(data, agora)}</span>
                     <Icone nome={iconeDe(d.condicao)} />
                     <b>{Math.round(d.max)}°</b>
                     <span className="apagado">{Math.round(d.min)}°</span>
                   </span>
-                  <small>{(d.chuva ?? 0) >= 0.1 ? mm(d.chuva) : 'sem chuva'} · {Math.round(d.vento ?? 0)} {unidade}</small>
+                  <small>{(d.chuva ?? 0) >= 0.1 ? mm(d.chuva) : t('sem chuva')} · {Math.round(d.vento ?? 0)} {unidade}</small>
                 </button>
               );
             })}

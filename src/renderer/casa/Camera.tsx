@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Carregando } from '../comum';
 import { chamar, limparErro, ouvir } from '../solar';
+import { t } from '../idioma';
 
 interface Evento {
   chave: string;
@@ -44,21 +45,21 @@ export default function Camera({ id, nome }: { id: string; nome: string }) {
       if (e.candidate) chamar('casa:camera-candidato', chave, e.candidate.toJSON());
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') falhar('A conexão com a câmera caiu.');
+      if (pc.connectionState === 'failed') falhar(t('A conexão com a câmera caiu.'));
     };
     const parar = ouvir('casa:camera', (d: unknown) => {
       const ev = d as Evento;
       if (ev.chave !== chave || acabou) return;
       if (ev.tipo === 'answer' && ev.resposta) pc.setRemoteDescription({ type: 'answer', sdp: ev.resposta }).catch((e) => falhar(limparErro(e)));
       else if (ev.tipo === 'candidate' && ev.candidato) pc.addIceCandidate(ev.candidato).catch(() => {});
-      else if (ev.tipo === 'error') falhar(ev.mensagem || 'A câmera não respondeu.');
+      else if (ev.tipo === 'error') falhar(ev.mensagem || t('A câmera não respondeu.'));
     });
-    const prazo = setTimeout(() => falhar('A câmera não respondeu. Veja se o aparelho está ligado e no Wi-Fi.'), PRAZO_MS);
+    const prazo = setTimeout(() => falhar(t('A câmera não respondeu. Veja se o aparelho está ligado e no Wi-Fi.')), PRAZO_MS);
     (async () => {
       const oferta = await pc.createOffer();
       await pc.setLocalDescription(oferta);
       const r = await chamar('casa:camera-abrir', id, chave, oferta.sdp);
-      if (!r.ok) falhar(r.mensagem || 'A câmera não respondeu.');
+      if (!r.ok) falhar(r.mensagem || t('A câmera não respondeu.'));
     })().catch((e) => falhar(limparErro(e)));
     const v = video.current;
     const tocando = () => {
@@ -80,17 +81,17 @@ export default function Camera({ id, nome }: { id: string; nome: string }) {
   return (
     <section id="pet-camera" className="perfil-cartao">
       <div className="aviso-linha">
-        <h3>Câmera</h3>
-        <button data-camera={ligada ? 'pausar' : 'ligar'} onClick={() => ligar(!ligada)}>{ligada ? 'Pausar' : 'Ver ao vivo'}</button>
+        <h3>{t('Câmera')}</h3>
+        <button data-camera={ligada ? 'pausar' : 'ligar'} onClick={() => ligar(!ligada)}>{ligada ? t('Pausar') : t('Ver ao vivo')}</button>
       </div>
       <div className="camera-quadro">
-        <video ref={video} autoPlay muted playsInline aria-label={`Câmera: ${nome}`} hidden={!ligada || estado !== 'aovivo'} />
+        <video ref={video} autoPlay muted playsInline aria-label={t('Câmera: {nome}', { nome })} hidden={!ligada || estado !== 'aovivo'} />
         {ligada && estado === 'ligando' && <Carregando />}
-        {!ligada && <p className="sub">Câmera pausada.</p>}
+        {!ligada && <p className="sub">{t('Câmera pausada.')}</p>}
         {ligada && estado === 'erro' && (
           <div className="camera-erro">
             <p>{erro}</p>
-            <button onClick={() => setVez(vez + 1)}>Tentar de novo</button>
+            <button onClick={() => setVez(vez + 1)}>{t('Tentar de novo')}</button>
           </div>
         )}
       </div>

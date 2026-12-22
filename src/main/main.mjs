@@ -29,9 +29,11 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa } from './moradores.mjs';
+import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
+import { usarIdioma, idiomaAgora, t, nt } from './traduzir.mjs';
+import { IDIOMAS } from './idiomas.mjs';
 import * as integ from './integracoes.mjs';
 import { procurarBambu } from './bambu-rede.mjs';
 import * as fluxos from './fluxos.mjs';
@@ -122,7 +124,7 @@ function criarJanela() {
     height: 820,
     minWidth: 900,
     minHeight: 600,
-    title: 'Solar',
+    title: t('Solar'),
     backgroundColor: coresDaJanela().color,
     icon: renderer(ICONE),
     autoHideMenuBar: true,
@@ -138,22 +140,26 @@ function criarJanela() {
   // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
-  if (DEV) janela.on('page-title-updated', (e, t) => { e.preventDefault(); janela.setTitle(t + ' (dev)'); });
+  if (DEV) janela.on('page-title-updated', (e, texto) => { e.preventDefault(); janela.setTitle(texto + ' (dev)'); });
 }
 
 function criarBandeja() {
   const icone = nativeImage.createFromPath(renderer(ICONE)).resize({ width: 18, height: 18 });
   bandeja = new Tray(icone);
   bandeja.setToolTip('Solar');
-  bandeja.setContextMenu(
+  menuDaBandeja();
+  bandeja.on('click', mostrar);
+}
+// O menu da bandeja, no idioma da tela (refeito quando ela diz outro).
+function menuDaBandeja() {
+  bandeja?.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Abrir o Solar', click: mostrar },
-      { label: 'Abrir a casa no navegador', click: () => { const c = lerConfig(); if (c?.haUrl) shell.openExternal(c.haUrl); } },
+      { label: t('Abrir o Solar'), click: mostrar },
+      { label: t('Abrir a casa no navegador'), click: () => { const c = lerConfig(); if (c?.haUrl) shell.openExternal(c.haUrl); } },
       { type: 'separator' },
-      { label: 'Sair', click: () => app.quit() },
+      { label: t('Sair'), click: () => app.quit() },
     ]),
   );
-  bandeja.on('click', mostrar);
 }
 
 // ---------- Vista do HA (e de outros endereços) dentro da janela ----------
@@ -239,7 +245,7 @@ async function atualizarCasaSePreciso() {
   if (instalada === app.getVersion()) return;
   try {
     enviar('casa:atualizando', { de: instalada, para: app.getVersion() });
-    await pilha.instalar(config.destino, {}, (t) => enviar('instalar:log', t));
+    await pilha.instalar(config.destino, {}, (item) => enviar('instalar:log', item));
     enviar('casa:atualizada', { versao: app.getVersion() });
   } catch (e) {
     enviar('casa:atualizada', { erro: e.message });
@@ -274,8 +280,8 @@ const DE_LONGE = /^(rotinas:|dispositivos:acesso$|casa:esconder$|historico:ler$)
 // Canal só de administrador.
 function soAdmin(canal, fn) {
   ipcMain.handle(canal, async (...a) => {
-    if (!(await souAdmin())) throw new Error('Só um administrador pode fazer isso.');
-    if (rede.ehRede(lerConfig()) && !DE_LONGE.test(canal)) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (!(await souAdmin())) throw new Error(t('Só um administrador pode fazer isso.'));
+    if (rede.ehRede(lerConfig()) && !DE_LONGE.test(canal)) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     return fn(...a);
   });
 }
@@ -294,8 +300,21 @@ const semSegredos = (c) => {
   return resto;
 };
 
+// O idioma que quem entrou escolheu em Meu perfil: o deste Solar ou, sem ele, o do moradores.json ('' = o do aparelho).
+const idiomaEscolhido = (c, sessao) => {
+  const quem = sessao?.moradorId || sessao?.nome || '';
+  return (quem && (c.idiomas?.[quem] || (moradoresCache || []).find((m) => m.id === sessao.moradorId)?.idioma)) || '';
+};
+// O idioma da tela do computador (a tela diz ao abrir): as mensagens que não vêm de um celular saem nele.
+let idiomaDaTela = '';
+usarIdioma(() => idiomaDaTela || app.getLocale());
+ipcMain.handle('idioma:aparelho', (_e, idioma) => {
+  const antes = idiomaDaTela;
+  idiomaDaTela = Object.hasOwn(IDIOMAS, idioma) ? idioma : '';
+  if (antes !== idiomaDaTela) menuDaBandeja();
+});
 ipcMain.handle('estado', () => ({
-  config: semSegredos(lerConfig()),
+  config: { ...semSegredos(lerConfig()), idioma: idiomaEscolhido(lerConfig() || {}, lerConfig()?.sessao) },
   versao: app.getVersion(),
   plataforma: process.platform,
   dev: DEV, // a tela troca o ícone
@@ -317,7 +336,7 @@ soAdmin('env:salvar', async (_e, { colado, valores }) => {
   const env = { ...(await pilha.lerEnvDaCasa(c.destino)), ...daCasa, ...limpos(valores) };
   await pilha.salvarEnvDaCasa(c.destino, env);
   const r = await pilha.acao(c.destino, 'subir');
-  return { ok: r.codigo === 0, mensagem: r.codigo === 0 ? 'Chaves salvas e serviços reaplicados.' : r.erro };
+  return { ok: r.codigo === 0, mensagem: r.codigo === 0 ? t('Chaves salvas e serviços reaplicados.') : r.erro };
 });
 // Lê um .env colado para a tela preencher os campos: o que é da casa, o que é pessoal (vai para o morador)
 // e o que o Solar não conhece (fica guardado como está).
@@ -336,7 +355,7 @@ ipcMain.handle('env:ler', (_e, texto) => {
 // Antes de instalar, o Solar procura outra casa do Solar na rede. Achou: conecta nela, sem chave e sem
 // instalar de novo; cada um entra com o login de morador.
 const soAntesDeInstalar = () => {
-  if (lerConfig()?.instalado) throw new Error('Este Solar já tem uma casa.');
+  if (lerConfig()?.instalado) throw new Error(t('Este Solar já tem uma casa.'));
 };
 ipcMain.handle('rede:procurar', () => {
   soAntesDeInstalar();
@@ -371,7 +390,7 @@ async function conferirRede() {
         ok = true;
       }
     }
-    if (ok !== noAr) enviar('casa:ligada', ok ? {} : { erro: 'ela não respondeu. O Solar que cuida da casa está aberto?' });
+    if (ok !== noAr) enviar('casa:ligada', ok ? {} : { erro: t('ela não respondeu. O Solar que cuida da casa está aberto?') });
     noAr = ok;
   } finally {
     conferindoRede = false;
@@ -397,10 +416,10 @@ const abrirParaRede = () => {
 };
 
 ipcMain.handle('instalar', async (_e, dados) => {
-  const log = (t) => enviar('instalar:log', t);
+  const log = (item) => enviar('instalar:log', item);
   try {
     for (const a of await rede.procurarCasas()) {
-      if (!(await rede.mesmoLugar(a, dados.destino))) throw new Error(`A rede já tem um Solar: "${a.casa}". Volte ao começo e conecte nele, em vez de instalar outro.`);
+      if (!(await rede.mesmoLugar(a, dados.destino))) throw new Error(t('A rede já tem um Solar: "{casa}". Volte ao começo e conecte nele, em vez de instalar outro.', { casa: a.casa }));
     }
     await instalarCasa(dados, log, (id, estado, extra) => enviar('instalar:etapa', { id, estado, ...extra }));
     publicarDados().catch(() => {});
@@ -422,7 +441,7 @@ soAdmin('pilha:acao', async (_e, qual, servico) => {
 soAdmin('pilha:atualizar', async () => {
   const c = lerConfig();
   try {
-    await pilha.instalar(c.destino, {}, (t) => enviar('instalar:log', t));
+    await pilha.instalar(c.destino, {}, (item) => enviar('instalar:log', item));
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -446,7 +465,7 @@ soAdmin('moradores:salvar', async (_e, daTela) => {
 async function euMorador() {
   const { p, eu } = await contexto();
   const m = eu && moradoresCache?.find((x) => x.id === eu.id);
-  if (!m) throw new Error('Este login não é de nenhum morador da casa.');
+  if (!m) throw new Error(t('Este login não é de nenhum morador da casa.'));
   return { p, m };
 }
 ipcMain.handle('perfil:ler', async () => {
@@ -465,7 +484,7 @@ ipcMain.handle('perfil:ler', async () => {
       telegram: Boolean(String(m.telegram_chat || '').trim()),
       local: m.local_tempo || null,
       perfil: { id: m.perfil, nome: perfis[m.perfil]?.rotulo || m.perfil, descricao: perfis[m.perfil]?.descricao || '' },
-      campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => ({ chave, rotulo: rotulo.replace('do mordomo dele', 'do seu mordomo'), ajuda, segredo, multilinha })),
+      campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => naTela({ chave, rotulo: chave === 'assistente' ? nt('Nome do seu mordomo') : rotulo, ajuda, segredo, multilinha })),
       valores: Object.fromEntries(CAMPOS_PESSOAIS.filter((c) => !c.segredo).map((c) => [c.chave, m[c.chave] || ''])),
       preenchidos: CAMPOS_PESSOAIS.filter((c) => c.segredo && m[c.chave]).map((c) => c.chave),
       permissoes: {
@@ -483,7 +502,7 @@ ipcMain.handle('perfil:ler', async () => {
 });
 ipcMain.handle('perfil:salvar', async (_e, valores) => {
   try {
-    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (rede.ehRede(lerConfig())) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     const { m } = await euMorador();
     const { agendas: _fora, ...resto } = valores || {}; // as agendas têm canais próprios (uma a uma)
     const r = await salvarMeuPerfil(m, resto);
@@ -519,7 +538,7 @@ async function gravarAgendas(m, texto) {
 }
 ipcMain.handle('perfil:agendas-juntar', async (_e, texto) => {
   try {
-    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (rede.ehRede(lerConfig())) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     const { m } = await euMorador();
     const r = await comAgendasNovas(m, texto);
     if (r.novos) await gravarAgendas(m, r.texto);
@@ -531,10 +550,10 @@ ipcMain.handle('perfil:agendas-juntar', async (_e, texto) => {
 });
 ipcMain.handle('perfil:agendas-apagar', async (_e, id) => {
   try {
-    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (rede.ehRede(lerConfig())) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     const { m } = await euMorador();
     await gravarAgendas(m, semAgenda(m, String(id || '')));
-    return { ok: true, mensagem: 'Agenda apagada.' };
+    return { ok: true, mensagem: t('Agenda apagada.') };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -558,7 +577,7 @@ const gravarLembretes = (m, d) => escreverNaCasa(lerConfig().destino, lembretes.
 // A tarefa com os lembretes dela (para a tela).
 const comLembretes = (lista, d) => {
   const por = lembretes.porTarefa(d);
-  return lista.map((t) => ({ ...t, lembretes: por[t.id] || [] }));
+  return lista.map((item) => ({ ...item, lembretes: por[item.id] || [] }));
 };
 const semTokenNaSaida = (e) => String(e?.name === 'TimeoutError' ? 'o Todoist não respondeu a tempo' : e?.message || e).replace(/Bearer \S+/g, '');
 ipcMain.handle('hoje:tarefas', async () => {
@@ -569,37 +588,37 @@ ipcMain.handle('hoje:tarefas', async () => {
     const [lista, d] = await Promise.all([todoist.tarefas(token), lembretesDe(m)]);
     return { ok: true, tarefas: comLembretes(lista, d), telegram: Boolean(String(m.telegram_chat || '').trim()) };
   } catch (e) {
-    return { ok: false, mensagem: `Não deu para ler as tarefas: ${semTokenNaSaida(e)}.` };
+    return { ok: false, mensagem: t('Não deu para ler as tarefas: {erro}.', { erro: semTokenNaSaida(e) }) };
   }
 });
 // Criar (com um lembrete, se veio) e editar tudo numa tarefa (os lembretes dela passam a ser os que vieram).
 ipcMain.handle('hoje:criar', async (_e, pedido) => {
   try {
     const { m, token } = await tokenDoTodoist();
-    if (!token) throw new Error('sem o token do Todoist');
+    if (!token) throw new Error(t('sem o token do Todoist'));
     const quandos = pedido?.lembrete ? [pedido.lembrete] : [];
     if (quandos.length) lembretes.daTarefa(null, 'conferir', '', quandos); // hora ruim avisa antes de criar
-    const t = await todoist.criar(token, pedido);
-    if (t && quandos.length) await gravarLembretes(m, lembretes.daTarefa(await lembretesDe(m), t.id, t.texto, quandos));
-    return { ok: true, tarefa: t && { ...t, lembretes: quandos.length ? lembretes.porTarefa(await lembretesDe(m))[t.id] || [] : [] } };
+    const item = await todoist.criar(token, pedido);
+    if (item && quandos.length) await gravarLembretes(m, lembretes.daTarefa(await lembretesDe(m), item.id, item.texto, quandos));
+    return { ok: true, tarefa: item && { ...item, lembretes: quandos.length ? lembretes.porTarefa(await lembretesDe(m))[item.id] || [] : [] } };
   } catch (e) {
-    return { ok: false, mensagem: `Não deu para criar: ${semTokenNaSaida(e)}.` };
+    return { ok: false, mensagem: t('Não deu para criar: {erro}.', { erro: semTokenNaSaida(e) }) };
   }
 });
 ipcMain.handle('hoje:editar', async (_e, pedido) => {
   try {
     const { m, token } = await tokenDoTodoist();
-    if (!token) throw new Error('sem o token do Todoist');
+    if (!token) throw new Error(t('sem o token do Todoist'));
     const quandos = Array.isArray(pedido?.lembretes) ? pedido.lembretes.slice(0, 20) : [];
     const antes = await lembretesDe(m);
     lembretes.daTarefa(antes, String(pedido?.id || 'x'), '', quandos); // hora ruim avisa antes de mudar o Todoist
-    const t = await todoist.editar(token, pedido?.id, pedido);
-    if (!t) throw new Error('o Todoist não devolveu a tarefa');
-    const d = lembretes.daTarefa(antes, t.id, t.texto, quandos);
+    const item = await todoist.editar(token, pedido?.id, pedido);
+    if (!item) throw new Error(t('o Todoist não devolveu a tarefa'));
+    const d = lembretes.daTarefa(antes, item.id, item.texto, quandos);
     await gravarLembretes(m, d);
-    return { ok: true, tarefa: comLembretes([t], d)[0] };
+    return { ok: true, tarefa: comLembretes([item], d)[0] };
   } catch (e) {
-    return { ok: false, mensagem: `Não deu para salvar: ${semTokenNaSaida(e)}.` };
+    return { ok: false, mensagem: t('Não deu para salvar: {erro}.', { erro: semTokenNaSaida(e) }) };
   }
 });
 for (const [canal, fazer, falhou] of [
@@ -609,7 +628,7 @@ for (const [canal, fazer, falhou] of [
   ipcMain.handle(canal, async (_e, id) => {
     try {
       const { m, token } = await tokenDoTodoist();
-      if (!token) throw new Error('sem o token do Todoist');
+      if (!token) throw new Error(t('sem o token do Todoist'));
       await fazer(token, id);
       // Concluída, os lembretes dela saem (desfazer não os traz de volta).
       if (canal === 'hoje:concluir') {
@@ -618,7 +637,7 @@ for (const [canal, fazer, falhou] of [
       }
       return { ok: true };
     } catch (e) {
-      return { ok: false, mensagem: `Não deu para ${falhou}: ${semTokenNaSaida(e)}.` };
+      return { ok: false, mensagem: t('Não deu para {falhou}: {erro}.', { falhou, erro: semTokenNaSaida(e) }) };
     }
   });
 
@@ -701,12 +720,12 @@ ipcMain.handle('spotify:letra', async (_e, { musica, artistas, album, duracaoS }
 ipcMain.handle('spotify:ligar', async (_e, pedido = {}) => {
   try {
     const { m, rede: deLonge } = await moradorDoSpotify();
-    if (deLonge) return { ok: false, mensagem: 'O Spotify se liga no Solar que cuida da casa.' };
+    if (deLonge) return { ok: false, mensagem: t('O Spotify se liga no Solar que cuida da casa.') };
     // Ligar de novo (permissão nova): com o app de antes, guardado com a conta.
     const proprio = String(pedido?.renovar ? (await contaDoSpotify(m.id))?.clientId || '' : pedido?.clientId || '').trim();
-    if (proprio && !/^[0-9a-f]{32}$/i.test(proprio)) return { ok: false, mensagem: 'O Client ID tem 32 letras e números (de 0 a 9 e de a a f). Confira o que foi copiado.' };
+    if (proprio && !/^[0-9a-f]{32}$/i.test(proprio)) return { ok: false, mensagem: t('O Client ID tem 32 letras e números (de 0 a 9 e de a a f). Confira o que foi copiado.') };
     const clientId = proprio || String((await pilha.lerEnvDaCasa(lerConfig().destino)).SPOTIFY_CLIENT_ID || '').trim();
-    if (!clientId) return { ok: false, mensagem: 'Falta o Client ID do seu app do Spotify.' };
+    if (!clientId) return { ok: false, mensagem: t('Falta o Client ID do seu app do Spotify.') };
     const conta = { ...(await spotifyApi.entrar({ clientId, abrir: (u) => shell.openExternal(u) })), ...(proprio ? { clientId: proprio } : {}) };
     await gravarContaDoSpotify(m.id, conta);
     spotify.esquecer(m.id);
@@ -737,13 +756,13 @@ soAdmin('computador:ler', async () => {
 });
 // A casa vista do Computador do celular: os contêineres (a central e a assistente), com o estado de cada um, e o
 // reiniciar de um deles (com a confirmação na tela). Só administrador; no Solar conectado pela rede, nada (soAdmin).
-const NOME_DO_SERVICO = { homeassistant: 'Central da casa', assistente: 'Assistente' };
+const NOME_DO_SERVICO = { homeassistant: nt('Central da casa'), assistente: nt('Assistente') };
 soAdmin('computador:casa', async () => {
   try {
     const c = lerConfig();
     if (!c?.instalado) return { ok: true, servicos: [] };
     const s = await pilha.status(c.destino);
-    if (s.erro) return { ok: false, mensagem: 'Sem resposta do Docker.' };
+    if (s.erro) return { ok: false, mensagem: t('Sem resposta do Docker.') };
     return { ok: true, servicos: s.servicos.map((x) => ({ id: x.nome, nome: NOME_DO_SERVICO[x.nome] || x.nome, estado: x.estado, saude: x.saude, status: x.status })) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -753,9 +772,9 @@ soAdmin('computador:reiniciar-servico', async (_e, servico) => {
   try {
     const c = lerConfig();
     const s = await pilha.status(c.destino);
-    if (!s.servicos.some((x) => x.nome === servico)) throw new Error('Esse serviço não existe na casa.');
+    if (!s.servicos.some((x) => x.nome === servico)) throw new Error(t('Esse serviço não existe na casa.'));
     const r = await pilha.acao(c.destino, 'reiniciar', String(servico));
-    if (r.codigo !== 0) throw new Error('O Docker não reiniciou.');
+    if (r.codigo !== 0) throw new Error(t('O Docker não reiniciou.'));
     console.log('casa:', `${servico} reiniciado pelo Computador do celular`);
     return { ok: true };
   } catch (e) {
@@ -821,19 +840,19 @@ ipcMain.handle('series:ler', async (_e, { forcar = false } = {}) => {
 ipcMain.handle('series:procurar', async (_e, nome) => {
   try {
     const { token } = await comTmdb();
-    if (!token) throw new Error('sem o token do TMDB');
+    if (!token) throw new Error(t('sem o token do TMDB'));
     return { ok: true, achadas: await series.procurar(token, nome) };
   } catch (e) {
-    return { ok: false, mensagem: `Não deu para procurar: ${erroSemSegredo(e)}.` };
+    return { ok: false, mensagem: t('Não deu para procurar: {erro}.', { erro: erroSemSegredo(e) }) };
   }
 });
 ipcMain.handle('series:seguir', async (_e, serie) => {
   try {
     const { m, token } = await comTmdb();
-    if (!token) throw new Error('sem o token do TMDB');
+    if (!token) throw new Error(t('sem o token do TMDB'));
     const { dados, erro } = await series.atualizar(token, series.comSerie(await seriesDe(m), serie));
     await gravarSeries(m, dados);
-    return { ok: true, mensagem: erro ? `Acompanhando ${serie.nome}; os detalhes vêm na próxima leitura (${erro}).` : `Acompanhando ${serie.nome}.`, ...series.paraTela(dados, erro) };
+    return { ok: true, mensagem: erro ? t('Acompanhando {nome}; os detalhes vêm na próxima leitura ({erro}).', { nome: serie.nome, erro }) : t('Acompanhando {nome}.', { nome: serie.nome }), ...series.paraTela(dados, erro) };
   } catch (e) {
     return { ok: false, mensagem: erroSemSegredo(e) };
   }
@@ -841,7 +860,7 @@ ipcMain.handle('series:seguir', async (_e, serie) => {
 ipcMain.handle('series:largar', async (_e, id) => {
   try {
     const { m } = await comTmdb();
-    if (!m) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (!m) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     const dados = series.semSerie(await seriesDe(m), id);
     await gravarSeries(m, dados);
     return { ok: true, ...series.paraTela(dados, null) };
@@ -855,7 +874,7 @@ ipcMain.handle('perfil:local-buscar', async (_e, texto) => {
   try {
     return { ok: true, lugares: await buscarLugares(texto) };
   } catch (e) {
-    return { ok: false, mensagem: `Não deu para procurar agora (${e.message}).` };
+    return { ok: false, mensagem: t('Não deu para procurar agora ({erro}).', { erro: e.message }) };
   }
 });
 ipcMain.handle('perfil:local-ponto', async (_e, latitude, longitude) => {
@@ -867,13 +886,13 @@ ipcMain.handle('perfil:local-ponto', async (_e, latitude, longitude) => {
 });
 ipcMain.handle('perfil:local', async (_e, lugar) => {
   try {
-    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (rede.ehRede(lerConfig())) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     const { m } = await euMorador();
     const local = localLimpo(lugar);
     await definirLocal(lerConfig().destino, m.id, local);
     moradoresCache = null;
     enviar('casa:recarregar', {});
-    return { ok: true, mensagem: local ? `Seu local agora é ${local.nome}: o tempo e os cinemas seguem ele.` : 'Seu local voltou a ser o da casa.' };
+    return { ok: true, mensagem: local ? t('Seu local agora é {nome}: o tempo e os cinemas seguem ele.', { nome: local.nome }) : t('Seu local voltou a ser o da casa.') };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -883,8 +902,8 @@ ipcMain.handle('perfil:local', async (_e, lugar) => {
 const FUNDOS = ['animado', 'preto', 'branco'];
 ipcMain.handle('perfil:fundo', (_e, { onde, fundo } = {}) => {
   const sessao = sessaoAtual();
-  if (!sessao) return { ok: false, mensagem: 'Entre primeiro.' };
-  if (!['pc', 'celular'].includes(onde) || !FUNDOS.includes(fundo)) return { ok: false, mensagem: 'Fundo desconhecido.' };
+  if (!sessao) return { ok: false, mensagem: t('Entre primeiro.') };
+  if (!['pc', 'celular'].includes(onde) || !FUNDOS.includes(fundo)) return { ok: false, mensagem: t('Fundo desconhecido.') };
   const quem = sessao.moradorId || sessao.nome;
   const fundos = lerConfig().fundos || {};
   salvarConfig({ fundos: { ...fundos, [quem]: { ...fundos[quem], [onde]: fundo } } });
@@ -892,14 +911,31 @@ ipcMain.handle('perfil:fundo', (_e, { onde, fundo } = {}) => {
   enviar('sessao:mudou', {});
   return { ok: true };
 });
+// O idioma de cada morador ('' = o do aparelho): neste Solar, para as telas, e no moradores.json, para a assistente falar
+// nele no Telegram (no Solar conectado pela rede, só o daqui).
+ipcMain.handle('perfil:idioma', async (_e, idioma) => {
+  const sessao = sessaoAtual();
+  if (!sessao) return { ok: false, mensagem: t('Entre primeiro.') };
+  const valor = Object.hasOwn(IDIOMAS, idioma) ? idioma : '';
+  const quem = sessao.moradorId || sessao.nome;
+  const idiomas = { ...(lerConfig().idiomas || {}) };
+  if (valor) idiomas[quem] = valor;
+  else delete idiomas[quem];
+  salvarConfig({ idiomas });
+  if (sessao.moradorId && !rede.ehRede(lerConfig())) {
+    await definirPreferencias(lerConfig().destino, sessao.moradorId, { idioma: valor }).then(() => { moradoresCache = null; }).catch(() => {});
+  }
+  enviar('sessao:mudou', {});
+  return { ok: true };
+});
 ipcMain.handle('perfil:senha', async (_e, { atual, nova } = {}) => {
   try {
     const { m } = await euMorador();
-    if (!m.usuario_ha) throw new Error('Você ainda não tem login: peça a um administrador para criar, em Moradores.');
-    if (String(nova || '').length < 8) throw new Error('A senha nova precisa de pelo menos 8 caracteres.');
-    if (nova === atual) throw new Error('A senha nova é igual à atual.');
+    if (!m.usuario_ha) throw new Error(t('Você ainda não tem login: peça a um administrador para criar, em Moradores.'));
+    if (String(nova || '').length < 8) throw new Error(t('A senha nova precisa de pelo menos 8 caracteres.'));
+    if (nova === atual) throw new Error(t('A senha nova é igual à atual.'));
     await trocarSenha(lerConfig().haUrl, m.usuario_ha, String(atual || ''), String(nova));
-    return { ok: true, mensagem: 'Senha trocada. Use a nova no Solar e no app da casa.' };
+    return { ok: true, mensagem: t('Senha trocada. Use a nova no Solar e no app da casa.') };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -958,13 +994,13 @@ soAdmin('moradores:remover', async (_e, id) => {
   const c = lerConfig();
   const atuais = await lerMoradores(c.destino);
   const quem = atuais.find((m) => m.id === id);
-  if (!quem) return { ok: false, mensagem: 'Esse morador não está mais na casa.' };
+  if (!quem) return { ok: false, mensagem: t('Esse morador não está mais na casa.') };
   const r = await salvarMoradoresCasa([], { eu: (await contexto()).eu?.id, remover: [id] });
   if (r.ok) painel?.esquecer((s) => s.moradorId === id); // os celulares dele saem junto
   moradoresCache = null;
   permissoesCache = null;
   publicarDados().catch(() => {});
-  return r.ok ? { ...r, mensagem: `${quem.nome} saiu da casa: login, Pessoa, segredos e Telegram cortados${r.mensagem.replace(/^Moradores salvos/, '').replace(/\.$/, '')}.` } : r;
+  return r.ok ? { ...r, mensagem: t('{nome} saiu da casa: login, Pessoa, segredos e Telegram cortados{aviso}.', { nome: quem.nome, aviso: r.aviso || '' }) } : r;
 });
 
 // ---------- Telegram de cada morador ----------
@@ -972,13 +1008,13 @@ soAdmin('moradores:remover', async (_e, id) => {
 // ele abrir no celular. Só no Solar que cuida da casa: é ele que grava na casa.
 async function quemDoTelegram(id) {
   const c = lerConfig();
-  if (rede.ehRede(c)) throw new Error('Isso se faz no Solar que cuida da casa.');
+  if (rede.ehRede(c)) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
   const { eu } = await contexto();
-  if (!eu) throw new Error('Entre no Solar primeiro.');
+  if (!eu) throw new Error(t('Entre no Solar primeiro.'));
   const alvo = id || eu.id;
-  if (alvo !== eu.id && eu.perfil !== 'admin') throw new Error('Cada um liga o próprio Telegram.');
+  if (alvo !== eu.id && eu.perfil !== 'admin') throw new Error(t('Cada um liga o próprio Telegram.'));
   const m = (await lerMoradores(c.destino)).find((x) => x.id === alvo);
-  if (!m) throw new Error('Salve o morador antes de ligar o Telegram dele.');
+  if (!m) throw new Error(t('Salve o morador antes de ligar o Telegram dele.'));
   return { c, m };
 }
 const comErroTelegram = (fn) => async (_e, ...a) => {
@@ -996,7 +1032,7 @@ ipcMain.handle('telegram:estado', comErroTelegram(async (id) => {
 ipcMain.handle('telegram:convite', comErroTelegram(async (id) => {
   const { c, m } = await quemDoTelegram(id);
   const token = (await pilha.lerEnvDaCasa(c.destino)).TELEGRAM_TOKEN;
-  if (!token) throw new Error('A casa ainda não tem o bot do Telegram: o administrador coloca o token em Avançado, Chaves.');
+  if (!token) throw new Error(t('A casa ainda não tem o bot do Telegram: o administrador coloca o token em Avançado, Chaves.'));
   const bot = await tg.nomeDoBot(token);
   const link = tg.linkDoConvite(bot, await tg.criarConvite(c.destino, m.id));
   return { link, bot, qr: await QRCode.toDataURL(link, { width: 260, margin: 2 }), minutos: tg.VALIDADE_MS / 60e3 };
@@ -1033,7 +1069,7 @@ function moradorPeloBot({ id }) {
       if (atuais.some((m) => m.id === id)) return;
       const perfis = perfisDaCasa(await lerPermissoes(c.destino));
       const novo = tg.moradorDoPedido(pedido, { id, perfis, nomes: atuais.map((m) => m.nome), logins: atuais.map((m) => m.usuario_ha).filter(Boolean) });
-      if (!novo) throw new Error('o perfil não existe mais ou o login já é de alguém');
+      if (!novo) throw new Error(t('o perfil não existe mais ou o login já é de alguém'));
       const r = await salvarMoradoresCasa([...atuais.map((m) => ({ id: m.id, nome: m.nome })), novo.morador]);
       if (!r.ok) throw new Error(r.mensagem);
       await tg.ligarTelegram(c.destino, id, novo.chat);
@@ -1105,7 +1141,7 @@ function comandoDeAparelho(canal, fn) {
       const aparelho = central.aparelhoDaEntidade(entityId);
       const item = aparelho !== entityId ? { id: aparelho, comodo: central.comodoDoAparelho(aparelho), dominio: 'impressora' } : { id: entityId, comodo: pets.comodo(entityId) ?? central.comodoDoAparelho(entityId) };
       if (nivel(p, eu, item) !== 'controlar')
-        return { ok: false, mensagem: 'Você não tem permissão para comandar este aparelho.' };
+        return { ok: false, mensagem: t('Você não tem permissão para comandar este aparelho.') };
       await fn(entityId, ...resto);
       return { ok: true };
     } catch (e) {
@@ -1129,7 +1165,7 @@ comandoDeAparelho('casa:pet', (id, acao, valor) => {
   if (acao === 'alimentar') return pets.alimentar(id, valor);
   if (acao === 'limpar') return pets.limpar(id, valor);
   if (acao === 'pesar') return pets.pesar(id);
-  throw new Error('Pedido desconhecido.');
+  throw new Error(t('Pedido desconhecido.'));
 });
 // Câmera do pote, para quem vê o aparelho. A tela dá uma chave a cada conexão; os eventos da central voltam com ela.
 const cameras = new Map(); // chave -> { entidade, sub, sessao, guardados, dono }
@@ -1142,9 +1178,9 @@ function fecharCameraDe(chave) {
 ipcMain.handle('casa:camera-abrir', async (e, id, chave, oferta) => {
   try {
     const { p, eu } = await contexto();
-    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: 'Você não tem permissão para ver este aparelho.' };
+    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: t('Você não tem permissão para ver este aparelho.') };
     const entidade = pets.cameraDe(id);
-    if (!entidade) return { ok: false, mensagem: 'Este aparelho não tem câmera.' };
+    if (!entidade) return { ok: false, mensagem: t('Este aparelho não tem câmera.') };
     const tela = e.sender;
     const c = { entidade, sub: 0, sessao: '', guardados: [], tela };
     cameras.set(String(chave), c);
@@ -1179,7 +1215,7 @@ ipcMain.handle('casa:camera-fechar', (_e, chave) => fecharCameraDe(String(chave)
 ipcMain.handle('casa:pet-uso', async (_e, id) => {
   try {
     const { p, eu } = await contexto();
-    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: 'Você não tem permissão para ver este aparelho.' };
+    if (nivel(p, eu, { id, comodo: pets.comodo(id) }) === 'oculto') return { ok: false, mensagem: t('Você não tem permissão para ver este aparelho.') };
     const { ref, dominio } = pets.doPet(id);
     return { ok: true, ...(await (dominio === 'pote' ? central.usoDoPote(ref) : central.usoDoBanheiro(ref))) };
   } catch (e) {
@@ -1270,7 +1306,7 @@ ipcMain.handle('robo:ler', async () => {
 ipcMain.handle('robo:comando', async (_e, id, acao, valor) => {
   try {
     const r = (await robosVisiveis()).find((x) => x.id === id);
-    if (!r || r.nivel !== 'controlar') return { ok: false, mensagem: 'Você não tem permissão para comandar este robô.' };
+    if (!r || r.nivel !== 'controlar') return { ok: false, mensagem: t('Você não tem permissão para comandar este robô.') };
     const s = servicoDoRobo(r, acao, valor);
     await central.servico(s.dominio, s.servico, s.alvo, s.dados);
     return { ok: true };
@@ -1297,7 +1333,7 @@ ipcMain.handle('compras:ler', async (_e, pedida) => {
 ipcMain.handle('compras:mudar', async (_e, lista, acao, dados) => {
   try {
     const l = (await listasVisiveis()).find((x) => x.id === lista);
-    if (!l || l.nivel !== 'controlar') return { ok: false, mensagem: 'Você só pode ver esta lista.' };
+    if (!l || l.nivel !== 'controlar') return { ok: false, mensagem: t('Você só pode ver esta lista.') };
     const [servico, corpo] = servicoDaAcao(acao, dados);
     await central.mudarLista(l.id, servico, corpo);
     return { ok: true };
@@ -1310,12 +1346,12 @@ ipcMain.handle('impressora:rotulos', async (_e, vigia, novos) => {
   try {
     const { p, eu } = await contexto();
     const i = (await central.impressoras(impressorasDe)).find((x) => x.vigia === vigia);
-    if (!i || nivelDaImpressora(p, eu, i) !== 'controlar') return { ok: false, mensagem: 'Só quem controla a impressora muda os números.' };
+    if (!i || nivelDaImpressora(p, eu, i) !== 'controlar') return { ok: false, mensagem: t('Só quem controla a impressora muda os números.') };
     const rotulos = { ...(lerConfig()?.rotulosAms || {}) };
     for (const b of i.bandejas) {
       if (!(b.id in (novos || {}))) continue;
-      const t = String(novos[b.id] ?? '').trim().slice(0, 12);
-      if (t && t !== b.posicao) rotulos[b.id] = t;
+      const texto = String(novos[b.id] ?? '').trim().slice(0, 12);
+      if (texto && texto !== b.posicao) rotulos[b.id] = texto;
       else delete rotulos[b.id];
     }
     salvarConfig({ rotulosAms: rotulos });
@@ -1328,7 +1364,7 @@ ipcMain.handle('impressora:foto', async (_e, entityId) => {
   try {
     const { p, eu } = await contexto();
     const i = (await central.impressoras(impressorasDe)).find((x) => x.camera === entityId);
-    if (!i || nivelDaImpressora(p, eu, i) === 'oculto') return { ok: false, mensagem: 'Câmera desconhecida.' };
+    if (!i || nivelDaImpressora(p, eu, i) === 'oculto') return { ok: false, mensagem: t('Câmera desconhecida.') };
     return { ok: true, foto: await central.fotoDaCamera(entityId) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -1372,7 +1408,7 @@ ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
   try {
     const { m } = await euMorador();
     if (mudar === undefined) return { ok: true, streamings: m.streamings || [], menuCelular: m.menuCelular || [], ...somDe(m), ...cidadesDe(m), rede: rede.ehRede(lerConfig()) };
-    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    if (rede.ehRede(lerConfig())) throw new Error(t('Isso se faz no Solar que cuida da casa.'));
     // Em fila: cliques seguidos gravam na ordem em que chegaram (cada um lê e regrava o moradores.json).
     const gravar = filaDePreferencias.then(() => definirPreferencias(lerConfig().destino, m.id, mudar || {}));
     filaDePreferencias = gravar.catch(() => {});
@@ -1408,7 +1444,7 @@ ipcMain.handle('dispositivos:ler', async () => {
 async function acessoDe(id) {
   const { comodos } = await painelDaCasa();
   const comodo = comodos.find((c) => c.itens.some((i) => i.id === id));
-  if (!comodo) return { ok: false, mensagem: 'Este aparelho não está mais na casa.' };
+  if (!comodo) return { ok: false, mensagem: t('Este aparelho não está mais na casa.') };
   const { p } = await contexto();
   return { ok: true, ...acessoDoAparelho(p, moradoresCache, comodo.itens.find((i) => i.id === id), comodo.nome) };
 }
@@ -1505,7 +1541,7 @@ const nomesDasIntegracoes = async () => Object.fromEntries((await catalogoDaCent
 // O passo de agora na tela, com os textos da integração (guardados por fluxo enquanto ele dura).
 const textosDoFluxo = new Map(); // fluxo -> txt
 async function passoNaTela(r) {
-  if (!r?.flow_id) throw new Error('A central não abriu o assistente.');
+  if (!r?.flow_id) throw new Error(t('A central não abriu o assistente.'));
   if (!textosDoFluxo.has(r.flow_id)) textosDoFluxo.set(r.flow_id, await fluxos.textos(central.naCentral, r.handler));
   const tela = fluxos.passoParaTela(r, textosDoFluxo.get(r.flow_id));
   if (tela.voltaFixa) tela.voltaDireta = await voltaChegaNaCentral();
@@ -1517,7 +1553,7 @@ async function passoNaTela(r) {
 }
 soAdmin('integracoes:catalogo', comErro(async () => ({ ok: true, lista: await catalogoDaCentral() })));
 soAdmin('integracoes:fluxo:comecar', comErro(async (_e, dominio) => {
-  if (!(await catalogoDaCentral()).some((i) => i.dominio === dominio)) throw new Error('Essa integração não está na lista.');
+  if (!(await catalogoDaCentral()).some((i) => i.dominio === dominio)) throw new Error(t('Essa integração não está na lista.'));
   const { url, token } = await acessoAdmin();
   return passoNaTela(await fluxos.comecar(url, token, dominio));
 }));
@@ -1529,9 +1565,9 @@ soAdmin('integracoes:fluxo:ver', comErro(async (_e, fluxo) => {
 // Xiaomi: instala a Xiaomi Home (a central reinicia na primeira vez), espera a central voltar e abre o assistente dela.
 soAdmin('integracoes:xiaomi:comecar', comErro(async () => {
   const { c } = await acessoAdmin();
-  const mudou = await integ.garantirComponente(c.destino, 'xiaomi_home', (t) => enviar('integracao:andamento', t.trim()));
+  const mudou = await integ.garantirComponente(c.destino, 'xiaomi_home', (item) => enviar('integracao:andamento', item.trim()));
   if (mudou) {
-    enviar('integracao:andamento', 'Reiniciando a central para carregar a Xiaomi (cerca de 1 minuto)...');
+    enviar('integracao:andamento', t('Reiniciando a central para carregar a Xiaomi (cerca de 1 minuto)...'));
     central.desconectar();
     await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
   }
@@ -1545,7 +1581,7 @@ soAdmin('integracoes:xiaomi:comecar', comErro(async () => {
       await espera(5000);
     }
   }
-  throw ultimo || new Error('A central não respondeu.');
+  throw ultimo || new Error(t('A central não respondeu.'));
 }));
 // A volta fixa do login (http://homeassistant.local:8123) chega à central a partir deste computador? Chega quando o nome
 // aponta para a máquina da central (o arquivo hosts, ou o anúncio da própria central na rede) e ela está na 8123.
@@ -1564,9 +1600,9 @@ async function voltaChegaNaCentral() {
 // O navegador parou na volta do login sem achar homeassistant.local: a pessoa cola o endereço e o Solar entrega à central.
 soAdmin('integracoes:volta-do-login', comErro(async (_e, endereco) => {
   const caminho = fluxos.caminhoDaVolta(endereco);
-  if (!caminho) throw new Error('Esse não é o endereço da volta do login. Ele começa com http://homeassistant.local:8123/api/webhook/.');
+  if (!caminho) throw new Error(t('Esse não é o endereço da volta do login. Ele começa com http://homeassistant.local:8123/api/webhook/.'));
   const r = await fetch(lerConfig().haUrl + caminho, { signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`A central não aceitou a volta do login (${r.status}). Comece de novo.`);
+  if (!r.ok) throw new Error(t('A central não aceitou a volta do login ({status}). Comece de novo.', { status: r.status }));
   return { ok: true };
 }));
 // Login no site da marca numa janela do Solar. A Xiaomi devolve o navegador para http://homeassistant.local:8123
@@ -1574,14 +1610,14 @@ soAdmin('integracoes:volta-do-login', comErro(async (_e, endereco) => {
 // Fecha sozinha quando a central recebe a volta do login.
 let janelaDeLogin = null;
 soAdmin('integracoes:entrar', comErro(async (_e, url) => {
-  if (!/^https:\/\//.test(String(url || ''))) throw new Error('Endereço de login estranho.');
+  if (!/^https:\/\//.test(String(url || ''))) throw new Error(t('Endereço de login estranho.'));
   const centralUrl = lerConfig().haUrl;
   janelaDeLogin?.close();
   const sessao = session.fromPartition('login-de-marca');
   sessao.webRequest.onBeforeRequest({ urls: ['http://homeassistant.local:8123/*', 'http://homeassistant:8123/*'] }, (d, cb) => {
     cb({ redirectURL: d.url.replace(/^http:\/\/homeassistant(\.local)?:8123/, centralUrl) });
   });
-  const j = new BrowserWindow({ width: 520, height: 760, parent: janela || undefined, title: 'Entrar', autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences: { partition: 'login-de-marca', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const j = new BrowserWindow({ width: 520, height: 760, parent: janela || undefined, title: t('Entrar'), autoHideMenuBar: true, backgroundColor: '#ffffff', webPreferences: { partition: 'login-de-marca', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   janelaDeLogin = j;
   j.on('closed', () => {
     if (janelaDeLogin === j) janelaDeLogin = null;
@@ -1604,7 +1640,7 @@ soAdmin('integracoes:fluxo:continuar', comErro(async (_e, fluxo, dados) => {
 // Procurar mudanças: relê os aparelhos na marca e diz o que entrou, mudou de nome ou saiu desde a última busca.
 let procurando = false;
 soAdmin('integracoes:atualizar', comErro(async () => {
-  if (procurando) return { ok: false, mensagem: 'Já estou procurando. Espere terminar.' };
+  if (procurando) return { ok: false, mensagem: t('Já estou procurando. Espere terminar.') };
   procurando = true;
   try {
     const { c, url, token } = await acessoAdmin();
@@ -1621,9 +1657,9 @@ soAdmin('integracoes:atualizar', comErro(async () => {
 // Começar a Tuya: instala o componente (a central reinicia na primeira vez) e abre o fluxo.
 soAdmin('integracoes:tuya:comecar', comErro(async () => {
   const { c } = await acessoAdmin();
-  const mudou = await integ.garantirComponente(c.destino, 'xtend_tuya', (t) => enviar('integracao:andamento', t.trim()));
+  const mudou = await integ.garantirComponente(c.destino, 'xtend_tuya', (item) => enviar('integracao:andamento', item.trim()));
   if (mudou) {
-    enviar('integracao:andamento', 'Reiniciando a central para carregar a Tuya (cerca de 1 minuto)...');
+    enviar('integracao:andamento', t('Reiniciando a central para carregar a Tuya (cerca de 1 minuto)...'));
     central.desconectar();
     await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
   }
@@ -1640,16 +1676,16 @@ soAdmin('integracoes:tuya:comecar', comErro(async () => {
         if (r.ok) return { ok: true, ...fluxo, qr: r.qr };
         // O guardado não serviu (trocou de conta?): fluxo novo, a pessoa digita.
         await integ.cancelarFluxo(url, token, fluxo.fluxo);
-        return { ok: true, ...(await integ.tuyaComecar(url, token)), aviso: 'O código de usuário guardado não funcionou; cole o código do app.' };
+        return { ok: true, ...(await integ.tuyaComecar(url, token)), aviso: t('O código de usuário guardado não funcionou; cole o código do app.') };
       }
       return { ok: true, ...fluxo };
     } catch (e) {
       ultimo = e;
-      if (/já está conectada/.test(e.message)) throw e;
+      if (e.jaConectada) throw e;
       await espera(5000);
     }
   }
-  throw ultimo || new Error('A central não respondeu.');
+  throw ultimo || new Error(t('A central não respondeu.'));
 }));
 soAdmin('integracoes:tuya:codigo', comErro(async (_e, fluxo, codigo) => {
   const { c, url, token } = await acessoAdmin();
@@ -1684,13 +1720,13 @@ soAdmin('integracoes:bambu:procurar', comErro(async () => {
 soAdmin('integracoes:bambu:conectar', comErro(async (_e, pedido) => {
   integ.dadosDaBambu(pedido); // confere antes de reiniciar qualquer coisa
   const { c } = await acessoAdmin();
-  const mudou = await integ.garantirComponente(c.destino, 'bambu_lab', (t) => enviar('integracao:andamento', t.trim()));
+  const mudou = await integ.garantirComponente(c.destino, 'bambu_lab', (item) => enviar('integracao:andamento', item.trim()));
   if (mudou) {
-    enviar('integracao:andamento', 'Reiniciando a central para carregar as impressoras Bambu Lab (cerca de 1 minuto)...');
+    enviar('integracao:andamento', t('Reiniciando a central para carregar as impressoras Bambu Lab (cerca de 1 minuto)...'));
     central.desconectar();
     await pilha.acao(c.destino, 'reiniciar', 'homeassistant');
   }
-  enviar('integracao:andamento', 'Conectando na impressora...');
+  enviar('integracao:andamento', t('Conectando na impressora...'));
   let ultimo = null;
   for (let i = 0; i < 60; i++) {
     try {
@@ -1707,7 +1743,7 @@ soAdmin('integracoes:bambu:conectar', comErro(async (_e, pedido) => {
       await espera(5000);
     }
   }
-  throw ultimo || new Error('A central não respondeu.');
+  throw ultimo || new Error(t('A central não respondeu.'));
 }));
 soAdmin('integracoes:tuya:lido', comErro(async (_e, fluxo) => ({ ok: true, lido: await integ.tuyaLido(fluxo) })));
 soAdmin('integracoes:desconectar', comErro(async (_e, id) => {
@@ -1715,7 +1751,7 @@ soAdmin('integracoes:desconectar', comErro(async (_e, id) => {
   // Só entradas das integrações que o Solar cuida.
   const outras = fluxos.conexoes(await integ.api(url, token, 'config/config_entries/entry').catch(() => [])).map((c) => ({ entry_id: c.id }));
   const minhas = [...(await integ.entradas(url, token, 'xtend_tuya')), ...(await integ.bambuImpressoras(url, token).catch(() => [])), ...(await integ.xiaomiContas(url, token).catch(() => [])), ...outras];
-  if (!minhas.some((e) => e.entry_id === id)) throw new Error('Essa conexão é da própria central e fica.');
+  if (!minhas.some((e) => e.entry_id === id)) throw new Error(t('Essa conexão é da própria central e fica.'));
   await integ.removerEntrada(url, token, id);
   central.desconectar(); // a tela Casa relê sem os aparelhos
   return { ok: true };
@@ -1738,9 +1774,9 @@ soAdmin('permissoes:salvar', async (_e, novas) => {
     if (casa.some((m) => antes[m.perfil]?.soRedeDeCasa !== depois[m.perfil]?.soRedeDeCasa)) {
       const r = await salvarMoradoresCasa(casa.map((m) => ({ id: m.id, nome: m.nome })));
       moradoresCache = null;
-      return { ok: r.ok, mensagem: `Permissões salvas. ${r.mensagem}` };
+      return { ok: r.ok, mensagem: t('Permissões salvas. {mensagem}', { mensagem: r.mensagem }) };
     }
-    return { ok: true, mensagem: 'Permissões salvas.' };
+    return { ok: true, mensagem: t('Permissões salvas.') };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1764,7 +1800,7 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
       salvarConfig({ casa: dados.casa, assistente: dados.assistente });
     }
     const m = moradoresCache.find((x) => x.ha_user_id === quem.id) || moradoresCache.find((x) => (x.usuario_ha || '').toLowerCase() === login);
-    if (!m && !quem.is_admin) throw new Error('Este login não é de nenhum morador da casa.');
+    if (!m && !quem.is_admin) throw new Error(t('Este login não é de nenhum morador da casa.'));
     const perfil = m?.perfil || 'admin';
     const sessao = { moradorId: m?.id || '', nome: m?.nome || quem.name, perfil };
     salvarConfig({ sessao });
@@ -1786,13 +1822,13 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
 async function entrarPeloCelular(usuario, senha) {
   const c = lerConfig();
   const login = String(usuario || '').trim().toLowerCase();
-  if (!login || !senha) throw new Error('Preencha o usuário e a senha.');
+  if (!login || !senha) throw new Error(t('Preencha o usuário e a senha.'));
   const tokens = await entrarComSenha(c.haUrl, login, String(senha));
   try {
     const quem = await comWebSocket(c.haUrl, tokens.access_token, (ws) => ws({ type: 'auth/current_user' }));
     moradoresCache = await lerMoradores(c.destino);
     const m = moradoresCache.find((x) => x.ha_user_id === quem.id) || moradoresCache.find((x) => (x.usuario_ha || '').toLowerCase() === login);
-    if (!m) throw new Error('Este login não é de nenhum morador da casa.');
+    if (!m) throw new Error(t('Este login não é de nenhum morador da casa.'));
     return { moradorId: m.id, nome: m.nome, perfil: m.perfil };
   } finally {
     fetch(`${c.haUrl}/auth/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.refresh_token }) }).catch(() => {});
@@ -1830,14 +1866,14 @@ ipcMain.handle('avisos:ler', async () => {
 ipcMain.handle('avisos:responder', async (_e, id, valor) => {
   const s = sessaoAtual();
   const i = quadro.pegar(`pergunta:${id}`);
-  if (!i || !(await quemVeAgora())(i, s)) return { ok: false, ja: true, mensagem: 'Essa pergunta já foi respondida.' };
-  if (!i.opcoes.some((o) => o.valor === valor)) return { ok: false, mensagem: 'Essa resposta não é uma das opções.' };
+  if (!i || !(await quemVeAgora())(i, s)) return { ok: false, ja: true, mensagem: t('Essa pergunta já foi respondida.') };
+  if (!i.opcoes.some((o) => o.valor === valor)) return { ok: false, mensagem: t('Essa resposta não é uma das opções.') };
   try {
-    const r = await central.chamarScript('solar_responder', { pergunta: i.id, resposta: valor, origem: s?.painelId ? `no painel ${s.nome}` : 'no celular', quem: s?.painelId ? '' : s?.nome || '' });
-    if (r.ok === false) return { ok: false, ja: true, mensagem: 'Essa pergunta já tinha sido respondida (pelo Telegram ou outro celular).' };
+    const r = await central.chamarScript('solar_responder', { pergunta: i.id, resposta: valor, origem: s?.painelId ? t('no painel {nome}', { nome: s.nome }) : t('no celular'), quem: s?.painelId ? '' : s?.nome || '' });
+    if (r.ok === false) return { ok: false, ja: true, mensagem: t('Essa pergunta já tinha sido respondida (pelo Telegram ou outro celular).') };
     return { ok: true };
   } catch (e) {
-    return { ok: false, mensagem: `A central não respondeu: ${e.message}` };
+    return { ok: false, mensagem: t('A central não respondeu: {erro}', { erro: e.message }) };
   }
 });
 
@@ -1946,10 +1982,10 @@ soAdmin('paineis:ler', async () => {
   };
 });
 soAdmin('paineis:codigo', async (_e, { nome, perfil } = {}) => {
-  if (peloCelular()) throw new Error('Isso se faz no computador.');
+  if (peloCelular()) throw new Error(t('Isso se faz no computador.'));
   const limpo = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-  if (!limpo) return { ok: false, mensagem: 'Dê um nome ao painel (por exemplo, Sala).' };
-  if (!(await perfisDoPainel()).some((p) => p.id === perfil)) return { ok: false, mensagem: 'Escolha o perfil do painel.' };
+  if (!limpo) return { ok: false, mensagem: t('Dê um nome ao painel (por exemplo, Sala).') };
+  if (!(await perfisDoPainel()).some((p) => p.id === perfil)) return { ok: false, mensagem: t('Escolha o perfil do painel.') };
   const codigo = gerarCodigo();
   const expira = Date.now() + MINUTOS_DO_CODIGO * 60e3;
   salvarConfig({ codigosDePainel: [...codigosValidos(), { resumo: resumoDoCodigo(codigo), nome: limpo, perfil, expira }] });
@@ -1957,15 +1993,15 @@ soAdmin('paineis:codigo', async (_e, { nome, perfil } = {}) => {
 });
 soAdmin('paineis:tirar', async (_e, id) => {
   const { [id]: saiu, ...ficam } = paineisDaCasa();
-  if (!saiu) return { ok: false, mensagem: 'Esse painel já tinha saído.' };
+  if (!saiu) return { ok: false, mensagem: t('Esse painel já tinha saído.') };
   salvarConfig({ paineisDaCasa: ficam });
   painel?.esquecer((s) => s.painelId === id);
-  return { ok: true, mensagem: `${saiu.nome} saiu: o celular volta para a tela de entrar.` };
+  return { ok: true, mensagem: t('{nome} saiu: o celular volta para a tela de entrar.', { nome: saiu.nome }) };
 });
 async function entrarComoPainel(codigo) {
   const resumo = resumoDoCodigo(codigo);
   const c = codigosValidos().find((x) => x.resumo === resumo);
-  if (!c) throw new Error('Código errado ou vencido. Peça outro a um administrador (Meu perfil, no Solar do computador).');
+  if (!c) throw new Error(t('Código errado ou vencido. Peça outro a um administrador (Meu perfil, no Solar do computador).'));
   const id = crypto.randomUUID();
   salvarConfig({ codigosDePainel: codigosValidos().filter((x) => x.resumo !== resumo), paineisDaCasa: { ...paineisDaCasa(), [id]: { nome: c.nome, perfil: c.perfil, em: new Date().toISOString() } } });
   return { painelId: id, moradorId: '', nome: c.nome, perfil: c.perfil };
@@ -1994,7 +2030,7 @@ async function ligarPainel() {
         versao: app.getVersion(),
         plataforma: 'celular',
         celular: true,
-        config: { instalado: true, casa: k.casa, assistente: k.assistente, destino: { tipo: 'celular' }, sessao, fundos: quem && k.fundos?.[quem] ? { [quem]: k.fundos[quem] } : {} },
+        config: { instalado: true, casa: k.casa, assistente: k.assistente, destino: { tipo: 'celular' }, sessao, fundos: quem && k.fundos?.[quem] ? { [quem]: k.fundos[quem] } : {}, idioma: idiomaEscolhido(k, sessao) },
       };
     },
     registrar: (...a) => console.log(...a),
@@ -2068,18 +2104,18 @@ ipcMain.handle('painel:ler', async () => {
   };
 });
 soAdmin('painel:ligar', async (_e, ligar) => {
-  if (peloCelular()) throw new Error('Isso se faz no computador.');
+  if (peloCelular()) throw new Error(t('Isso se faz no computador.'));
   salvarConfig({ painel: { ...lerConfig().painel, ligado: Boolean(ligar) } });
   if (!ligar) {
     await desligarPainel();
     salvarConfig({ celulares: {}, paineisDaCasa: {} }); // desligar tira todos os celulares: ligar de novo pede o login outra vez
-    return { ok: true, mensagem: 'Painel do celular desligado; os celulares saíram.' };
+    return { ok: true, mensagem: t('Painel do celular desligado; os celulares saíram.') };
   }
   salvarConfig({ painel: { ...lerConfig().painel, firewallRecusado: false } }); // pedido de quem clicou: pergunta de novo
   await ligarPainel();
   const firewall = await liberarPainelNoFirewall();
-  if (firewall === 'recusada') return { ok: true, mensagem: 'Painel do celular ligado, mas sem a permissão do Windows o celular pode não achar o Solar.' };
-  return { ok: true, mensagem: 'Painel do celular ligado.' };
+  if (firewall === 'recusada') return { ok: true, mensagem: t('Painel do celular ligado, mas sem a permissão do Windows o celular pode não achar o Solar.') };
+  return { ok: true, mensagem: t('Painel do celular ligado.') };
 });
 
 ipcMain.handle('sessao:sair', () => {
@@ -2094,12 +2130,13 @@ ipcMain.handle('sessao:sair', () => {
   return true;
 });
 ipcMain.handle('vista:mostrar', async (_e, qual, limites) => mostrarVista(qual && (await souAdmin()) ? qual : null, limites));
-ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
+// A documentação no idioma de quem olha: index.html é a inglesa (a do GitHub Pages), pt.html e es.html as outras.
+ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), { en: 'index.html', pt: 'pt.html', es: 'es.html' }[idiomaAgora()])).href);
 ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 // Um streaming tocado no celular abre neste computador, se quem pediu é quem está nele e está mexendo nele agora
 // (sem a tela bloqueada e com o mouse ou o teclado usados nos últimos 5 min). Senão, o celular abre ele mesmo.
 ipcMain.handle('abrir:no-computador', (_e, url) => {
-  if (!/^https?:\/\//.test(String(url))) return { ok: false, mensagem: 'Endereço estranho.' };
+  if (!/^https?:\/\//.test(String(url))) return { ok: false, mensagem: t('Endereço estranho.') };
   const quem = sessaoAtual();
   const aqui = lerConfig().sessao;
   if (!quem || !aqui || aqui.moradorId !== quem.moradorId) return { ok: true, abriu: false };
@@ -2115,13 +2152,13 @@ ipcMain.handle('atualizacao:instalar', async () => {
 // Esquecer a casa neste computador (os contêineres e os dados no destino ficam).
 ipcMain.handle('casa:esquecer', async () => {
   const daRede = rede.ehRede(lerConfig()); // só desfaz a conexão deste computador: qualquer morador pode
-  if (!daRede && !(await souAdmin())) throw new Error('Só um administrador pode fazer isso.');
+  if (!daRede && !(await souAdmin())) throw new Error(t('Só um administrador pode fazer isso.'));
   const { response } = await dialog.showMessageBox(janela, {
     type: 'warning',
-    buttons: ['Cancelar', 'Esquecer'],
+    buttons: [t('Cancelar'), t('Esquecer')],
     defaultId: 0,
-    message: 'Esquecer esta casa neste computador?',
-    detail: daRede ? 'O Solar volta ao começo. Nada muda na casa.' : 'O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.',
+    message: t('Esquecer esta casa neste computador?'),
+    detail: daRede ? t('O Solar volta ao começo. Nada muda na casa.') : t('O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.'),
   });
   if (response !== 1) return false;
   clearInterval(acompanhando);
@@ -2145,11 +2182,11 @@ async function ligarCasa() {
   if (rede.ehRede(config)) return acompanharRede();
   enviar('casa:ligando', {});
   const r = await pilha.acao(config.destino, 'subir');
-  if (r.codigo !== 0) return enviar('casa:ligada', { erro: r.erro || r.saida || 'O Docker não respondeu.' });
+  if (r.codigo !== 0) return enviar('casa:ligada', { erro: r.erro || r.saida || t('O Docker não respondeu.') });
   const url = await acharUrl(config.destino, { minutos: 3 });
   if (url && url !== config.haUrl) salvarConfig({ haUrl: url });
   if (vista && vistaAtual === 'ha' && url) vista.webContents.loadURL(url);
-  enviar('casa:ligada', url ? {} : { erro: 'O Home Assistant não respondeu em 3 minutos (aba Status > Registro).' });
+  enviar('casa:ligada', url ? {} : { erro: t('O Home Assistant não respondeu em 3 minutos (aba Status > Registro).') });
   if (url) abrirParaRede();
   if (url) publicarDados().catch(() => {});
   if (url) vigiarPresenca(config);
@@ -2201,13 +2238,13 @@ async function atenderInstalador() {
   }
   const config = lerConfig();
   if (!config?.instalado) return;
-  const log = (t) => enviar('instalar:log', t);
+  const log = (item) => enviar('instalar:log', item);
   if (pedido === 'reparar' && !rede.ehRede(config)) {
-    enviar('casa:atualizando', { para: app.getVersion(), texto: 'Reparando a casa...' });
+    enviar('casa:atualizando', { para: app.getVersion(), texto: t('Reparando a casa...') });
     await pilha.instalar(config.destino, {}, log);
     enviar('casa:atualizada', {});
   } else if (pedido === 'zero') {
-    enviar('casa:atualizando', { para: app.getVersion(), texto: 'Apagando a casa para instalar do zero...' });
+    enviar('casa:atualizando', { para: app.getVersion(), texto: t('Apagando a casa para instalar do zero...') });
     if (!rede.ehRede(config)) await pilha.apagarCasa(config.destino, log);
     apagarConfig();
     await session.fromPartition('persist:casa').clearStorageData();

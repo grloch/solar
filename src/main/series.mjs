@@ -1,3 +1,4 @@
+import { t, localAgora } from './traduzir.mjs';
 // Séries da página Lazer (do mordomo, camera-relay/series.mjs): as séries que cada morador acompanha, com o próximo
 // episódio, o contexto (em exibição, estreia, renovada, terminou...), onde assistir no Brasil e as novidades
 // (temporada nova com data, renovação); e os filmes em cartaz no Brasil. Dados do TMDB, com o token de cada um
@@ -28,41 +29,42 @@ const COSTUME_UTC = [
 ];
 
 const diaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dataBr = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}${iso.slice(0, 4) === diaLocal().slice(0, 4) ? '' : `/${iso.slice(0, 4)}`}` : '?');
+// A data no jeito do idioma de quem pediu (o ano só quando não é o deste ano).
+const dataBr = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(localAgora(), { day: '2-digit', month: '2-digit', ...(iso.slice(0, 4) === diaLocal().slice(0, 4) ? {} : { year: 'numeric' }) }) : '?');
 const horaLocal = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 export const horaTxt = (e) => {
   if (!e?.hora) return '';
   const [h, m] = e.hora.split(':');
-  return ` às ${e.aprox ? '~' : ''}${Number(h)}h${m === '00' ? '' : m}`;
+  return t(' às {hora}', { hora: `${e.aprox ? '~' : ''}${Number(h)}h${m === '00' ? '' : m}` });
 };
 
 async function tmdb(token, caminho) {
   // A "API Key" curta vai na URL; o token longo, no cabeçalho.
   const curta = /^[0-9a-f]{32}$/i.test(token);
-  const url = `${API}${caminho}${caminho.includes('?') ? '&' : '?'}language=pt-BR${curta ? `&api_key=${token}` : ''}`;
+  const url = `${API}${caminho}${caminho.includes('?') ? '&' : '?'}language=${localAgora()}${curta ? `&api_key=${token}` : ''}`;
   const r = await fetch(url, { headers: { ...(curta ? {} : { Authorization: `Bearer ${token}` }), Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
-  if (r.status === 401) throw new Error('o TMDB recusou o token (confira em Meu perfil)');
-  if (!r.ok) throw new Error(`o TMDB respondeu ${r.status}`);
+  if (r.status === 401) throw new Error(t('o TMDB recusou o token (confira em Meu perfil)'));
+  if (!r.ok) throw new Error(t('o TMDB respondeu {status}', { status: r.status }));
   return r.json();
 }
 
 const episodio = (e) => (e?.air_date ? { data: e.air_date, temporada: e.season_number, episodio: e.episode_number, titulo: e.name || null } : null);
 
 // O que importa de uma série para comparar e mostrar.
-export function retrato(t) {
-  const temporadas = (t.seasons ?? []).filter((s) => s.season_number > 0); // a 0 é a de especiais
+export function retrato(item) {
+  const temporadas = (item.seasons ?? []).filter((s) => s.season_number > 0); // a 0 é a de especiais
   return {
-    nome: t.name,
-    status: t.status, // Returning Series, Ended, Canceled, In Production, Planned
-    poster: t.poster_path ?? null,
-    sinopse: t.overview || null,
-    linkTmdb: t['watch/providers']?.results?.BR?.link ?? null,
-    ano: (t.first_air_date ?? '').slice(0, 4) || null,
-    onde: (t['watch/providers']?.results?.BR?.flatrate ?? []).map((p) => p.provider_name),
+    nome: item.name,
+    status: item.status, // Returning Series, Ended, Canceled, In Production, Planned
+    poster: item.poster_path ?? null,
+    sinopse: item.overview || null,
+    linkTmdb: item['watch/providers']?.results?.BR?.link ?? null,
+    ano: (item.first_air_date ?? '').slice(0, 4) || null,
+    onde: (item['watch/providers']?.results?.BR?.flatrate ?? []).map((p) => p.provider_name),
     temporadas: temporadas.length,
     temps: temporadas.map((s) => ({ numero: s.season_number, data: s.air_date || null, episodios: s.episode_count || null })),
-    proximo: episodio(t.next_episode_to_air),
-    ultimo: episodio(t.last_episode_to_air),
+    proximo: episodio(item.next_episode_to_air),
+    ultimo: episodio(item.last_episode_to_air),
     em: Date.now(),
   };
 }
@@ -71,33 +73,33 @@ export function retrato(t) {
 export function contexto(e, hoje = diaLocal()) {
   const temps = e.temps ?? [];
   const n = e.temporadas ?? temps.length;
-  const plural = (k) => `${k} temporada${k === 1 ? '' : 's'}`;
-  if (e.status === 'Canceled') return { tipo: 'cancelada', texto: `Cancelada após ${plural(n)}` };
-  if (e.status === 'Ended') return { tipo: 'terminou', texto: `Terminou · ${plural(n)}` };
+  const plural = (k) => (k === 1 ? t('1 temporada') : t('{k} temporadas', { k }));
+  if (e.status === 'Canceled') return { tipo: 'cancelada', texto: t('Cancelada após {temporadas}', { temporadas: plural(n) }) };
+  if (e.status === 'Ended') return { tipo: 'terminou', texto: t('Terminou · {temporadas}', { temporadas: plural(n) }) };
   const p = e.proximo;
   if (p) {
-    if (p.episodio === 1) return { tipo: 'estreia', texto: `Temporada ${p.temporada} estreia em ${dataBr(p.data)}` };
+    if (p.episodio === 1) return { tipo: 'estreia', texto: t('Temporada {temporada} estreia em {data}', { temporada: p.temporada, data: dataBr(p.data) }) };
     const total = temps.find((s) => s.numero === p.temporada)?.episodios;
     const final = total && p.episodio === total;
-    return { tipo: 'exibindo', texto: final ? `Temporada ${p.temporada}: vem o final da temporada` : `Temporada ${p.temporada} em exibição · episódio ${p.episodio}${total ? ` de ${total}` : ''}` };
+    return { tipo: 'exibindo', texto: final ? t('Temporada {temporada}: vem o final da temporada', { temporada: p.temporada }) : total ? t('Temporada {temporada} em exibição · episódio {episodio} de {total}', { temporada: p.temporada, episodio: p.episodio, total }) : t('Temporada {temporada} em exibição · episódio {episodio}', { temporada: p.temporada, episodio: p.episodio }) };
   }
   const ultima = e.ultimo?.temporada ?? 0;
   const futura = temps.filter((s) => s.numero > ultima).sort((a, b) => a.numero - b.numero)[0];
   if (futura) {
-    if (futura.data && futura.data >= hoje) return { tipo: 'estreia', texto: `Temporada ${futura.numero} estreia em ${dataBr(futura.data)}` };
-    return { tipo: 'confirmada', texto: `Temporada ${futura.numero} confirmada, ainda sem data` };
+    if (futura.data && futura.data >= hoje) return { tipo: 'estreia', texto: t('Temporada {numero} estreia em {data}', { numero: futura.numero, data: dataBr(futura.data) }) };
+    return { tipo: 'confirmada', texto: t('Temporada {numero} confirmada, ainda sem data', { numero: futura.numero }) };
   }
-  if (e.status === 'In Production') return { tipo: 'producao', texto: `Temporada ${ultima + 1} em produção` };
-  if (e.status === 'Planned') return { tipo: 'confirmada', texto: 'Anunciada, ainda sem data' };
-  return { tipo: 'aguardando', texto: ultima ? `Temporada ${ultima} terminou · aguardando renovação` : 'Aguardando notícias' };
+  if (e.status === 'In Production') return { tipo: 'producao', texto: t('Temporada {numero} em produção', { numero: ultima + 1 }) };
+  if (e.status === 'Planned') return { tipo: 'confirmada', texto: t('Anunciada, ainda sem data') };
+  return { tipo: 'aguardando', texto: ultima ? t('Temporada {ultima} terminou · aguardando renovação', { ultima }) : t('Aguardando notícias') };
 }
 
 // Novidades entre a leitura anterior e a nova (só estreia de temporada e renovação).
 export function comparar(antes, agora) {
   if (!antes) return []; // primeira leitura: só guarda
   const p = agora.proximo;
-  if (p && p.episodio === 1 && (antes.proximo?.temporada !== p.temporada || antes.proximo?.data !== p.data)) return [`${agora.nome}: temporada ${p.temporada} estreia em ${dataBr(p.data)}${horaTxt(p)}`];
-  if (agora.temporadas > antes.temporadas) return [`${agora.nome} renovada: vem a temporada ${agora.temporadas}${p ? ` (${dataBr(p.data)})` : ', ainda sem data'}`];
+  if (p && p.episodio === 1 && (antes.proximo?.temporada !== p.temporada || antes.proximo?.data !== p.data)) return [t('{nome}: temporada {temporada} estreia em {data}{hora}', { nome: agora.nome, temporada: p.temporada, data: dataBr(p.data), hora: horaTxt(p) })];
+  if (agora.temporadas > antes.temporadas) return [p ? t('{nome} renovada: vem a temporada {temporada} ({data})', { nome: agora.nome, temporada: agora.temporadas, data: dataBr(p.data) }) : t('{nome} renovada: vem a temporada {temporada}, ainda sem data', { nome: agora.nome, temporada: agora.temporadas })];
   return [];
 }
 
@@ -108,7 +110,7 @@ async function comHora(r, id, ext, tvmazeIds) {
     const tvmaze = async (caminho) => {
       const res = await fetch(`https://api.tvmaze.com${caminho}`, { signal: AbortSignal.timeout(15_000) });
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`TVmaze ${res.status}`);
+      if (!res.ok) throw new Error(t('TVmaze {status}', { status: res.status }));
       return res.json();
     };
     if (tvmazeIds[id] === undefined) {
@@ -172,9 +174,9 @@ async function lerCartaz(token) {
 }
 
 async function lerUma(token, d, id) {
-  const t = await tmdb(token, `/tv/${id}?append_to_response=watch/providers,external_ids`);
-  const agora = retrato(t);
-  await comHora(agora, id, t.external_ids, d.tvmaze);
+  const item = await tmdb(token, `/tv/${id}?append_to_response=watch/providers,external_ids`);
+  const agora = retrato(item);
+  await comHora(agora, id, item.external_ids, d.tvmaze);
   for (const texto of comparar(d.estado[id], agora)) d.novidades.unshift({ id, nome: agora.nome, texto, em: Date.now() });
   d.novidades = d.novidades.slice(0, NOVIDADES_MAX);
   d.estado[id] = agora;
@@ -191,7 +193,7 @@ export async function atualizar(token, d, { forcar = false } = {}) {
     }
     for (const s of d.series) if (forcar || !d.estado[s.id] || Date.now() - d.estado[s.id].em > RENOVA_MS) await lerUma(token, d, s.id);
   } catch (e) {
-    erro = e.name === 'TimeoutError' ? 'o TMDB não respondeu a tempo' : String(e.message || e).replace(/api_key=\w+/g, '');
+    erro = e.name === 'TimeoutError' ? t('o TMDB não respondeu a tempo') : String(e.message || e).replace(/api_key=\w+/g, '');
   }
   return { dados: d, erro };
 }
@@ -224,14 +226,14 @@ export function paraTela(d, erro) {
 // Procurar uma série pelo nome (para escolher na tela).
 export async function procurar(token, nome) {
   const r = await tmdb(token, `/search/tv?query=${encodeURIComponent(String(nome || '').trim())}`);
-  return (r.results ?? []).slice(0, 8).map((t) => ({ id: t.id, nome: t.name, ano: (t.first_air_date ?? '').slice(0, 4) || null, poster: t.poster_path ?? null, sinopse: t.overview || null }));
+  return (r.results ?? []).slice(0, 8).map((item) => ({ id: item.id, nome: item.name, ano: (item.first_air_date ?? '').slice(0, 4) || null, poster: item.poster_path ?? null, sinopse: item.overview || null }));
 }
 
 export const comSerie = (d, s) => {
   d = { ...vazio(), ...d };
   const id = Number(s?.id);
-  if (!Number.isInteger(id) || id <= 0) throw new Error('Série desconhecida.');
-  if (d.series.some((x) => x.id === id)) throw new Error(`${s.nome || 'Essa série'} já está na lista.`);
+  if (!Number.isInteger(id) || id <= 0) throw new Error(t('Série desconhecida.'));
+  if (d.series.some((x) => x.id === id)) throw new Error(s.nome ? t('{nome} já está na lista.', { nome: s.nome }) : t('Essa série já está na lista.'));
   return { ...d, series: [...d.series, { id, nome: String(s.nome || '').slice(0, 120) }] };
 };
 export const semSerie = (d, id) => {

@@ -6,13 +6,14 @@
 // Letra pelo lrclib.net (grátis, sem conta): vai só a música, o artista, o álbum e a duração.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { t, nt } from './traduzir.mjs';
 
 export const PORTA_DA_VOLTA = 8135;
 export const CAMINHO_DA_VOLTA = '/spotify';
 // user-read-recently-played: sem nada carregado, o play começa a última coisa ouvida (ver comecar).
 const ESCOPOS = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-read-recently-played';
 export const FALTA_PERMISSAO = 'user-read-recently-played';
-const RELIGAR = 'Para começar a última música, o Spotify pede uma permissão nova: em Meu perfil, no computador, clique em Ligar de novo.';
+const RELIGAR = nt('Para começar a última música, o Spotify pede uma permissão nova: em Meu perfil, no computador, clique em Ligar de novo.');
 const CONTAS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
 const LOGIN_MS = 5 * 60e3;
@@ -42,24 +43,24 @@ export function entrar({ clientId, abrir, buscar = fetch }) {
       const u = new URL(req.url, volta);
       if (u.pathname !== CAMINHO_DA_VOLTA) return res.writeHead(404).end();
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      if (u.searchParams.get('state') !== estado) return res.end(pagina('Este link de login não é mais válido. Tente de novo pelo Solar.'));
+      if (u.searchParams.get('state') !== estado) return res.end(pagina(t('Este link de login não é mais válido. Tente de novo pelo Solar.')));
       const codigo = u.searchParams.get('code');
       if (!codigo) {
-        res.end(pagina('O Spotify não foi ligado. Pode fechar esta página.'));
-        return fim(new Error(u.searchParams.get('error') === 'access_denied' ? 'O acesso não foi autorizado no Spotify.' : 'O Spotify não devolveu o login.'));
+        res.end(pagina(t('O Spotify não foi ligado. Pode fechar esta página.')));
+        return fim(new Error(u.searchParams.get('error') === 'access_denied' ? t('O acesso não foi autorizado no Spotify.') : t('O Spotify não devolveu o login.')));
       }
       try {
-        const t = await token({ grant_type: 'authorization_code', code: codigo, redirect_uri: volta, client_id: clientId, code_verifier: verificador }, buscar);
-        const eu = await pedir(t.access_token, 'GET', '/me', null, buscar).catch(() => null);
-        res.end(pagina('Spotify ligado ao Solar. Pode fechar esta página.'));
-        fim(null, { refresh: t.refresh_token, nome: eu?.display_name || eu?.id || '', escopos: String(t.scope || ESCOPOS) });
+        const item = await token({ grant_type: 'authorization_code', code: codigo, redirect_uri: volta, client_id: clientId, code_verifier: verificador }, buscar);
+        const eu = await pedir(item.access_token, 'GET', '/me', null, buscar).catch(() => null);
+        res.end(pagina(t('Spotify ligado ao Solar. Pode fechar esta página.')));
+        fim(null, { refresh: item.refresh_token, nome: eu?.display_name || eu?.id || '', escopos: String(item.scope || ESCOPOS) });
       } catch (e) {
-        res.end(pagina('Não deu para ligar o Spotify. Volte ao Solar e tente de novo.'));
+        res.end(pagina(t('Não deu para ligar o Spotify. Volte ao Solar e tente de novo.')));
         fim(e);
       }
     });
-    const prazo = setTimeout(() => fim(new Error('O login do Spotify não terminou a tempo.')), LOGIN_MS);
-    servidor.on('error', (e) => fim(e.code === 'EADDRINUSE' ? new Error(`A porta ${PORTA_DA_VOLTA} está ocupada por outro programa.`) : e));
+    const prazo = setTimeout(() => fim(new Error(t('O login do Spotify não terminou a tempo.'))), LOGIN_MS);
+    servidor.on('error', (e) => fim(e.code === 'EADDRINUSE' ? new Error(t('A porta {PORTA_DA_VOLTA} está ocupada por outro programa.', { PORTA_DA_VOLTA })) : e));
     servidor.listen(PORTA_DA_VOLTA, '127.0.0.1', () => {
       const q = new URLSearchParams({ client_id: clientId, response_type: 'code', redirect_uri: volta, code_challenge_method: 'S256', code_challenge: desafio, state: estado, scope: ESCOPOS });
       abrir(`${CONTAS}/authorize?${q}`);
@@ -71,7 +72,7 @@ async function token(corpo, buscar) {
   const r = await buscar(`${CONTAS}/api/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(corpo).toString(), signal: AbortSignal.timeout(15e3) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const e = new Error(d.error === 'invalid_grant' ? 'O Spotify desligou esta conta do Solar.' : `O Spotify recusou o login (${r.status}).`);
+    const e = new Error(d.error === 'invalid_grant' ? t('O Spotify desligou esta conta do Solar.') : t('O Spotify recusou o login ({status}).', { status: r.status }));
     e.contaCaiu = d.error === 'invalid_grant' || d.error === 'invalid_client';
     throw e;
   }
@@ -95,10 +96,10 @@ async function pedir(acesso, metodo, caminho, corpo, buscar) {
   if (r.ok) return d;
   const motivo = d?.error?.reason;
   const e = new Error(
-    motivo === 'PREMIUM_REQUIRED' || r.status === 403 && /premium/i.test(d?.error?.message || '') ? 'Controlar o Spotify pelo Solar pede o Spotify Premium.'
-      : motivo === 'NO_ACTIVE_DEVICE' || r.status === 404 ? 'Nenhum aparelho com o Spotify aberto. Abra o Spotify em algum aparelho, ou escolha onde tocar.'
-        : r.status === 429 ? 'O Spotify pediu um tempo. Tente de novo em instantes.'
-          : `O Spotify não respondeu como esperado (${r.status}).`,
+    motivo === 'PREMIUM_REQUIRED' || r.status === 403 && /premium/i.test(d?.error?.message || '') ? t('Controlar o Spotify pelo Solar pede o Spotify Premium.')
+      : motivo === 'NO_ACTIVE_DEVICE' || r.status === 404 ? t('Nenhum aparelho com o Spotify aberto. Abra o Spotify em algum aparelho, ou escolha onde tocar.')
+        : r.status === 429 ? t('O Spotify pediu um tempo. Tente de novo em instantes.')
+          : t('O Spotify não respondeu como esperado ({status}).', { status: r.status }),
   );
   e.status = r.status;
   throw e;
@@ -130,7 +131,7 @@ export function resumir(d, agora = Date.now()) {
 export function pedidoDe(acao, valor) {
   const num = (v, min, max) => {
     const n = Math.round(Number(v));
-    if (!Number.isFinite(n) || n < min || n > max) throw new Error('Valor fora do esperado.');
+    if (!Number.isFinite(n) || n < min || n > max) throw new Error(t('Valor fora do esperado.'));
     return n;
   };
   switch (acao) {
@@ -142,13 +143,13 @@ export function pedidoDe(acao, valor) {
     case 'pular': return ['PUT', `/me/player/seek?position_ms=${num(valor, 0, 24 * 3600e3)}`];
     case 'aleatorio': return ['PUT', `/me/player/shuffle?state=${valor ? 'true' : 'false'}`];
     case 'repetir':
-      if (!['off', 'context', 'track'].includes(valor)) throw new Error('Valor fora do esperado.');
+      if (!['off', 'context', 'track'].includes(valor)) throw new Error(t('Valor fora do esperado.'));
       return ['PUT', `/me/player/repeat?state=${valor}`];
     case 'aparelho':
-      if (typeof valor !== 'string' || !/^[\w-]{1,100}$/.test(valor)) throw new Error('Aparelho desconhecido.');
+      if (typeof valor !== 'string' || !/^[\w-]{1,100}$/.test(valor)) throw new Error(t('Aparelho desconhecido.'));
       return ['PUT', '/me/player', { device_ids: [valor], play: true }];
     default:
-      throw new Error('Pedido desconhecido.');
+      throw new Error(t('Pedido desconhecido.'));
   }
 }
 
@@ -167,11 +168,11 @@ export function criarSpotify({ lerConta, gravarConta, clientId, buscar = fetch }
     const cid = conta.clientId || (await clientId()); // o token só se renova com o app que fez o login
     if (!cid) return null;
     try {
-      const t = await token({ grant_type: 'refresh_token', refresh_token: conta.refresh, client_id: cid }, buscar);
-      acessos.set(id, { acesso: t.access_token, ate: Date.now() + (Number(t.expires_in) || 3600) * 1000 });
+      const item = await token({ grant_type: 'refresh_token', refresh_token: conta.refresh, client_id: cid }, buscar);
+      acessos.set(id, { acesso: item.access_token, ate: Date.now() + (Number(item.expires_in) || 3600) * 1000 });
       // O Spotify às vezes troca o refresh token: o novo passa a ser o guardado.
-      if (t.refresh_token && t.refresh_token !== conta.refresh) await gravarConta(id, { ...conta, refresh: t.refresh_token });
-      return t.access_token;
+      if (item.refresh_token && item.refresh_token !== conta.refresh) await gravarConta(id, { ...conta, refresh: item.refresh_token });
+      return item.access_token;
     } catch (e) {
       if (e.contaCaiu) await gravarConta(id, null);
       throw e;
@@ -180,7 +181,7 @@ export function criarSpotify({ lerConta, gravarConta, clientId, buscar = fetch }
 
   async function chamar(id, metodo, caminho, corpo) {
     const acesso = await acessoDe(id);
-    if (!acesso) throw new Error('Spotify não ligado.');
+    if (!acesso) throw new Error(t('Spotify não ligado.'));
     try {
       return await pedir(acesso, metodo, caminho, corpo, buscar);
     } catch (e) {
@@ -201,7 +202,7 @@ export function criarSpotify({ lerConta, gravarConta, clientId, buscar = fetch }
       throw e;
     }
     const ultima = ouvidas?.items?.[0];
-    if (!ultima?.track?.uri) throw new Error('Nada tocado ainda nesta conta: escolha uma música no app do Spotify, e daí em diante o Solar continua.');
+    if (!ultima?.track?.uri) throw new Error(t('Nada tocado ainda nesta conta: escolha uma música no app do Spotify, e daí em diante o Solar continua.'));
     const ctx = ultima.context?.uri || '';
     const corpo = /^spotify:(playlist|album):/.test(ctx) ? { context_uri: ctx, offset: { uri: ultima.track.uri } }
       : /^spotify:(artist|show):/.test(ctx) ? { context_uri: ctx }

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { SEM_MENSAGEM, chamar, limparErro, ouvir, type Mensagem, type Resposta } from '../solar';
 import { LIGA_DESLIGA, PETS, ligado, type Comodo, type Item } from './aparelhos';
+import { t } from '../idioma';
 
 export interface Hora {
   quando: string;
@@ -80,7 +81,7 @@ class LojaCasa {
   foto = () => this.versao;
   mudou() {
     this.versao++;
-    this.telas.forEach((t) => t());
+    this.telas.forEach((item) => item());
   }
   avisar(texto = '', tipo = '') {
     this.msg = { texto, tipo };
@@ -138,7 +139,7 @@ class LojaCasa {
     this.itens = new Map(r.ok ? r.comodos.flatMap((c) => c.itens.map((i) => [i.id, i] as const)) : []);
     if (!r.ok) {
       Object.assign(this, { comodos: [], escondidos: [], admin: false, tempo: null, listas: 0 });
-      return this.avisar(this.ativa ? `${r.mensagem} Se a casa acabou de ligar, espere um pouco.` : '', 'aviso');
+      return this.avisar(this.ativa ? t('{mensagem} Se a casa acabou de ligar, espere um pouco.', { mensagem: r.mensagem }) : '', 'aviso');
     }
     this.escondidos = r.escondidos || [];
     this.listas = r.listas || 0;
@@ -178,7 +179,7 @@ class LojaCasa {
 
   async esconder(id: string, sim: boolean) {
     const r = await chamar('casa:esconder', id, sim).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
-    if (!r.ok) return this.avisar(`Não deu para ${sim ? 'esconder' : 'mostrar'}: ${r.mensagem}`, 'erro');
+    if (!r.ok) return this.avisar(sim ? t('Não deu para esconder: {mensagem}', { mensagem: r.mensagem }) : t('Não deu para mostrar: {mensagem}', { mensagem: r.mensagem }), 'erro');
     await this.carregar();
   }
 

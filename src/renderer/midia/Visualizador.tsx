@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { chamar, limparErro, ouvir, type Resposta } from '../solar';
+import { t } from '../idioma';
 
 // Os gráficos do som no Spotify do celular (veio do mordomo), no espírito dos players dos anos 2000. O Solar
 // "ouve" o som que sai nas caixas do computador da casa (src/main/espectro.cs) e manda ao celular, pelos avisos do
@@ -10,13 +11,13 @@ import { chamar, limparErro, ouvir, type Resposta } from '../solar';
 export type Estilo = 'barras' | 'led' | 'espelho' | 'espiral' | 'tunel' | 'explosao' | 'anel';
 export const ESTILOS: Estilo[] = ['barras', 'led', 'espelho', 'espiral', 'tunel', 'explosao', 'anel'];
 export const NOME_ESTILO: Record<Estilo, string> = {
-  barras: 'Barras',
+  barras: t('Barras'),
   led: 'LED',
-  espelho: 'Espelho',
-  espiral: 'Espiral',
-  tunel: 'Túnel',
-  explosao: 'Explosão',
-  anel: 'Anel',
+  espelho: t('Espelho'),
+  espiral: t('Espiral'),
+  tunel: t('Túnel'),
+  explosao: t('Explosão'),
+  anel: t('Anel'),
 };
 
 // A escolha de cada morador (no moradores.json, pelo perfil:preferencias): os gráficos ligados, o estilo e o protetor
@@ -38,7 +39,7 @@ export function useSomEscolhido() {
     const r = await chamar<RespostaDoSom>('perfil:preferencias', parte).catch((x): RespostaDoSom => ({ ok: false, mensagem: limparErro(x) }));
     if (!r.ok) {
       setSom(antes);
-      return r.mensagem || 'Não deu certo.';
+      return r.mensagem || t('Não deu certo.');
     }
     setSom((s) => ({ ...doSom(r), rede: s?.rede }));
     return null;
@@ -244,7 +245,7 @@ function barras({ ctx, w, h, nivel, topo }: Quadro) {
 
 // LED: colunas de quadradinhos do meio para cima (verde-limão) e para baixo (azul-claro,
 // mais curtas), com ondas finas passando por cima, puxadas pelo grave e pelo médio.
-function led({ ctx, w, h, nivel, t }: Quadro) {
+function led({ ctx, w, h, nivel, t: instante }: Quadro) {
   ctx.clearRect(0, 0, w, h);
   const colunas = 56;
   const { vao, larg } = largura(w, colunas, 3);
@@ -281,8 +282,8 @@ function led({ ctx, w, h, nivel, t }: Quadro) {
       const env = Math.sin(Math.PI * u); // as pontas ficam quietas
       const y =
         meio - h * 0.18 - l * 5 +
-        env * (Math.sin(u * 9 + t * 1.6 + l * 0.35) * h * 0.12 * (0.25 + grave) +
-          Math.sin(u * 23 - t * 2.4 + l * 0.6) * h * 0.05 * medio);
+        env * (Math.sin(u * 9 + instante * 1.6 + l * 0.35) * h * 0.12 * (0.25 + grave) +
+          Math.sin(u * 23 - instante * 2.4 + l * 0.6) * h * 0.05 * medio);
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
@@ -291,7 +292,7 @@ function led({ ctx, w, h, nivel, t }: Quadro) {
 }
 
 // Espelho: barras do meio para cima e para baixo, arco-íris de grave a agudo.
-function espelho({ ctx, w, h, nivel, topo, t }: Quadro) {
+function espelho({ ctx, w, h, nivel, topo, t: instante }: Quadro) {
   ctx.clearRect(0, 0, w, h);
   const { vao, larg } = largura(w, FAIXAS, 2);
   const meio = h / 2;
@@ -300,7 +301,7 @@ function espelho({ ctx, w, h, nivel, topo, t }: Quadro) {
     const x = f * (larg + vao);
     if (topo[f] < 0.02) continue; // parado: sem a linha no meio
     const a = nivel[f] * alto;
-    const matiz = (190 + (f / FAIXAS) * 170 + t * 20) % 360;
+    const matiz = (190 + (f / FAIXAS) * 170 + instante * 20) % 360;
     ctx.fillStyle = `hsl(${matiz}, 85%, 58%)`;
     ctx.fillRect(x, meio - a, larg, a * 2);
     ctx.fillStyle = `hsla(${matiz}, 90%, 85%, 0.9)`;
@@ -313,7 +314,7 @@ function espelho({ ctx, w, h, nivel, topo, t }: Quadro) {
 // Espiral: braços curvos saindo do centro, cada um com fios verdes e azuis; o grave dá o
 // empurrão no giro e o resto do espectro ondula os braços. Com rastro.
 function espiral(q: Quadro) {
-  const { ctx, w, h, nivel, t } = q;
+  const { ctx, w, h, nivel, t: instante } = q;
   apagar(q, 7);
   if (media(nivel, 0, FAIXAS) < 0.02) return; // parado: só apaga
   const cx = w / 2;
@@ -322,7 +323,7 @@ function espiral(q: Quadro) {
   const grave = media(nivel, 0, 6);
   const medio = media(nivel, 6, 20);
   const bracos = 7;
-  const base = t * 0.5 + grave * 0.8;
+  const base = instante * 0.5 + grave * 0.8;
   const torce = 2.6 + medio * 1.8;
   for (let b = 0; b < bracos; b++) {
     for (let fio = 0; fio < 3; fio++) {
@@ -332,7 +333,7 @@ function espiral(q: Quadro) {
       for (let i = 0; i <= 40; i++) {
         const u = i / 40;
         const v = em(nivel, u);
-        const ang = base + (b * Math.PI * 2) / bracos + u * torce + fio * 0.07 + Math.sin(u * 8 + t * 3) * 0.08 * v;
+        const ang = base + (b * Math.PI * 2) / bracos + u * torce + fio * 0.07 + Math.sin(u * 8 + instante * 3) * 0.08 * v;
         const r = u * R * (0.35 + 0.65 * (0.4 + v)) ;
         const x = cx + Math.cos(ang) * r;
         const y = cy + Math.sin(ang) * r;
@@ -348,11 +349,11 @@ function espiral(q: Quadro) {
 // vai girando; o zoom do quadro anterior leva os anéis para fora, e parece que se navega
 // por dentro. Um anel por quadro grudava tudo numa mancha: nascem separados.
 function tunel(q: Quadro) {
-  const { ctx, w, h, nivel, t, mem } = q;
+  const { ctx, w, h, nivel, t: instante, mem } = q;
   const grave = media(nivel, 0, 6);
   // Anéis rápidos e que somem devagar no meio; nas bordas, uma vinheta apaga o que sobra
   // (o rastro ampliado acumulava uma névoa colorida que cobria o fundo).
-  zoom(q, 3.8 + grave * 3, 0.35 + Math.sin(t * 0.3) * 0.25, 0.975);
+  zoom(q, 3.8 + grave * 3, 0.35 + Math.sin(instante * 0.3) * 0.25, 0.975);
   const vinheta = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.hypot(w, h) / 2);
   vinheta.addColorStop(0, 'rgba(0,0,0,0)');
   vinheta.addColorStop(1, `rgba(0,0,0,${Math.min(1, 9 * q.dt)})`);
@@ -360,17 +361,17 @@ function tunel(q: Quadro) {
   ctx.fillStyle = vinheta;
   ctx.fillRect(0, 0, w, h);
   ctx.globalCompositeOperation = 'source-over';
-  if (t < mem.proximoAnel || media(nivel, 0, FAIXAS) < 0.02) return;
-  mem.proximoAnel = t + 0.07;
-  const cx = w / 2 + Math.sin(t * 0.7) * w * 0.04; // o túnel faz curva
-  const cy = h / 2 + Math.cos(t * 0.5) * h * 0.05;
+  if (instante < mem.proximoAnel || media(nivel, 0, FAIXAS) < 0.02) return;
+  mem.proximoAnel = instante + 0.07;
+  const cx = w / 2 + Math.sin(instante * 0.7) * w * 0.04; // o túnel faz curva
+  const cy = h / 2 + Math.cos(instante * 0.5) * h * 0.05;
   const raio = Math.min(w, h) * (0.06 + grave * 0.05);
   const pontos = 64;
   ctx.beginPath();
   for (let i = 0; i <= pontos; i++) {
     const u = i / pontos;
     const v = em(nivel, u < 0.5 ? u * 2 : (1 - u) * 2);
-    const ang = u * Math.PI * 2 + t;
+    const ang = u * Math.PI * 2 + instante;
     const r = raio * (1 + v * 0.9);
     const x = cx + Math.cos(ang) * r;
     const y = cy + Math.sin(ang) * r;
@@ -379,14 +380,14 @@ function tunel(q: Quadro) {
   }
   ctx.closePath();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = `hsl(${(t * 40 + grave * 120) % 360}, 100%, 66%)`;
+  ctx.strokeStyle = `hsl(${(instante * 40 + grave * 120) % 360}, 100%, 66%)`;
   ctx.stroke();
 }
 
 // Explosão: raios brancos e azuis saindo do centro, do tamanho de cada faixa, com um
 // miolo que pulsa no grave; o zoom do quadro anterior espalha tudo para fora.
 function explosao(q: Quadro) {
-  const { ctx, w, h, nivel, t } = q;
+  const { ctx, w, h, nivel, t: instante } = q;
   const grave = media(nivel, 0, 6);
   zoom(q, 1.4 + grave * 1.6, -0.25, 0.95);
   if (media(nivel, 0, FAIXAS) < 0.02) return; // parado: sem o miolo aceso
@@ -399,7 +400,7 @@ function explosao(q: Quadro) {
     const f = i < FAIXAS ? i : raios - i - 1;
     const v = nivel[f];
     if (v < 0.05) continue;
-    const ang = (i / raios) * Math.PI * 2 + t * 0.2;
+    const ang = (i / raios) * Math.PI * 2 + instante * 0.2;
     const r0 = R * 0.08;
     const r1 = r0 + v * R * 0.7;
     ctx.strokeStyle = i % 2 ? 'rgb(130, 170, 255)' : 'rgb(240, 245, 255)';
@@ -416,7 +417,7 @@ function explosao(q: Quadro) {
 
 // Anel: as faixas em volta de um círculo que gira, com rastro, em cores que mudam devagar.
 function anel(q: Quadro) {
-  const { ctx, w, h, nivel, t } = q;
+  const { ctx, w, h, nivel, t: instante } = q;
   apagar(q, 9.6);
   if (media(nivel, 0, FAIXAS) < 0.02) return; // parado: o anel some
   const cx = w / 2;
@@ -429,7 +430,7 @@ function anel(q: Quadro) {
   for (let i = 0; i <= pontos; i++) {
     const f = i < FAIXAS ? i : pontos - i - 1;
     const v = nivel[Math.max(0, Math.min(FAIXAS - 1, f))];
-    const ang = (i / pontos) * Math.PI * 2 + t * 0.4;
+    const ang = (i / pontos) * Math.PI * 2 + instante * 0.4;
     const r = raio * (1 + grave * 0.35) + v * amp;
     const x = cx + Math.cos(ang) * r;
     const y = cy + Math.sin(ang) * r;
@@ -438,6 +439,6 @@ function anel(q: Quadro) {
   }
   ctx.closePath();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = `hsl(${(t * 25) % 360}, 90%, 62%)`;
+  ctx.strokeStyle = `hsl(${(instante * 25) % 360}, 90%, 62%)`;
   ctx.stroke(); // só o contorno: com o rastro, viram ecos do anel (preenchido, virava mancha)
 }

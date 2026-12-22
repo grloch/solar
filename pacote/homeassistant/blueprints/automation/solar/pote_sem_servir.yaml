@@ -61,3 +61,10 @@ actions:
         O pote não serve ração há {{ ((as_timestamp(now()) - ultima) / 3600) | int }} h.
         {{ 'Ele está sem conexão: veja se está ligado e no Wi-Fi.' if potes | select('is_state_attr', 'na_rede', false) | list
            else 'Veja se a ração acabou, se travou ou se a programação está desligada.' }}
+      # O mesmo texto no idioma de cada um (as frases estão no dicionário do Solar).
+      modelo: "O pote não serve ração há {horas} h. {conselho}"
+      valores:
+        horas: "{{ ((as_timestamp(now()) - ultima) / 3600) | int }}"
+        conselho: >-
+          {{ 'Ele está sem conexão: veja se está ligado e no Wi-Fi.' if potes | select('is_state_attr', 'na_rede', false) | list
+             else 'Veja se a ração acabou, se travou ou se a programação está desligada.' }}

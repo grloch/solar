@@ -12,6 +12,7 @@ import { Carregando, Chave, Dialogo, Icone, Msg } from '../comum';
 import { chamar, useMensagem, type Resposta } from '../solar';
 import Visualizador, { ESTILOS, NOME_ESTILO, useSomEscolhido, type Estilo } from './Visualizador';
 import { ehPainel } from './Parede';
+import { t } from '../idioma';
 
 export interface EstadoSpotify {
   rede?: boolean;
@@ -48,8 +49,8 @@ function useAndamento(e: EstadoSpotify | null, recebido: number) {
   const [agora, setAgora] = useState(Date.now());
   useEffect(() => {
     if (!e?.tocando) return;
-    const t = setInterval(() => setAgora(Date.now()), 250);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => setAgora(Date.now()), 250);
+    return () => clearInterval(relogio);
   }, [e?.tocando]);
   if (!e?.duracaoMs) return 0;
   return Math.min(e.duracaoMs, (e.posicaoMs || 0) + (e.tocando ? Math.max(0, agora - recebido) : 0));
@@ -92,8 +93,8 @@ function LetraDaMusica({ e, pos, pular }: { e: EstadoSpotify; pos: number; pular
     const el = c?.querySelector<HTMLElement>(`[data-i="${atual}"]`);
     if (el && c) c.scrollTo({ top: el.offsetTop - c.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' });
   }, [atual]);
-  if (letra === 'buscando') return <p className="spotify-aviso">Buscando a letra...</p>;
-  if (!linhas.length) return <p className="spotify-aviso">Sem letra para esta música.</p>;
+  if (letra === 'buscando') return <p className="spotify-aviso">{t('Buscando a letra...')}</p>;
+  if (!linhas.length) return <p className="spotify-aviso">{t('Sem letra para esta música.')}</p>;
   return (
     <div className="spotify-letra-caixa">
     <div className="spotify-letra" ref={caixa}>
@@ -122,18 +123,18 @@ function Aparelhos({ atual, fechar, escolher }: { atual: string | null; fechar: 
     ler();
   }, [ler]);
   return (
-    <Dialogo id="spotify-aparelhos" titulo="Onde tocar" fechar={fechar}>
+    <Dialogo id="spotify-aparelhos" titulo={t('Onde tocar')} fechar={fechar}>
       {!lista ? <Carregando /> : (
         <div className="spotify-aparelhos">
           {erro && <p className="erro">{erro}</p>}
-          {!erro && !lista.length && <p className="sub">Nenhum aparelho com o Spotify aberto agora. Abra o Spotify no aparelho e atualize.</p>}
+          {!erro && !lista.length && <p className="sub">{t('Nenhum aparelho com o Spotify aberto agora. Abra o Spotify no aparelho e atualize.')}</p>}
           {lista.map((a) => (
             <button key={a.id} className={a.id === atual ? 'ativo' : ''} aria-pressed={a.id === atual} onClick={() => escolher(a.id)}>
               <Icone nome={a.tipo === 'Computer' ? 'notebook' : a.tipo === 'Smartphone' ? 'celular' : 'caixa'} />
               <span>{a.nome}</span>
             </button>
           ))}
-          <button className="spotify-atualizar" onClick={ler}><Icone nome="recarregar" /><span>Atualizar a lista (o celular só aparece com o app do Spotify aberto)</span></button>
+          <button className="spotify-atualizar" onClick={ler}><Icone nome="recarregar" /><span>{t('Atualizar a lista (o celular só aparece com o app do Spotify aberto)')}</span></button>
         </div>
       )}
     </Dialogo>
@@ -160,14 +161,14 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
   }, []);
   useEffect(() => {
     ler();
-    const t = setInterval(() => !document.hidden && ler(), LER_MS);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => !document.hidden && ler(), LER_MS);
+    return () => clearInterval(relogio);
   }, [ler]);
   // O volume fecha sozinho depois de 5 s sem mexer.
   useEffect(() => {
     if (!verVolume) return;
-    const t = setTimeout(() => setVerVolume(false), 5000);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => setVerVolume(false), 5000);
+    return () => clearTimeout(relogio);
   }, [verVolume, e?.aparelho?.volume]);
   const pos = useAndamento(e, recebido);
 
@@ -196,9 +197,9 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
   let corpo;
   if (!e) corpo = <Carregando />;
   else if (!e.ok) corpo = <p className="erro">{e.mensagem}</p>;
-  else if (e.rede) corpo = <p className="sub">O Spotify aparece no celular ligado ao Solar que cuida da casa.</p>;
+  else if (e.rede) corpo = <p className="sub">{t('O Spotify aparece no celular ligado ao Solar que cuida da casa.')}</p>;
   else if (e.semConta)
-    corpo = <div className="spotify-vazio"><p>Ligue a sua conta do Spotify para ver e controlar a música por aqui.</p><p className="sub">No Solar do computador, em Meu perfil, Spotify: um passo a passo guia tudo (uns 5 minutos, uma vez só).</p>{irPerfil && <button onClick={irPerfil}>Abrir Meu perfil</button>}</div>;
+    corpo = <div className="spotify-vazio"><p>{t('Ligue a sua conta do Spotify para ver e controlar a música por aqui.')}</p><p className="sub">{t('No Solar do computador, em Meu perfil, Spotify: um passo a passo guia tudo (uns 5 minutos, uma vez só).')}</p>{irPerfil && <button onClick={irPerfil}>{t('Abrir Meu perfil')}</button>}</div>;
   else {
     const parado = !e.ativo || !e.musica;
     const temLetra = !parado;
@@ -220,8 +221,8 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
             <div className="spotify-agora">
               <div className="spotify-capa">{e.capa && !parado ? <img src={e.capa} alt="" /> : <Icone nome="som" />}</div>
               <div className="spotify-info">
-                <b>{parado ? 'Nada tocando' : e.musica}</b>
-                <span>{parado ? 'Toque no play e escolha onde tocar.' : e.artistas}</span>
+                <b>{parado ? t('Nada tocando') : e.musica}</b>
+                <span>{parado ? t('Toque no play e escolha onde tocar.') : e.artistas}</span>
                 {!parado && e.album && <small>{e.album}</small>}
               </div>
             </div>
@@ -230,7 +231,7 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
         <div className="spotify-barra">
           <div className="spotify-esq">
             {visualizando && !comLetra && (
-              <button className={verCapa ? 'ligado' : ''} aria-pressed={verCapa} aria-label="Mostrar a capa" onClick={alternarCapa}><Icone nome="disco" /></button>
+              <button className={verCapa ? 'ligado' : ''} aria-pressed={verCapa} aria-label={t('Mostrar a capa')} onClick={alternarCapa}><Icone nome="disco" /></button>
             )}
             {naBarra && (
               <>
@@ -241,32 +242,32 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
           </div>
           <div className="spotify-centro">
             <div className="spotify-controles">
-              <button className={e.aleatorio ? 'ligado' : ''} aria-pressed={Boolean(e.aleatorio)} aria-label="Aleatório" onClick={() => pedir('aleatorio', !e.aleatorio)}><Icone nome="aleatorio" /></button>
-              <button className="grande" aria-label="Anterior" onClick={() => pedir('anterior')}><Icone nome="anterior" /></button>
-              <button className="spotify-tocar" aria-label={e.tocando ? 'Pausar' : 'Tocar'} onClick={() => (!e.aparelho ? setEscolher(true) : pedir(e.tocando ? 'pausar' : 'tocar'))}><Icone nome={e.tocando ? 'pause' : 'play'} /></button>
-              <button className="grande" aria-label="Próxima" onClick={() => pedir('proxima')}><Icone nome="proxima" /></button>
-              <button className={repetir !== 'off' ? 'ligado' : ''} aria-label={repetir === 'track' ? 'Repetindo esta música' : repetir === 'context' ? 'Repetindo' : 'Repetir'} onClick={() => pedir('repetir', repetir === 'off' ? 'context' : repetir === 'context' ? 'track' : 'off')}><Icone nome={repetir === 'track' ? 'repetirUma' : 'repetir'} /></button>
+              <button className={e.aleatorio ? 'ligado' : ''} aria-pressed={Boolean(e.aleatorio)} aria-label={t('Aleatório')} onClick={() => pedir('aleatorio', !e.aleatorio)}><Icone nome="aleatorio" /></button>
+              <button className="grande" aria-label={t('Anterior')} onClick={() => pedir('anterior')}><Icone nome="anterior" /></button>
+              <button className="spotify-tocar" aria-label={e.tocando ? t('Pausar') : t('Tocar')} onClick={() => (!e.aparelho ? setEscolher(true) : pedir(e.tocando ? 'pausar' : 'tocar'))}><Icone nome={e.tocando ? 'pause' : 'play'} /></button>
+              <button className="grande" aria-label={t('Próxima')} onClick={() => pedir('proxima')}><Icone nome="proxima" /></button>
+              <button className={repetir !== 'off' ? 'ligado' : ''} aria-label={repetir === 'track' ? t('Repetindo esta música') : repetir === 'context' ? t('Repetindo') : t('Repetir')} onClick={() => pedir('repetir', repetir === 'off' ? 'context' : repetir === 'context' ? 'track' : 'off')}><Icone nome={repetir === 'track' ? 'repetirUma' : 'repetir'} /></button>
             </div>
             <div className="spotify-andamento" style={{ visibility: parado || !e.duracaoMs ? 'hidden' : 'visible' }}>
               <span>{mmss(pos)}</span>
-              <Barra valor={pos} max={e.duracaoMs || 1} passo={1000} nome="Andamento da música" mandar={(v) => pedir('pular', v)} />
+              <Barra valor={pos} max={e.duracaoMs || 1} passo={1000} nome={t('Andamento da música')} mandar={(v) => pedir('pular', v)} />
               <span>{mmss(e.duracaoMs || 0)}</span>
             </div>
           </div>
           <div className="spotify-dir">
             {noComputador && (
-              <button className="ligado" aria-label="Gráficos do som" onClick={() => setEscolherVisual(true)}><Icone nome="equalizador" /></button>
+              <button className="ligado" aria-label={t('Gráficos do som')} onClick={() => setEscolherVisual(true)}><Icone nome="equalizador" /></button>
             )}
-            <button className={verLetra && temLetra ? 'ligado' : ''} aria-pressed={verLetra} disabled={!temLetra} aria-label="Letra" onClick={alternarLetra}><Icone nome="letra" /></button>
-            <button className={e.aparelho ? 'ligado' : ''} aria-label={`Onde tocar${e.aparelho ? `: ${e.aparelho.nome}` : ''}`} onClick={() => setEscolher(true)}><Icone nome="aparelhos" /></button>
+            <button className={verLetra && temLetra ? 'ligado' : ''} aria-pressed={verLetra} disabled={!temLetra} aria-label={t('Letra')} onClick={alternarLetra}><Icone nome="letra" /></button>
+            <button className={e.aparelho ? 'ligado' : ''} aria-label={e.aparelho ? t('Onde tocar: {nome}', { nome: e.aparelho.nome }) : t('Onde tocar')} onClick={() => setEscolher(true)}><Icone nome="aparelhos" /></button>
             {vol != null && (
               <div className="spotify-volume">
-                <button className={verVolume ? 'ligado' : ''} aria-expanded={verVolume} aria-label="Volume" onClick={() => setVerVolume((v) => !v)}><Icone nome={vol === 0 ? 'mudo' : vol < 50 ? 'volMenos' : 'volMais'} /></button>
+                <button className={verVolume ? 'ligado' : ''} aria-expanded={verVolume} aria-label={t('Volume')} onClick={() => setVerVolume((v) => !v)}><Icone nome={vol === 0 ? 'mudo' : vol < 50 ? 'volMenos' : 'volMais'} /></button>
                 {verVolume && (
                   <div className="spotify-volume-barra">
-                    <button aria-label="Baixar o volume" onClick={() => pedir('volume', Math.max(0, vol - 10))}><Icone nome="volMenos" /></button>
-                    <Barra valor={vol} max={100} passo={5} nome="Volume" mandar={(v) => pedir('volume', v)} />
-                    <button aria-label="Subir o volume" onClick={() => pedir('volume', Math.min(100, vol + 10))}><Icone nome="volMais" /></button>
+                    <button aria-label={t('Baixar o volume')} onClick={() => pedir('volume', Math.max(0, vol - 10))}><Icone nome="volMenos" /></button>
+                    <Barra valor={vol} max={100} passo={5} nome={t('Volume')} mandar={(v) => pedir('volume', v)} />
+                    <button aria-label={t('Subir o volume')} onClick={() => pedir('volume', Math.min(100, vol + 10))}><Icone nome="volMais" /></button>
                     <span>{vol}%</span>
                   </div>
                 )}
@@ -276,7 +277,7 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
         </div>
         <Msg m={msg} />
         {escolherVisual && (
-          <Dialogo id="spotify-visual" titulo="Gráficos do som" fechar={() => setEscolherVisual(false)}>
+          <Dialogo id="spotify-visual" titulo={t('Gráficos do som')} fechar={() => setEscolherVisual(false)}>
             <div className="spotify-aparelhos spotify-estilos">
               {ESTILOS.map((v) => (
                 <button key={v} className={v === visual ? 'ativo' : ''} aria-pressed={v === visual} onClick={() => usarVisual(v)}>
@@ -287,11 +288,11 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
             </div>
             {ehPainel() && (
               <label className="spotify-protetor">
-                <span>Protetor de tela com a música<small>Parado, o painel fica só com os gráficos, a música e os próximos compromissos.</small></span>
-                <Chave nome="Protetor de tela com a música" ligada={Boolean(som?.somNoProtetor)} travada={Boolean(som?.rede)} mudar={(sim) => void mudarSom({ somNoProtetor: sim }).then((erro) => erro && avisar(erro, 'erro'))} />
+                <span>{t('Protetor de tela com a música')}<small>{t('Parado, o painel fica só com os gráficos, a música e os próximos compromissos.')}</small></span>
+                <Chave nome={t('Protetor de tela com a música')} ligada={Boolean(som?.somNoProtetor)} travada={Boolean(som?.rede)} mudar={(sim) => void mudarSom({ somNoProtetor: sim }).then((erro) => erro && avisar(erro, 'erro'))} />
               </label>
             )}
-            <p className="sub spotify-estilos-nota">Para desligar os gráficos: Meu perfil, Spotify, no Solar do computador.</p>
+            <p className="sub spotify-estilos-nota">{t('Para desligar os gráficos: Meu perfil, Spotify, no Solar do computador.')}</p>
           </Dialogo>
         )}
         {escolher && (
@@ -310,7 +311,7 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => v
   return (
     <div className="spotify-tela" data-tela="spotify">
       {corpo}
-      <button className="spotify-voltar" aria-label="Voltar" onClick={voltar}><Icone nome="voltar" /></button>
+      <button className="spotify-voltar" aria-label={t('Voltar')} onClick={voltar}><Icone nome="voltar" /></button>
     </div>
   );
 }

@@ -49,3 +49,11 @@ actions:
         não soltou a ração das {{ (agora | int(0) / 1000) | timestamp_custom('%H:%M') }}.
         {{ 'Ele está sem conexão: veja se está ligado e no Wi-Fi.' if trigger.to_state.attributes.motivo == 'sem_rede'
            else 'Veja se a ração acabou ou se travou.' }}
+      # O mesmo texto no idioma de cada um (as frases estão no dicionário do Solar).
+      modelo: "O pote{pote} não soltou a ração das {hora}. {conselho}"
+      valores:
+        pote: "{{ ' ' ~ state_attr(trigger.entity_id, 'friendly_name') | replace(': última refeição', '') if potes | count > 1 else '' }}"
+        hora: "{{ (agora | int(0) / 1000) | timestamp_custom('%H:%M') }}"
+        conselho: >-
+          {{ 'Ele está sem conexão: veja se está ligado e no Wi-Fi.' if trigger.to_state.attributes.motivo == 'sem_rede'
+             else 'Veja se a ração acabou ou se travou.' }}

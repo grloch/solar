@@ -37,7 +37,7 @@ rest_command:
     url: "http://127.0.0.1:8126/avisar"
     method: post
     content_type: "application/json"
-    payload: '{"para": {{ para | default("admins") | tojson }}, "texto": {{ texto | tojson }}}'
+    payload: '{"para": {{ para | default("admins") | tojson }}, "texto": {{ texto | tojson }}, "titulo": {{ titulo | default("") | tojson }}, "modelo": {{ modelo | default("") | tojson }}, "valores": {{ valores | default({}) | tojson }}}'
   solar_perguntar:
     url: "http://127.0.0.1:8126/pergunta"
     method: post
@@ -81,6 +81,15 @@ script:
         description: Um aviso novo com o mesmo id substitui o anterior nos celulares (ex. chuva, porta).
         selector:
           text:
+      modelo:
+        name: Modelo do texto (opcional)
+        description: O texto com {nome} no lugar de cada valor, para sair no idioma de cada um (a frase tem de estar no dicionário do Solar). O texto continua valendo para quem não traduz.
+        selector:
+          text:
+      valores:
+        name: Valores do modelo
+        selector:
+          object:
       minutos:
         name: Minutos nos celulares
         default: 30
@@ -96,12 +105,17 @@ script:
           id: "{{ id | default('') }}"
           titulo: "{{ titulo | default('') }}"
           texto: "{{ texto }}"
+          modelo: "{{ modelo | default('') }}"
+          valores: "{{ valores | default({}) }}"
           para: "{{ para | default('admins') }}"
           minutos: "{{ minutos | default(30) | int }}"
       - action: rest_command.solar_avisar
         continue_on_error: true
         data:
           texto: "{{ (titulo ~ '\n') if titulo | default('') else '' }}{{ texto }}"
+          titulo: "{{ titulo | default('') }}"
+          modelo: "{{ modelo | default('') }}"
+          valores: "{{ valores | default({}) }}"
           para: "{{ para | default('admins') }}"
 
   # Pergunta com botões no Telegram de quem recebe e nos celulares da casa ao mesmo tempo. Vale a primeira resposta,

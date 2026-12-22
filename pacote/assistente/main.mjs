@@ -13,6 +13,20 @@ import { iniciarPets } from './pets.mjs';
 import { iniciarPresenca } from './presenca.mjs';
 import { iniciarTelegram, avisar, perguntar, responderPergunta, fecharPergunta } from './telegram.mjs';
 import { iniciarLembretes } from './lembretes.mjs';
+import { t, nt } from './traduzir.mjs';
+
+// As frases das rotinas da casa (pacote/homeassistant/blueprints), que chegam como modelo e valores: aqui só para o
+// dicionário as conhecer.
+export const DAS_ROTINAS = [
+  nt('O gato não usa o banheiro há {horas} h. {conselho}'),
+  nt('O banheiro está sem conexão, então pode ser só isso. Confira os dois.'),
+  nt('Veja se ele está bem. Se tentar e não conseguir fazer xixi, é caso de veterinário com urgência.'),
+  nt('O pote{pote} não soltou a ração das {hora}. {conselho}'),
+  nt('Ele está sem conexão: veja se está ligado e no Wi-Fi.'),
+  nt('Veja se a ração acabou ou se travou.'),
+  nt('O pote não serve ração há {horas} h. {conselho}'),
+  nt('Veja se a ração acabou, se travou ou se a programação está desligada.'),
+];
 
 // A conexão dos contêineres com a internet por IPv6 falha às vezes: IPv4 primeiro.
 dns.setDefaultResultOrder('ipv4first');
@@ -40,7 +54,14 @@ http
       const listaDe = (para) => (Array.isArray(para) ? para : [para ?? 'admins']).map(String).slice(0, 50);
       if (req.url === '/avisar') {
         if (!String(d.texto || '').trim()) return responder(400, { ok: false, erro: 'sem texto' });
-        return responder(200, { ok: true, enviados: avisar(listaDe(d.para), String(d.texto).slice(0, 3500)) });
+        // Com o modelo (as rotinas da casa), cada um recebe no idioma dele; sem ele, o texto como veio.
+        const modelo = typeof d.modelo === 'string' ? d.modelo.trim().slice(0, 3500) : '';
+        const valores = d.valores && typeof d.valores === 'object' && !Array.isArray(d.valores) ? d.valores : {};
+        const titulo = String(d.titulo || '').trim();
+        const texto = modelo
+          ? () => `${titulo ? t(titulo) + '\n' : ''}${t(modelo, Object.fromEntries(Object.entries(valores).map(([k, v]) => [k, typeof v === 'string' ? t(v.trim()) : v])))}`
+          : String(d.texto).slice(0, 3500);
+        return responder(200, { ok: true, enviados: avisar(listaDe(d.para), texto) });
       }
       const id = idDaPergunta(d.id);
       if (!id) return responder(400, { ok: false, erro: 'sem id' });
@@ -78,7 +99,7 @@ async function vigiarChegadas() {
       ultimo.set(m.id, estado);
       if (!antes || antes === estado || !['home', 'not_home'].includes(estado) || !['home', 'not_home'].includes(antes)) continue;
       const evento = estado === 'home' ? 'chegou' : 'saiu';
-      if (AVISAR_ADMINS[m.perfil]?.includes(evento)) avisar('admins', `${m.nome} ${evento === 'chegou' ? 'chegou em casa' : 'saiu de casa'}.`);
+      if (AVISAR_ADMINS[m.perfil]?.includes(evento)) avisar('admins', () => (evento === 'chegou' ? t('{nome} chegou em casa.', { nome: m.nome }) : t('{nome} saiu de casa.', { nome: m.nome })));
     }
   } catch (e) {
     registrar('chegadas:', e.message);

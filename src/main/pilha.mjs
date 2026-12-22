@@ -10,6 +10,7 @@ import { lerEnv, escreverEnv } from './env.mjs';
 import { lerMoradores, pacoteDasPessoas, pacoteDaPresenca, semRastreadoresAntigos, PRESENCA } from './moradores.mjs';
 import { lerConfig } from './config.mjs';
 import { anunciar } from './rede.mjs';
+import { t } from './traduzir.mjs';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 export const pastaPacote = () =>
@@ -59,6 +60,8 @@ export async function copiarPacote(destino, log) {
     await escrever(destino, rel, conteudo);
     log?.(`  ${rel}\n`);
   }
+  // O dicionário dos idiomas vai junto para a assistente (o mesmo das telas; no git, só um).
+  await escrever(destino, 'assistente/textos.json', fs.readFileSync(new URL('./idiomas/textos.json', import.meta.url), 'utf8'));
   // Casa de antes do grupo das visitas: gera a partir dos moradores (depois, salvar moradores regera).
   if (!existentes.has('homeassistant/solar/pessoas.yaml')) {
     await escrever(destino, 'homeassistant/solar/pessoas.yaml', pacoteDasPessoas(await lerMoradores(destino)));
@@ -81,7 +84,7 @@ async function prepararPresenca(destino, log) {
   // O arquivo é do root (quem grava é a central, no contêiner).
   if (antes !== depois) {
     const r = await rodar(destino, 'docker run --rm -i -v "$HOME/solar/homeassistant":/c alpine sh -c "cat > /c/known_devices.yaml"', { entrada: depois, tempo: 120000 });
-    if (r.codigo !== 0) throw new Error('Não consegui atualizar a presença: ' + (r.erro || r.saida).slice(-300));
+    if (r.codigo !== 0) throw new Error(t('Não consegui atualizar a presença: {erro}', { erro: (r.erro || r.saida).slice(-300) }));
   }
 }
 
@@ -158,8 +161,8 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   etapa('baixar', 'andando');
   log('Baixando as imagens (a primeira vez demora alguns minutos)...\n');
   const medir = medidorDoDownload((p) => etapa('baixar', 'andando', p));
-  const pull = await compose(destino, '--progress plain pull --ignore-buildable', { aoSair: (t) => { log(t); medir(t); } });
-  if (pull.codigo !== 0) throw new Error('Não consegui baixar as imagens: ' + (pull.erro || pull.saida).slice(-400));
+  const pull = await compose(destino, '--progress plain pull --ignore-buildable', { aoSair: (item) => { log(item); medir(item); } });
+  if (pull.codigo !== 0) throw new Error(t('Não consegui baixar as imagens: {erro}', { erro: (pull.erro || pull.saida).slice(-400) }));
 
   etapa('baixar', 'feito');
 
@@ -167,7 +170,7 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   await prepararPresenca(destino, log);
   log('Subindo os contêineres...\n');
   const up = await compose(destino, 'up -d --build --remove-orphans', { aoSair: log });
-  if (up.codigo !== 0) throw new Error('Não consegui subir os contêineres: ' + (up.erro || up.saida).slice(-400));
+  if (up.codigo !== 0) throw new Error(t('Não consegui subir os contêineres: {erro}', { erro: (up.erro || up.saida).slice(-400) }));
   etapa('ligar', 'feito');
   return env;
 }
@@ -184,7 +187,7 @@ export async function apagarCasa(destino, log) {
 
 export async function status(destino) {
   const r = await compose(destino, 'ps --all --format json', { tempo: 30000 });
-  if (r.codigo !== 0) return { erro: r.erro || r.saida || 'Sem resposta do Docker.', servicos: [] };
+  if (r.codigo !== 0) return { erro: r.erro || r.saida || t('Sem resposta do Docker.'), servicos: [] };
   const linhas = r.saida.startsWith('[') ? JSON.parse(r.saida) : r.saida.split('\n').filter(Boolean).map((l) => JSON.parse(l));
   return {
     servicos: linhas.map((s) => ({
@@ -205,7 +208,7 @@ export async function acao(destino, qual, servico) {
     reiniciar: `restart${alvo}`,
     logs: `logs --no-color --tail 300${alvo}`,
   };
-  if (!comandos[qual]) throw new Error('Ação desconhecida: ' + qual);
+  if (!comandos[qual]) throw new Error(t('Ação desconhecida: {qual}', { qual }));
   return compose(destino, comandos[qual], { tempo: 180000 });
 }
 

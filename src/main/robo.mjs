@@ -1,47 +1,48 @@
+import { t, nt } from './traduzir.mjs';
 // Página do robô aspirador, trazida do mordomo (VacuumTile): o estado e a bateria, os comandos, limpar cômodos, os
 // ajustes da limpeza, as peças e a base. Nada de nome fixo: cada robô é um aparelho com entidade vacuum na central, e
 // os extras da Xiaomi Home são achados pelo unique_id (xiaomi_home.xiaomi_<região>_<id>_<modelo>_<propriedade>_p_<s>_<p>),
 // que não muda com o nome nem com o idioma. Robô de outra marca fica com o básico (os serviços do vacuum).
 
-export const ESTADOS = { cleaning: 'limpando', docked: 'na base', returning: 'voltando à base', paused: 'pausado', idle: 'parado', error: 'com erro', unavailable: 'sem resposta', unknown: 'sem resposta' };
+export const ESTADOS = { cleaning: nt('limpando'), docked: nt('na base'), returning: nt('voltando à base'), paused: nt('pausado'), idle: nt('parado'), error: nt('com erro'), unavailable: nt('sem resposta'), unknown: nt('sem resposta') };
 
 // O que o robô sabe fazer (supported_features do vacuum, na central).
 const RECURSO = { pausar: 4, parar: 8, base: 16, localizar: 512, comecar: 8192 };
 
 // Limpar a casa toda, em cada modo (botões da Xiaomi).
 const MODOS = [
-  ['start_only_sweep', 'Aspirar'],
-  ['start_mop', 'Pano'],
-  ['start_sweep_mop', 'Aspirar e pano'],
-  ['start_sweep_before_mopping', 'Aspirar, depois pano'],
+  ['start_only_sweep', nt('Aspirar')],
+  ['start_mop', nt('Pano')],
+  ['start_sweep_mop', nt('Aspirar e pano')],
+  ['start_sweep_before_mopping', nt('Aspirar, depois pano')],
 ];
 
 // Os ajustes da próxima limpeza, como no app (os textos da Xiaomi vêm em inglês).
 const AJUSTES = [
-  ['sweep_mop_type', 'Modo', { Vacuuming: 'Aspirar', Mopping: 'Pano', 'Vacuuming & Mopping': 'Juntos', 'Vacuuming before mopping': 'Aspirar, depois pano' }],
-  ['mode', 'Sucção', { Silent: 'Silenciosa', Standard: 'Padrão', Strong: 'Forte', Turbo: 'Turbo' }],
-  ['mop_water_output_level', 'Água do pano', { Off: 'Sem água', 'Level 1': 'Pouca', 'Level 2': 'Média', 'Level 3': 'Muita' }],
-  ['clean_times', 'Passadas', { Once: '1 vez', Twice: '2 vezes', 'Three Time': '3 vezes' }],
-  ['sweep_route', 'Rota', { Quick: 'Rápida', Daily: 'Diária', Careful: 'Cuidadosa' }],
+  ['sweep_mop_type', nt('Modo'), { Vacuuming: nt('Aspirar'), Mopping: nt('Pano'), 'Vacuuming & Mopping': nt('Juntos'), 'Vacuuming before mopping': nt('Aspirar, depois pano') }],
+  ['mode', nt('Sucção'), { Silent: nt('Silenciosa'), Standard: nt('Padrão'), Strong: nt('Forte'), Turbo: nt('Turbo') }],
+  ['mop_water_output_level', nt('Água do pano'), { Off: nt('Sem água'), 'Level 1': nt('Pouca'), 'Level 2': nt('Média'), 'Level 3': nt('Muita') }],
+  ['clean_times', nt('Passadas'), { Once: nt('1 vez'), Twice: nt('2 vezes'), 'Three Time': nt('3 vezes') }],
+  ['sweep_route', nt('Rota'), { Quick: nt('Rápida'), Daily: nt('Diária'), Careful: nt('Cuidadosa') }],
 ];
 
 // As peças (vida em %) e quando pedem troca (a Xiaomi conta a vida por horas de uso): o saco e o detergente acabam
 // antes, por isso o aviso vem mais cedo.
 const PECAS = [
-  ['dust_bag_life_level', 'Saco de pó', 10],
-  ['detergent_left_level', 'Detergente', 10],
-  ['brush_life_level_p_12', 'Escova principal', 5],
-  ['brush_life_level_p_13', 'Escova lateral', 5],
-  ['filter_life_level', 'Filtro', 5],
-  ['mop_life_level', 'Pano', 5],
+  ['dust_bag_life_level', nt('Saco de pó'), 10],
+  ['detergent_left_level', nt('Detergente'), 10],
+  ['brush_life_level_p_12', nt('Escova principal'), 5],
+  ['brush_life_level_p_13', nt('Escova lateral'), 5],
+  ['filter_life_level', nt('Filtro'), 5],
+  ['mop_life_level', nt('Pano'), 5],
 ];
 // Os tanques só dizem cheio ou vazio (a Xiaomi não manda o nível).
 const TANQUES = [
-  ['water_tank_status', 'Água limpa', 'Empty', 'vazio', 'encher o tanque de água limpa'],
-  ['sewage_tank_status', 'Água suja', 'Full', 'cheio', 'esvaziar o tanque de água suja'],
+  ['water_tank_status', nt('Água limpa'), 'Empty', 'vazio', nt('encher o tanque de água limpa')],
+  ['sewage_tank_status', nt('Água suja'), 'Full', 'cheio', nt('esvaziar o tanque de água suja')],
 ];
 // Falhas conhecidas (fault). As outras saem com o código, para procurar no app.
-const FALHAS = { 210031: 'encher o tanque de água limpa (o robô parou sem água)' };
+const FALHAS = { 210031: nt('encher o tanque de água limpa (o robô parou sem água)') };
 
 const SEM = new Set(['unavailable', 'unknown', '', 'none', 'None']);
 const numero = (s) => (s == null || SEM.has(String(s)) ? null : Number.isFinite(Number(s)) ? Number(s) : null);
@@ -100,17 +101,17 @@ export function robosDe(registro, estado, aparelho = () => null) {
         const n = numero(valor('sensor', chave)?.state);
         if (n == null) return [];
         const baixo = n <= limite;
-        if (baixo) fazer.push(`trocar ${rotulo.toLowerCase()} (${Math.round(n)}%)`);
+        if (baixo) fazer.push(t('trocar {peca} ({pct}%)', { peca: t(rotulo).toLowerCase(), pct: Math.round(n) }));
         return [{ rotulo, pct: Math.max(0, Math.min(100, Math.round(n))), baixo }];
       });
       const tanques = TANQUES.flatMap(([chave, rotulo, ruim, texto, pedido]) => {
         const s = valor('sensor', chave)?.state;
         if (!s || SEM.has(s)) return [];
-        if (s === ruim) fazer.push(pedido);
+        if (s === ruim) fazer.push(t(pedido));
         return [{ rotulo, texto: s === ruim ? texto : 'ok', baixo: s === ruim }];
       });
       const falha = numero(valor('sensor', 'fault')?.state);
-      if (falha) fazer.push(FALHAS[falha] || `falha no robô (código ${falha}): veja no app do robô`);
+      if (falha) fazer.push(FALHAS[falha] ? t(FALHAS[falha]) : t('falha no robô (código {falha}): veja no app do robô', { falha }));
 
       const ultima = numero(valor('sensor', 'last_clean_time')?.state);
       const duracao = valor('sensor', 'cleaning_time');
@@ -118,7 +119,7 @@ export function robosDe(registro, estado, aparelho = () => null) {
       const progresso = numero(valor('sensor', 'cleaning_progress')?.state);
       return {
         id: v.entity_id,
-        nome: v.name || aparelho(v.device_id)?.name_by_user || aparelho(v.device_id)?.name || e?.attributes?.friendly_name || 'Robô aspirador',
+        nome: v.name || aparelho(v.device_id)?.name_by_user || aparelho(v.device_id)?.name || e?.attributes?.friendly_name || t('Robô aspirador'),
         estado: st,
         estadoTexto: ESTADOS[st] || st,
         disponivel,
@@ -145,19 +146,19 @@ export function servicoDoRobo(robo, acao, valor) {
   const vacuum = { comecar: 'start', pausar: 'pause', parar: 'stop', base: 'return_to_base', localizar: 'locate' };
   if (acao in vacuum) return { dominio: 'vacuum', servico: vacuum[acao], alvo: robo.id };
   if (acao === 'modo') {
-    if (!robo.modos.some((m) => m.id === valor)) throw new Error('Modo desconhecido.');
+    if (!robo.modos.some((m) => m.id === valor)) throw new Error(t('Modo desconhecido.'));
     return { dominio: 'button', servico: 'press', alvo: valor };
   }
   if (acao === 'comodos') {
     const ids = [...new Set((Array.isArray(valor) ? valor : []).map(Number))].filter((id) => robo.comodos.some((c) => c.id === id));
-    if (!robo.comodosId || !ids.length) throw new Error('Escolha os cômodos.');
+    if (!robo.comodosId || !ids.length) throw new Error(t('Escolha os cômodos.'));
     // Entre aspas: a integração lê a mensagem como YAML, e "3" sem aspas viraria número.
     return { dominio: 'notify', servico: 'send_message', alvo: robo.comodosId, dados: { message: `"${ids.join(',')}"` } };
   }
   if (acao === 'ajuste') {
     const a = robo.ajustes.find((x) => x.id === valor?.id);
-    if (!a || !a.opcoes.some(([o]) => o === valor.opcao)) throw new Error('Ajuste desconhecido.');
+    if (!a || !a.opcoes.some(([o]) => o === valor.opcao)) throw new Error(t('Ajuste desconhecido.'));
     return { dominio: 'select', servico: 'select_option', alvo: a.id, dados: { option: valor.opcao } };
   }
-  throw new Error('Pedido desconhecido.');
+  throw new Error(t('Pedido desconhecido.'));
 }

@@ -1,42 +1,43 @@
+import { t } from '../idioma';
 // O dicionário de humores (docs/HUMORES.md): o que todo avatar faz. Cada avatar implementa todos os humores e todos os
 // momentos daqui (os tipos obrigam: Record<Humor, ...> e Record<Momento, ...>). Humor novo entra aqui primeiro e depois
 // em todos os avatares.
 
 export const HUMORES = {
-  normal: { nome: 'Normal', grupo: 'fundo', desc: 'Está tudo bem; a casa está viva.' },
-  pego: { nome: 'Pego', grupo: 'fundo', desc: 'Está no colo (o dedo segurando).' },
-  duvida: { nome: 'Dúvida', grupo: 'fundo', desc: 'A casa fez uma pergunta e espera a resposta.' },
-  atento: { nome: 'Atento', grupo: 'fundo', desc: 'A casa tem um aviso para você.' },
-  tedio: { nome: 'Tédio', grupo: 'fundo', desc: 'Nada acontece há um tempo.' },
-  cochilo: { nome: 'Cochilo', grupo: 'fundo', desc: 'Ninguém deu atenção faz tempo; cochilando de dia.' },
-  dormindo: { nome: 'Dormindo', grupo: 'fundo', desc: 'É madrugada; a casa está quieta.' },
-  desligado: { nome: 'Desligado', grupo: 'fundo', desc: 'Sem conexão com a casa.' },
-  feliz: { nome: 'Feliz', grupo: 'reacao', ms: 1800, desc: 'Gostei (carinho, alguém chegou, respondeu a pergunta).' },
-  cocegas: { nome: 'Cócegas', grupo: 'reacao', ms: 2200, desc: 'Está fazendo cócegas.' },
-  surpreso: { nome: 'Surpreso', grupo: 'reacao', ms: 1500, desc: 'Opa, aconteceu algo.' },
-  semjeito: { nome: 'Sem jeito', grupo: 'reacao', ms: 2000, desc: 'Vergonha, encabulado.' },
-  indignado: { nome: 'Indignado', grupo: 'reacao', ms: 2400, desc: 'Desconfiança, "hum, sei".' },
-  curioso: { nome: 'Curioso', grupo: 'reacao', ms: 3000, desc: 'Algo chamou a atenção.' },
-  bocejo: { nome: 'Bocejo', grupo: 'reacao', ms: 1600, desc: 'Sono chegando.' },
-  pigarro: { nome: 'Pigarro', grupo: 'reacao', ms: 1200, desc: '"Ahem": tem algo esperando você.' },
+  normal: { nome: t('Normal'), grupo: 'fundo', desc: t('Está tudo bem; a casa está viva.') },
+  pego: { nome: t('Pego'), grupo: 'fundo', desc: t('Está no colo (o dedo segurando).') },
+  duvida: { nome: t('Dúvida'), grupo: 'fundo', desc: t('A casa fez uma pergunta e espera a resposta.') },
+  atento: { nome: t('Atento'), grupo: 'fundo', desc: t('A casa tem um aviso para você.') },
+  tedio: { nome: t('Tédio'), grupo: 'fundo', desc: t('Nada acontece há um tempo.') },
+  cochilo: { nome: t('Cochilo'), grupo: 'fundo', desc: t('Ninguém deu atenção faz tempo; cochilando de dia.') },
+  dormindo: { nome: t('Dormindo'), grupo: 'fundo', desc: t('É madrugada; a casa está quieta.') },
+  desligado: { nome: t('Desligado'), grupo: 'fundo', desc: t('Sem conexão com a casa.') },
+  feliz: { nome: t('Feliz'), grupo: 'reacao', ms: 1800, desc: t('Gostei (carinho, alguém chegou, respondeu a pergunta).') },
+  cocegas: { nome: t('Cócegas'), grupo: 'reacao', ms: 2200, desc: t('Está fazendo cócegas.') },
+  surpreso: { nome: t('Surpreso'), grupo: 'reacao', ms: 1500, desc: t('Opa, aconteceu algo.') },
+  semjeito: { nome: t('Sem jeito'), grupo: 'reacao', ms: 2000, desc: t('Vergonha, encabulado.') },
+  indignado: { nome: t('Indignado'), grupo: 'reacao', ms: 2400, desc: t('Desconfiança, "hum, sei".') },
+  curioso: { nome: t('Curioso'), grupo: 'reacao', ms: 3000, desc: t('Algo chamou a atenção.') },
+  bocejo: { nome: t('Bocejo'), grupo: 'reacao', ms: 1600, desc: t('Sono chegando.') },
+  pigarro: { nome: t('Pigarro'), grupo: 'reacao', ms: 1200, desc: t('"Ahem": tem algo esperando você.') },
 } as const satisfies Record<string, { nome: string; grupo: 'fundo' | 'reacao'; ms?: number; desc: string }>;
 export type Humor = keyof typeof HUMORES;
 export const duracao = (h: Humor) => ('ms' in HUMORES[h] ? (HUMORES[h] as { ms: number }).ms : 1500);
 
 // O que acontece; cada avatar decide com que reação responde (a personalidade dele).
 export const MOMENTOS = {
-  carinho: 'Carinho',
-  pulo: 'Pulo',
-  cocegas: 'Cócegas',
-  colo: 'Pegar no colo',
-  solto: 'Soltar do colo',
-  chegada: 'Chegada',
-  porta: 'Porta',
-  aviso: 'Aviso',
-  pergunta: 'Pergunta',
-  resposta: 'Resposta',
-  pet: 'Pet',
-  voltou: 'Voltou',
+  carinho: t('Carinho'),
+  pulo: t('Pulo'),
+  cocegas: t('Cócegas'),
+  colo: t('Pegar no colo'),
+  solto: t('Soltar do colo'),
+  chegada: t('Chegada'),
+  porta: t('Porta'),
+  aviso: t('Aviso'),
+  pergunta: t('Pergunta'),
+  resposta: t('Resposta'),
+  pet: t('Pet'),
+  voltou: t('Voltou'),
 } as const;
 export type Momento = keyof typeof MOMENTOS;
 
@@ -60,7 +61,7 @@ export interface Avatar {
 
 // As fantasias das datas: todo avatar veste todas (Record<Fantasia, ...>). Aparecem na semana da data (dos 6 dias antes
 // até o dia); cada morador escolhe em Meu perfil entre automática (pela data), nenhuma ou uma fixa.
-export const FANTASIAS = { natal: 'Natal', anonovo: 'Ano Novo', pascoa: 'Páscoa', carnaval: 'Carnaval' } as const;
+export const FANTASIAS = { natal: t('Natal'), anonovo: t('Ano Novo'), pascoa: t('Páscoa'), carnaval: t('Carnaval') } as const;
 export type Fantasia = keyof typeof FANTASIAS;
 const SEMANA = 6;
 const DIA = 86400e3;

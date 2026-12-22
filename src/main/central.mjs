@@ -8,6 +8,7 @@ import { SENSOR_DADOS, ehRede, lerDados } from './rede.mjs';
 import { dadosDaLuz, luzDe } from './luzes.mjs';
 import { resumoDaImpressora, vigiasDe } from './impressora.mjs';
 import { quaisMostrarDaXiaomi } from './integracoes.mjs';
+import { t, localAgora } from './traduzir.mjs';
 
 // O que aparece na tela Casa, por tipo (domínio do HA).
 const LIGA_DESLIGA = ['light', 'switch', 'fan', 'input_boolean'];
@@ -118,24 +119,24 @@ export function desconectar() {
   ws = null;
   conectando = null;
   s?.close();
-  for (const p of pendentes.values()) p.erro(new Error('A conexão com a central caiu.'));
+  for (const p of pendentes.values()) p.erro(new Error(t('A conexão com a central caiu.')));
   pendentes.clear();
   setTimeout(conferir, 3000);
 }
 
 function caiu() {
-  for (const f of assinaturas.values()) f({ type: 'error', message: 'A conexão com a central caiu.' });
+  for (const f of assinaturas.values()) f({ type: 'error', message: t('A conexão com a central caiu.') });
   assinaturas.clear();
 }
 
 function chamar(msg, prazo = 30000, i = ++id) {
   return new Promise((ok, erro) => {
-    if (!ws) return erro(new Error('Sem conexão com a central da casa.'));
-    const t = setTimeout(() => {
+    if (!ws) return erro(new Error(t('Sem conexão com a central da casa.')));
+    const relogio = setTimeout(() => {
       pendentes.delete(i);
-      erro(new Error('A central da casa não respondeu.'));
+      erro(new Error(t('A central da casa não respondeu.')));
     }, prazo);
-    pendentes.set(i, { ok: (r) => (clearTimeout(t), ok(r)), erro: (e) => (clearTimeout(t), erro(e)) });
+    pendentes.set(i, { ok: (r) => (clearTimeout(relogio), ok(r)), erro: (e) => (clearTimeout(relogio), erro(e)) });
     ws.send(JSON.stringify({ id: i, ...msg }));
   });
 }
@@ -145,20 +146,20 @@ async function conectar() {
   if (conectando) return conectando;
   conectando = (async () => {
     const c = lerConfig();
-    if (!c?.instalado || !c.haUrl) throw new Error('A casa ainda não foi instalada.');
+    if (!c?.instalado || !c.haUrl) throw new Error(t('A casa ainda não foi instalada.'));
     const { refresh_token } = lerSegredos();
-    if (ehRede(c) && !c.sessao) throw new Error('Entre com o seu usuário.'); // o acesso aqui é o de quem entrou
+    if (ehRede(c) && !c.sessao) throw new Error(t('Entre com o seu usuário.')); // o acesso aqui é o de quem entrou
     let acesso = null;
     if (refresh_token) {
       acesso = await renovarCasa(c, refresh_token).catch((e) => {
-        if (e.foraDoAr) throw new Error('A casa ainda está ligando.'); // não é caso de pedir a senha
+        if (e.foraDoAr) throw new Error(t('A casa ainda está ligando.')); // não é caso de pedir a senha
         return null;
       });
     }
     if (!acesso) {
       recusado = true;
       avisos.precisaEntrar();
-      throw new Error('Sem acesso à central da casa.');
+      throw new Error(t('Sem acesso à central da casa.'));
     }
     if (acesso.clientId !== c.haClientId) salvarConfig({ haClientId: acesso.clientId });
     await abrir(c.haUrl, acesso.tokens.access_token);
@@ -173,12 +174,12 @@ async function conectar() {
 function abrir(url, token) {
   return new Promise((resolve, reject) => {
     const s = new WebSocket(url.replace(/^http/, 'ws') + '/api/websocket');
-    const timer = setTimeout(() => { s.close(); reject(new Error('A central da casa não respondeu.')); }, 20000);
-    s.onerror = () => { clearTimeout(timer); reject(new Error('Sem conexão com a central da casa.')); };
+    const timer = setTimeout(() => { s.close(); reject(new Error(t('A central da casa não respondeu.'))); }, 20000);
+    s.onerror = () => { clearTimeout(timer); reject(new Error(t('Sem conexão com a central da casa.'))); };
     s.onclose = () => {
       if (ws !== s) return;
       ws = null;
-      for (const p of pendentes.values()) p.erro(new Error('A conexão com a central caiu.'));
+      for (const p of pendentes.values()) p.erro(new Error(t('A conexão com a central caiu.')));
       pendentes.clear();
       caiu();
       setTimeout(conferir, 3000); // reconecta logo, sem esperar a rodada do vigia
@@ -191,7 +192,7 @@ function abrir(url, token) {
         s.close();
         recusado = true;
       avisos.precisaEntrar();
-        return reject(new Error('A central recusou o acesso.'));
+        return reject(new Error(t('A central recusou o acesso.')));
       }
       if (m.type === 'auth_ok') {
         clearTimeout(timer);
@@ -228,7 +229,7 @@ function abrir(url, token) {
       const p = pendentes.get(m.id);
       if (p) {
         pendentes.delete(m.id);
-        m.success ? p.ok(m.result) : p.erro(new Error(m.error?.message || 'A central recusou o pedido.'));
+        m.success ? p.ok(m.result) : p.erro(new Error(m.error?.message || t('A central recusou o pedido.')));
       }
     };
   });
@@ -256,10 +257,11 @@ const donoDe = new Map(); // sensor -> lock (ou o robô, da bateria dele)
 const bateriaDe = new Map(); // robô -> sensor de bateria do mesmo aparelho
 const ocultos = new Set(); // entidades que não viram bloco (os ajustes da Xiaomi)
 
+// A bateria do robô vai como número: cada tela escreve o texto no idioma dela (os itens servem a todas as telas).
 function bateriaDoRobo(id) {
   const s = visto(bateriaDe.get(id));
   const n = Number(s?.state);
-  return s && Number.isFinite(n) ? [`Bateria ${n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%`] : [];
+  return s && Number.isFinite(n) ? Math.round(n) : null;
 }
 function infoDe(lockId) {
   return (sensoresDe.get(lockId) || []).flatMap(({ id, prefixo }) => {
@@ -269,7 +271,7 @@ function infoDe(lockId) {
     const rotulo = nome.startsWith(prefixo + ' ') ? nome.slice(prefixo.length + 1) : nome;
     const n = Number(s.state);
     const u = s.attributes?.unit_of_measurement || '';
-    const valor = (Number.isFinite(n) ? n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : s.state) + (u === '%' ? '%' : u ? ' ' + u : '');
+    const valor = (Number.isFinite(n) ? n.toLocaleString(localAgora(), { maximumFractionDigits: 1 }) : s.state) + (u === '%' ? '%' : u ? ' ' + u : '');
     return [`${rotulo} ${valor}`];
   });
 }
@@ -288,7 +290,8 @@ function resumo(e, registro) {
     disponivel: e.state !== 'unavailable' && (e.state !== 'unknown' || dominio(e.entity_id) === 'scene'),
     luz: dominio(e.entity_id) === 'light' ? luzDe(a) : null,
     naPorta: dominio(e.entity_id) === 'lock' && soNaPorta().has(e.entity_id),
-    info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : bateriaDe.has(e.entity_id) ? bateriaDoRobo(e.entity_id) : [],
+    info: dominio(e.entity_id) === 'lock' ? infoDe(e.entity_id) : [],
+    bateria: bateriaDe.has(e.entity_id) ? bateriaDoRobo(e.entity_id) : null,
   };
 }
 
@@ -395,7 +398,7 @@ export async function dadosDaCasa() {
 // Esconde (ou mostra de novo) um item em Dispositivos. Fica na central: vale em todo Solar da casa e
 // continua valendo se o identificador mudar. As rotinas que usam o item pelo nome seguem funcionando.
 export async function esconder(entityId, sim) {
-  if (!MOSTRAR.includes(dominio(String(entityId)))) throw new Error('Este item não pode ser escondido.');
+  if (!MOSTRAR.includes(dominio(String(entityId)))) throw new Error(t('Este item não pode ser escondido.'));
   await conectar();
   await chamar({ type: 'config/entity_registry/update', entity_id: entityId, hidden_by: sim ? 'user' : null });
 }
@@ -404,10 +407,10 @@ export async function esconder(entityId, sim) {
 const ordem = (i) => (['scene', 'script'].includes(i.dominio) ? 0 : ['sensor', 'binary_sensor'].includes(i.dominio) ? 2 : 1);
 
 export async function ajustarLuz(entityId, ajuste = {}) {
-  if (dominio(entityId) !== 'light') throw new Error('Só luzes têm brilho e cor.');
+  if (dominio(entityId) !== 'light') throw new Error(t('Só luzes têm brilho e cor.'));
   await conectar();
   const dados = dadosDaLuz(estados.get(entityId), ajuste);
-  if (!dados) throw new Error('Esta luz não faz este ajuste.');
+  if (!dados) throw new Error(t('Esta luz não faz este ajuste.'));
   await chamar({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: dados, target: { entity_id: entityId } });
 }
 
@@ -606,10 +609,10 @@ export async function servico(dom, nome, alvo, dados) {
 // passar o acesso adiante. Devolve "data:image/jpeg;base64,...".
 export async function fotoDaCamera(entityId) {
   await conectar();
-  if (!/^camera\.[a-z0-9_]+$/.test(String(entityId))) throw new Error('Câmera desconhecida.');
+  if (!/^camera\.[a-z0-9_]+$/.test(String(entityId))) throw new Error(t('Câmera desconhecida.'));
   const { path: caminho } = await chamar({ type: 'auth/sign_path', path: `/api/camera_proxy/${entityId}`, expires: 30 });
   const r = await fetch(lerConfig().haUrl + caminho, { signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(`a câmera respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('a câmera respondeu {status}', { status: r.status }));
   const tipo = r.headers.get('content-type') || 'image/jpeg';
   return `data:${tipo.split(';')[0]};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
 }
@@ -681,16 +684,16 @@ export async function comando(entityId, quer) {
     : dom === 'climate' ? (estado === 'off' ? 'turn_on' : 'turn_off')
     : dom === 'button' ? 'press'
     : null;
-  if (!servico) throw new Error('Este aparelho só mostra informação.');
-  if (dom === 'lock' && soNaPorta().has(entityId)) throw new Error('Esta fechadura só abre na própria porta.');
+  if (!servico) throw new Error(t('Este aparelho só mostra informação.'));
+  if (dom === 'lock' && soNaPorta().has(entityId)) throw new Error(t('Esta fechadura só abre na própria porta.'));
   await chamar({ type: 'call_service', domain: dom, service: servico, target: { entity_id: entityId } });
   if (dom !== 'lock') return;
   // A fechadura confirma mudando de estado; sem isso em 20 s, ela não obedece à distância.
-  for (let t = 0; t < 40; t++) {
+  for (let instante = 0; instante < 40; instante++) {
     await new Promise((r) => setTimeout(r, 500));
     if (estados.get(entityId)?.state !== estado) return;
   }
   salvarConfig({ soNaPorta: [...soNaPorta(), entityId] });
   repassar(estados.get(entityId));
-  throw new Error('A fechadura recebeu o pedido, mas não respondeu. Algumas fechaduras só abrem à distância quando alguém pede na própria porta; o Solar passa a mostrar esta só para ver.');
+  throw new Error(t('A fechadura recebeu o pedido, mas não respondeu. Algumas fechaduras só abrem à distância quando alguém pede na própria porta; o Solar passa a mostrar esta só para ver.'));
 }

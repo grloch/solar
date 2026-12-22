@@ -5,8 +5,9 @@ A casa num programa só. O Solar instala e cuida do **Home Assistant** e da **as
 chaves dos serviços, cadastra os moradores (cada um com o seu mordomo e o seu perfil) e se atualiza
 sozinho.
 
-Windows, Mac e Linux. Documentação: [docs/index.html](docs/index.html) (também em
-Avançado › Documentação, no programa). Instaladores nos [Releases](https://github.com/grloch/solar/releases).
+Windows, Mac e Linux, em inglês, português e espanhol. Documentação: [em português](docs/pt.html),
+[in English](docs/index.html) e [en español](docs/es.html) (também em Avançado › Documentação, no programa, no
+idioma de quem usa). Instaladores nos [Releases](https://github.com/grloch/solar/releases).
 
 ## Desenvolvimento
 

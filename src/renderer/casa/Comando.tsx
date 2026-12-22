@@ -2,14 +2,15 @@
 import { Chave, Icone } from '../comum';
 import { LIGA_DESLIGA, PETS, ligado, podeComandar, type Item } from './aparelhos';
 import { useCasa } from './loja';
+import { t } from '../idioma';
 
 function acaoDe(i: Item) {
-  if (i.dominio === 'lock') return i.estado === 'locked' ? 'Destrancar' : 'Trancar';
-  if (i.dominio === 'cover') return i.estado === 'open' ? 'Fechar' : 'Abrir';
-  if (i.dominio === 'media_player') return i.estado === 'playing' ? 'Pausar' : 'Tocar';
-  if (i.dominio === 'vacuum') return i.estado === 'cleaning' ? 'Voltar à base' : 'Limpar';
-  if (i.dominio === 'climate') return i.estado === 'off' ? 'Ligar' : 'Desligar';
-  return 'Acionar';
+  if (i.dominio === 'lock') return i.estado === 'locked' ? t('Destrancar') : t('Trancar');
+  if (i.dominio === 'cover') return i.estado === 'open' ? t('Fechar') : t('Abrir');
+  if (i.dominio === 'media_player') return i.estado === 'playing' ? t('Pausar') : t('Tocar');
+  if (i.dominio === 'vacuum') return i.estado === 'cleaning' ? t('Voltar à base') : t('Limpar');
+  if (i.dominio === 'climate') return i.estado === 'off' ? t('Ligar') : t('Desligar');
+  return t('Acionar');
 }
 
 export default function Comando({ item, ajustarLuz }: { item: Item; ajustarLuz: () => void }) {
@@ -20,13 +21,13 @@ export default function Comando({ item, ajustarLuz }: { item: Item; ajustarLuz: 
   if (LIGA_DESLIGA.includes(i.dominio)) {
     return (
       <>
-        {i.luz && (i.luz.regula || i.luz.temp || i.luz.cor) && <button className="bloco-ajustes" title="Brilho e cor" aria-label={`Brilho e cor de ${i.nome}`} onClick={ajustarLuz}><Icone nome="ajustes" /></button>}
-        <Chave nome={`Ligar ${i.nome}`} ligada={ligado(i)} mudar={(sim) => casa.comandar(i.id, sim)} />
+        {i.luz && (i.luz.regula || i.luz.temp || i.luz.cor) && <button className="bloco-ajustes" title={t('Brilho e cor')} aria-label={t('Brilho e cor de {nome}', { nome: i.nome })} onClick={ajustarLuz}><Icone nome="ajustes" /></button>}
+        <Chave nome={t('Ligar {nome}', { nome: i.nome })} ligada={ligado(i)} mudar={(sim) => casa.comandar(i.id, sim)} />
       </>
     );
   }
   const acionar = () => {
-    if (i.dominio === 'lock' && i.estado === 'locked' && !confirm('Destrancar a porta?')) return;
+    if (i.dominio === 'lock' && i.estado === 'locked' && !confirm(t('Destrancar a porta?'))) return;
     casa.comandar(i.id);
   };
   const acao = acaoDe(i);

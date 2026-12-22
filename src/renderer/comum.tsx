@@ -2,6 +2,7 @@
 import { createContext, forwardRef, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Mensagem } from './solar';
+import { t } from './idioma';
 
 export const Msg = ({ m, className = '', ...resto }: { m: Mensagem; className?: string; id?: string; role?: string }) => (
   <p className={`msg ${className} ${m.tipo}`} {...resto}>{m.texto}</p>
@@ -89,12 +90,12 @@ export const Icone = ({ nome }: { nome: NomeIcone }) => (
 
 // Uma tela esperando os dados: o giro no meio do espaço dela. Deu erro, a tela mostra a mensagem no lugar.
 export const Carregando = ({ texto }: { texto?: string }) => (
-  <div className="carregando" role="status" aria-label={texto || 'Carregando'}><span className="giro" />{texto && <p>{texto}</p>}</div>
+  <div className="carregando" role="status" aria-label={texto || t('Carregando')}><span className="giro" />{texto && <p>{texto}</p>}</div>
 );
 
 // O caminho para Meu perfil num texto: no computador, um link; no celular (onde Meu perfil não abre), só o nome.
 export const LinkDoPerfil = ({ ir }: { ir?: () => void }) =>
-  ir ? <button type="button" className="link" onClick={ir}>Meu perfil</button> : <>Meu perfil, no Solar do computador</>;
+  ir ? <button type="button" className="link" onClick={ir}>{t('Meu perfil')}</button> : <>{t('Meu perfil, no Solar do computador')}</>;
 
 // Chave de ligar e desligar.
 export const Chave = ({ ligada, mudar, nome, travada }: { ligada: boolean; mudar: (sim: boolean) => void; nome?: string; travada?: boolean }) => (
@@ -121,7 +122,7 @@ export function Dialogo({ id, titulo, fechar, children, largo, fundo }: { id: st
       onClose={fechar}
       onClick={(e) => e.target === ref.current && sair()}
     >
-      <div className="luz-topo"><h2>{titulo}</h2><button data-fechar onClick={sair}>Fechar</button></div>
+      <div className="luz-topo"><h2>{titulo}</h2><button data-fechar onClick={sair}>{t('Fechar')}</button></div>
       {children}
     </dialog>
   );

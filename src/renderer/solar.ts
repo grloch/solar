@@ -1,5 +1,6 @@
 // A ponte com o programa (preload.cjs): pedidos (chamar) e avisos (ouvir).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { traduzirDados } from './idioma';
 
 declare global {
   interface Window {
@@ -16,8 +17,8 @@ export interface Resposta {
   ok: boolean;
   mensagem?: string;
 }
-export const chamar = <T = Resposta>(canal: string, ...args: unknown[]) => window.solar.chamar(canal, ...args) as Promise<T>;
-export const { ouvir } = window.solar;
+export const chamar = <T = Resposta>(canal: string, ...args: unknown[]) => (window.solar.chamar(canal, ...args) as Promise<T>).then(traduzirDados);
+export const ouvir: typeof window.solar.ouvir = (evento, fn) => window.solar.ouvir(evento, (d) => fn(traduzirDados(d)));
 // Aberto no celular (o painel servido pelo Solar da casa, celular.ts), e não na janela do computador.
 export const NO_CELULAR = window.solar.plataforma === 'celular';
 
@@ -49,6 +50,7 @@ export interface Config {
   destino?: { tipo: string; host?: string };
   sessao?: { moradorId?: string; painelId?: string; nome: string; perfil: string }; // painelId: o painel da casa (o celular na parede, sem morador)
   fundos?: Record<string, { pc?: Fundo; celular?: Fundo }>;
+  idioma?: string; // o que quem entrou escolheu em Meu perfil ('' = o do aparelho)
 }
 // O fundo de tela: as manchas que andam, preto ou branco (o tema claro). Cada morador escolhe em Meu perfil.
 export type Fundo = 'animado' | 'preto' | 'branco';

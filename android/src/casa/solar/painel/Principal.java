@@ -118,6 +118,7 @@ public class Principal extends Activity {
     @Override
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
+        T.iniciar(this);
         preferencias = getSharedPreferences(PREFERENCIAS, MODE_PRIVATE);
         getWindow().setStatusBarColor(FUNDO);
         getWindow().setNavigationBarColor(FUNDO);
@@ -348,17 +349,17 @@ public class Principal extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.icone);
         col.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
-        TextView titulo = texto("Conectar ao Solar da casa", 22, TEXTO);
+        TextView titulo = texto(T.t("Conectar ao Solar da casa"), 22, TEXTO);
         titulo.setTypeface(Typeface.DEFAULT_BOLD);
         titulo.setGravity(Gravity.CENTER);
         col.addView(titulo, emCima(16));
-        TextView ajuda = texto("O endereço aparece no Solar do computador, em Meu perfil, no painel do celular. O Solar precisa estar aberto e este aparelho no Wi-Fi de casa.", 14, APAGADO);
+        TextView ajuda = texto(T.t("O endereço aparece no Solar do computador, em Meu perfil, no painel do celular. O Solar precisa estar aberto e este aparelho no Wi-Fi de casa."), 14, APAGADO);
         ajuda.setGravity(Gravity.CENTER);
         col.addView(ajuda, emCima(8));
 
         int chrome = versaoDoNavegador();
         if (chrome > 0 && chrome < CHROME_MINIMO) {
-            TextView velho = texto("O navegador deste aparelho (Android System WebView " + chrome + ") é antigo demais para as telas do Solar. Atualize o \"Android System WebView\" pela Play Store e abra o app de novo.", 14, ERRO);
+            TextView velho = texto(T.t("O navegador deste aparelho (Android System WebView {versao}) é antigo demais para as telas do Solar. Atualize o \"Android System WebView\" pela Play Store e abra o app de novo.", "versao", chrome), 14, ERRO);
             col.addView(velho, emCima(16));
         }
 
@@ -373,10 +374,10 @@ public class Principal extends Activity {
         if (anterior != null) campo.setText(anterior.replaceFirst("^http://", "").replaceFirst("/$", ""));
         col.addView(campo, emCima(20));
 
-        TextView rotuloModo = texto("Como vai usar este aparelho?", 14, TEXTO);
+        TextView rotuloModo = texto(T.t("Como vai usar este aparelho?"), 14, TEXTO);
         col.addView(rotuloModo, emCima(20));
-        final Button meuCelular = botaoDe("Meu celular: como um app comum", false);
-        final Button painelDaCasa = botaoDe("Painel da casa: tela cheia e sempre acesa", false);
+        final Button meuCelular = botaoDe(T.t("Meu celular: como um app comum"), false);
+        final Button painelDaCasa = botaoDe(T.t("Painel da casa: tela cheia e sempre acesa"), false);
         col.addView(meuCelular, emCima(8));
         col.addView(painelDaCasa, emCima(8));
         final String[] modo = {preferencias.getString("modo", MEU_CELULAR)};
@@ -407,9 +408,9 @@ public class Principal extends Activity {
         final TextView situacao = texto(mensagem == null ? "" : mensagem, 14, mensagem == null ? APAGADO : ERRO);
         col.addView(situacao, emCima(8));
 
-        Button conectar = botaoDe("Conectar", true);
+        Button conectar = botaoDe(T.t("Conectar"), true);
         col.addView(conectar, emCima(12));
-        final Button procurar = botaoDe("Procurar na rede", false);
+        final Button procurar = botaoDe(T.t("Procurar na rede"), false);
         col.addView(procurar, emCima(10));
         final LinearLayout achados = new LinearLayout(this);
         achados.setOrientation(LinearLayout.VERTICAL);
@@ -420,10 +421,10 @@ public class Principal extends Activity {
             public void run() {
                 String e = normalizar(campo.getText().toString());
                 if (e == null) {
-                    avisar(situacao, "Digite o endereço que aparece no Solar do computador.", true);
+                    avisar(situacao, T.t("Digite o endereço que aparece no Solar do computador."), true);
                     return;
                 }
-                avisar(situacao, "Conectando...", false);
+                avisar(situacao, T.t("Conectando..."), false);
                 conferir(e, situacao);
             }
         };
@@ -445,16 +446,16 @@ public class Principal extends Activity {
             public void onClick(View v) {
                 procurar.setEnabled(false);
                 achados.removeAllViews();
-                avisar(situacao, "Procurando o Solar na rede de casa...", false);
+                avisar(situacao, T.t("Procurando o Solar na rede de casa..."), false);
                 procurarNaRede(new Achou() {
                     @Override
                     public void pronto(Map<String, String> casas) {
                         procurar.setEnabled(true);
                         if (casas.isEmpty()) {
-                            avisar(situacao, "Nenhum Solar nesta rede. Confira se o Solar está aberto no computador da casa e se este aparelho está no Wi-Fi de casa.", true);
+                            avisar(situacao, T.t("Nenhum Solar nesta rede. Confira se o Solar está aberto no computador da casa e se este aparelho está no Wi-Fi de casa."), true);
                             return;
                         }
-                        avisar(situacao, casas.size() == 1 ? "Achei o Solar:" : "Achei estes:", false);
+                        avisar(situacao, casas.size() == 1 ? T.t("Achei o Solar:") : T.t("Achei estes:"), false);
                         for (final Map.Entry<String, String> c : casas.entrySet()) {
                             Button b = botaoDe(c.getValue() + "  ·  " + c.getKey().replaceFirst("^http://", "").replaceFirst("/$", ""), false);
                             b.setOnClickListener(new View.OnClickListener() {
@@ -543,7 +544,7 @@ public class Principal extends Activity {
                 h.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (casa == null) avisar(situacao, "Não achei o Solar nesse endereço. Confira se ele está aberto no computador da casa e se este aparelho está no Wi-Fi de casa.", true);
+                        if (casa == null) avisar(situacao, T.t("Não achei o Solar nesse endereço. Confira se ele está aberto no computador da casa e se este aparelho está no Wi-Fi de casa."), true);
                         else guardarEAbrir(base);
                     }
                 });
@@ -719,7 +720,7 @@ public class Principal extends Activity {
         });
         raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        cortina = texto("Procurando o Solar da casa...\n\nO painel só funciona com o Solar aberto no computador da casa e com este aparelho no Wi-Fi de casa.", 16, TEXTO);
+        cortina = texto(T.t("Procurando o Solar da casa...\n\nO painel só funciona com o Solar aberto no computador da casa e com este aparelho no Wi-Fi de casa."), 16, TEXTO);
         cortina.setGravity(Gravity.CENTER);
         cortina.setBackgroundColor(FUNDO);
         cortina.setPadding(dp(32), dp(32), dp(32), dp(32));
@@ -728,7 +729,7 @@ public class Principal extends Activity {
 
         botao = new ImageView(this);
         botao.setImageResource(R.drawable.icone);
-        botao.setContentDescription("Menu do Solar");
+        botao.setContentDescription(T.t("Menu do Solar"));
         botao.setPadding(dp(8), dp(8), dp(8), dp(8));
         GradientDrawable fundoBotao = new GradientDrawable();
         fundoBotao.setShape(GradientDrawable.OVAL);
@@ -775,11 +776,11 @@ public class Principal extends Activity {
 
     void abrirMenu(View ancora) {
         PopupMenu menu = new PopupMenu(this, ancora);
-        menu.getMenu().add(0, 1, 0, "Tela do Solar");
-        menu.getMenu().add(0, 2, 1, "Recarregar");
-        if (ehPainel()) menu.getMenu().add(0, 3, 2, ehTelaInicial() ? "Deixar de ser a tela inicial" : "Usar como tela inicial");
-        menu.getMenu().add(0, 5, 3, ehPainel() ? "Usar como meu celular" : "Usar como painel da casa");
-        menu.getMenu().add(0, 4, 4, "Trocar de casa");
+        menu.getMenu().add(0, 1, 0, T.t("Tela do Solar"));
+        menu.getMenu().add(0, 2, 1, T.t("Recarregar"));
+        if (ehPainel()) menu.getMenu().add(0, 3, 2, ehTelaInicial() ? T.t("Deixar de ser a tela inicial") : T.t("Usar como tela inicial"));
+        menu.getMenu().add(0, 5, 3, ehPainel() ? T.t("Usar como meu celular") : T.t("Usar como painel da casa"));
+        menu.getMenu().add(0, 4, 4, T.t("Trocar de casa"));
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(android.view.MenuItem item) {
@@ -846,6 +847,12 @@ public class Principal extends Activity {
 
     // A ponte com a página: window.SolarApp.falar("texto"), parar(), versao().
     class Ponte {
+        // O idioma de quem entrou (a página conta ao abrir): o menu e as notificações do app seguem ele.
+        @JavascriptInterface
+        public void idioma(String idioma) {
+            T.usar(Principal.this, idioma);
+        }
+
         @JavascriptInterface
         public void falar(String texto) {
             if (!vozPronta || texto == null) return;

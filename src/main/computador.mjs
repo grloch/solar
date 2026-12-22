@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { t, nt } from './traduzir.mjs';
 
 const NO_WINDOWS = process.platform === 'win32';
 const METRICAS_MS = 2500;
@@ -64,18 +65,18 @@ export function juntarProcessos(lista, topo = TOPO) {
 
 async function metricasWindows() {
   const d = JSON.parse((await ps(SCRIPT_METRICAS, 25e3)) || 'null');
-  if (!d) throw new Error('Não deu para ler o computador.');
+  if (!d) throw new Error(t('Não deu para ler o computador.'));
   return { cpu: Number(d.cpu) || 0, memoria: d.memoria, disco: d.disco, bateria: d.bateria || null, processos: juntarProcessos(d.processos) };
 }
 
 // Fora do Windows: a CPU pela diferença entre duas leituras do os.cpus(), os processos pelo ps.
 let cpuAntes = null;
 function cpuAgora() {
-  const t = os.cpus().reduce((s, c) => { const v = Object.values(c.times); return { ocioso: s.ocioso + c.times.idle, total: s.total + v.reduce((a, b) => a + b, 0) }; }, { ocioso: 0, total: 0 });
+  const item = os.cpus().reduce((s, c) => { const v = Object.values(c.times); return { ocioso: s.ocioso + c.times.idle, total: s.total + v.reduce((a, b) => a + b, 0) }; }, { ocioso: 0, total: 0 });
   const antes = cpuAntes;
-  cpuAntes = t;
-  if (!antes || t.total === antes.total) return 0;
-  return Math.round(100 * (1 - (t.ocioso - antes.ocioso) / (t.total - antes.total)));
+  cpuAntes = item;
+  if (!antes || item.total === antes.total) return 0;
+  return Math.round(100 * (1 - (item.ocioso - antes.ocioso) / (item.total - antes.total)));
 }
 async function metricasDoSistema() {
   const disco = await fs.statfs(os.homedir()).then((s) => ({ totalGB: Math.round((s.blocks * s.bsize) / 2 ** 30), livreGB: Math.round((s.bavail * s.bsize) / 2 ** 30) })).catch(() => null);
@@ -138,7 +139,7 @@ function scriptDaAcao(acao) {
 // O nome do app pelo id do Windows: "Spotify.exe" -> "Spotify", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic" -> "ZuneMusic".
 export function nomeDoApp(id) {
   const s = String(id || '');
-  const conhecidos = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', vlc: 'VLC', zunemusic: 'Música', zunevideo: 'Filmes e TV' };
+  const conhecidos = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', vlc: 'VLC', zunemusic: t('Música'), zunevideo: t('Filmes e TV') };
   const base = s.split('!').pop().split('\\').pop().replace(/\.exe$/i, '').split('.').pop() || s;
   return conhecidos[base.toLowerCase()] || base;
 }
@@ -333,24 +334,24 @@ export function criarComputador() {
     },
     // Só um nome que está na lista agora (a última leitura) e não é protegido.
     async encerrar(nome) {
-      if (!podeEncerrar(nome)) throw new Error('Esse programa não se encerra pelo celular.');
+      if (!podeEncerrar(nome)) throw new Error(t('Esse programa não se encerra pelo celular.'));
       const lista = (await (metricas?.promessa ?? this.metricas()).catch(() => null))?.processos || [];
-      if (!lista.some((p) => p.nome === nome)) throw new Error('Esse programa não está mais aberto.');
+      if (!lista.some((p) => p.nome === nome)) throw new Error(t('Esse programa não está mais aberto.'));
       if (NO_WINDOWS) await ps(`Stop-Process -Name '${String(nome).replace(/'/g, "''")}' -Force -ErrorAction Stop`, 15e3);
       else await rodar('pkill', ['-x', String(nome)], 15e3);
       metricas = null;
     },
     async acaoDeMidia(acao) {
-      if (!NO_WINDOWS) throw new Error('Os botões de mídia só funcionam no Windows.');
-      if (!ACOES_DE_MIDIA.includes(acao)) throw new Error('Pedido desconhecido.');
+      if (!NO_WINDOWS) throw new Error(t('Os botões de mídia só funcionam no Windows.'));
+      if (!ACOES_DE_MIDIA.includes(acao)) throw new Error(t('Pedido desconhecido.'));
       await ps(scriptDaAcao(acao), 10e3);
       midia = null;
     },
     async esquecerBluetooth(nome) {
-      if (!NO_WINDOWS) throw new Error('Isso só funciona no Windows.');
-      if (!bt.lista.some((a) => a.nome === nome)) throw new Error('Esse aparelho não está na lista.');
+      if (!NO_WINDOWS) throw new Error(t('Isso só funciona no Windows.'));
+      if (!bt.lista.some((a) => a.nome === nome)) throw new Error(t('Esse aparelho não está na lista.'));
       const saiu = Number((await ps(scriptEsquecer(nome), 60e3)).trim());
-      if (!saiu) throw new Error('O Windows não esqueceu o aparelho. Tente em Configurações, Bluetooth, no computador.');
+      if (!saiu) throw new Error(t('O Windows não esqueceu o aparelho. Tente em Configurações, Bluetooth, no computador.'));
       bt.lista = bt.lista.filter((a) => a.nome !== nome);
       return saiu;
     },

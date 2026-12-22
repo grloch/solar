@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PASTA, gravarDados, lerDados, moradores, registrar } from './casa.mjs';
+import { t } from './traduzir.mjs';
 
 const ATE_MS = 12 * 3_600_000;
 const GUARDAR_MS = 3 * 86_400_000;
@@ -13,15 +14,15 @@ const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit
 
 // O texto do lembrete (exportado para o teste).
 export function mensagem(l, agora = Date.now()) {
-  const atraso = agora - Date.parse(l.quando) > 5 * 60_000 ? ` (era para as ${hora(l.quando)})` : '';
+  const atraso = agora - Date.parse(l.quando) > 5 * 60_000 ? t(' (era para as {v})', { v: hora(l.quando) }) : '';
   return `Lembrete: ${l.texto}${atraso}`;
 }
 
 // O que mandar agora: os lembretes na hora (ou atrasados até ATE_MS) que ainda não foram. Devolve [lembrete].
 export function vencidos(lista, enviados, agora = Date.now()) {
   return (Array.isArray(lista) ? lista : []).filter((l) => {
-    const t = Date.parse(l?.quando);
-    return l?.id && !Number.isNaN(t) && t <= agora && agora - t <= ATE_MS && !enviados[l.id];
+    const instante = Date.parse(l?.quando);
+    return l?.id && !Number.isNaN(instante) && instante <= agora && agora - instante <= ATE_MS && !enviados[l.id];
   });
 }
 
@@ -37,7 +38,7 @@ function conferir(avisar) {
       continue;
     }
     for (const l of vencidos(d?.lembretes, enviados, agora)) {
-      avisar(m.id, mensagem(l, agora));
+      avisar(m.id, () => mensagem(l, agora));
       enviados[l.id] = agora;
       mudou = true;
     }

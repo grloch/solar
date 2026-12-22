@@ -3,6 +3,7 @@
 // com os textos da própria central em português (frontend/get_translations) e manda as respostas de volta.
 // Tuya e Bambu Lab têm caminho próprio (integracoes.mjs) e ficam fora daqui.
 import { api } from './integracoes.mjs';
+import { t, nt, idiomaAgora } from './traduzir.mjs';
 
 // As que o Solar cuida por conta própria, e a Tuya oficial (briga com a Xtend Tuya pelos mesmos aparelhos).
 export const PROPRIAS = new Set(['xtend_tuya', 'bambu_lab', 'tuya', 'xiaomi_home']);
@@ -42,24 +43,24 @@ export const achadas = (fluxos, nomes = {}) =>
 
 // Os motivos comuns de parada e de erro que a central às vezes não traduz.
 const MOTIVOS = {
-  missing_credentials: 'essa integração entra pela conta da marca e precisa de uma credencial de aplicativo cadastrada na central; o Solar ainda não cadastra isso',
-  missing_configuration: 'essa integração precisa de uma configuração que ainda não existe na central',
-  already_configured: 'isso já está conectado',
-  already_in_progress: 'já há uma conexão dessa em andamento',
-  single_instance_allowed: 'essa integração só pode ser conectada uma vez, e já está',
-  no_devices_found: 'nenhum aparelho foi encontrado na rede',
-  cannot_connect: 'não deu para conectar',
-  invalid_auth: 'a conta ou a senha não foram aceitas',
-  unknown: 'aconteceu um erro inesperado',
-  reauth_successful: 'a conta foi conectada de novo',
-  oauth_error: 'o site da marca devolveu um erro no login',
-  oauth_timeout: 'o login no site da marca demorou demais',
-  user_rejected_authorize: 'o acesso não foi autorizado no site da marca',
-  not_supported: 'esse aparelho não é compatível',
+  missing_credentials: nt('essa integração entra pela conta da marca e precisa de uma credencial de aplicativo cadastrada na central; o Solar ainda não cadastra isso'),
+  missing_configuration: nt('essa integração precisa de uma configuração que ainda não existe na central'),
+  already_configured: nt('isso já está conectado'),
+  already_in_progress: nt('já há uma conexão dessa em andamento'),
+  single_instance_allowed: nt('essa integração só pode ser conectada uma vez, e já está'),
+  no_devices_found: nt('nenhum aparelho foi encontrado na rede'),
+  cannot_connect: nt('não deu para conectar'),
+  invalid_auth: nt('a conta ou a senha não foram aceitas'),
+  unknown: nt('aconteceu um erro inesperado'),
+  reauth_successful: nt('a conta foi conectada de novo'),
+  oauth_error: nt('o site da marca devolveu um erro no login'),
+  oauth_timeout: nt('o login no site da marca demorou demais'),
+  user_rejected_authorize: nt('o acesso não foi autorizado no site da marca'),
+  not_supported: nt('esse aparelho não é compatível'),
 };
 // Troca {chave} pelo valor (description_placeholders da central) e tira o HTML que algumas mandam (links do login).
-const preencher = (t, p = {}) =>
-  String(t || '')
+const preencher = (item, p = {}) =>
+  String(item || '')
     .replace(/\{(\w+)\}/g, (m, k) => (p[k] !== undefined && p[k] !== null ? String(p[k]) : m))
     .replace(/<[^>]+>/g, '')
     .replace(/^#{1,6}\s*/gm, '') // títulos em Markdown
@@ -96,16 +97,16 @@ export function passoParaTela(r, txt = () => '') {
   const dom = r.handler;
   const base = `component.${dom}.config.step.${r.step_id}.`;
   const p = r.description_placeholders || {};
-  const t = (k) => preencher(txt(k), p);
-  const erro = (k) => t(`component.${dom}.config.error.${k}`) || t(`component.${dom}.config.abort.${k}`) || MOTIVOS[k]?.replace(/^./, (c) => c.toUpperCase()) || k.replace(/_/g, ' ');
-  const comum = { fluxo: r.flow_id, dominio: dom, passo: r.step_id || '', titulo: t(`${base}title`), descricao: t(`${base}description`) };
+  const item = (k) => preencher(txt(k), p);
+  const erro = (k) => item(`component.${dom}.config.error.${k}`) || item(`component.${dom}.config.abort.${k}`) || (MOTIVOS[k] && t(MOTIVOS[k]))?.replace(/^./, (c) => c.toUpperCase()) || k.replace(/_/g, ' ');
+  const comum = { fluxo: r.flow_id, dominio: dom, passo: r.step_id || '', titulo: item(`${base}title`), descricao: item(`${base}description`) };
   if (r.type === 'form') {
     const campos = [];
     for (const f of r.data_schema || []) {
       if (f.type === 'expandable') {
-        const rotulo = t(`${base}sections.${f.name}.name`) || f.name.replace(/_/g, ' ');
-        for (const s of f.schema || []) campos.push({ ...campo(s, t, base, f.name), secaoRotulo: rotulo });
-      } else campos.push(campo(f, t, base));
+        const rotulo = item(`${base}sections.${f.name}.name`) || f.name.replace(/_/g, ' ');
+        for (const s of f.schema || []) campos.push({ ...campo(s, item, base, f.name), secaoRotulo: rotulo });
+      } else campos.push(campo(f, item, base));
     }
     const erros = Object.fromEntries(Object.entries(r.errors || {}).map(([k, v]) => [k, erro(v)]));
     const tela = { ...comum, tipo: 'formulario', campos, erros };
@@ -113,12 +114,12 @@ export function passoParaTela(r, txt = () => '') {
   }
   if (r.type === 'menu') {
     const opcoes = Array.isArray(r.menu_options) ? r.menu_options.map((o) => [o, '']) : Object.entries(r.menu_options || {});
-    return { ...comum, tipo: 'menu', opcoes: opcoes.map(([id, rot]) => ({ id, rotulo: t(`${base}menu_options.${id}`) || rot || id.replace(/_/g, ' ') })) };
+    return { ...comum, tipo: 'menu', opcoes: opcoes.map(([id, rot]) => ({ id, rotulo: item(`${base}menu_options.${id}`) || rot || id.replace(/_/g, ' ') })) };
   }
   if (r.type === 'external') return { ...comum, tipo: 'externo', url: r.url };
   if (r.type === 'external_done') return { ...comum, tipo: 'externo-feito' };
   if (r.type === 'progress') {
-    const descricao = t(`component.${dom}.config.progress.${r.progress_action}`) || comum.descricao;
+    const descricao = item(`component.${dom}.config.progress.${r.progress_action}`) || comum.descricao;
     const url = linkNoTexto(p);
     // Espera com link de login: é um login no site da marca (a central espera a volta do navegador).
     // voltaFixa: a marca devolve o navegador para http://homeassistant.local:8123 (a Xiaomi só aceita esse endereço).
@@ -127,7 +128,7 @@ export function passoParaTela(r, txt = () => '') {
   if (r.type === 'progress_done') return { ...comum, tipo: 'esperando-feito' };
   if (r.type === 'create_entry') return { ...comum, tipo: 'pronto', nome: r.title || '' };
   if (r.type === 'abort') return { ...comum, tipo: 'parou', mensagem: `${erro(r.reason).replace(/\.$/, '')}.` };
-  return { ...comum, tipo: 'parou', mensagem: `A central respondeu algo que o Solar não conhece (${r.type}).` };
+  return { ...comum, tipo: 'parou', mensagem: t('A central respondeu algo que o Solar não conhece ({type}).', { type: r.type }) };
 }
 // Xiaomi (regras do mordomo): a região é a mesma do app (o Brasil não está na lista: Singapura ou EUA); o idioma, o
 // português do Brasil; o endereço de volta do login é fixo (o Solar acerta na janela dele) e a "detecção de rede" fica
@@ -136,7 +137,7 @@ const REGIOES_XIAOMI = { cn: 'China continental', de: 'Europa', i2: 'Índia', ru
 function ajustarXiaomi(tela) {
   for (const c of tela.campos) {
     if (c.nome === 'cloud_server') c.opcoes = c.opcoes?.map((o) => ({ ...o, rotulo: REGIOES_XIAOMI[o.valor] || o.rotulo }));
-    if (c.nome === 'cloud_server') Object.assign(c, { padrao: !c.padrao || c.padrao === 'cn' ? 'sg' : c.padrao, ajuda: 'A mesma região do app Xiaomi Home (Mi Home). Contas do Brasil costumam ficar em Singapura ou nos Estados Unidos; se a lista de aparelhos vier vazia, conecte de novo com a outra.' });
+    if (c.nome === 'cloud_server') Object.assign(c, { padrao: !c.padrao || c.padrao === 'cn' ? 'sg' : c.padrao, ajuda: t('A mesma região do app Xiaomi Home (Mi Home). Contas do Brasil costumam ficar em Singapura ou nos Estados Unidos; se a lista de aparelhos vier vazia, conecte de novo com a outra.') });
     if (c.nome === 'integration_language' && c.opcoes?.some((o) => o.valor === 'pt-BR')) c.padrao = 'pt-BR';
     if (c.nome === 'oauth_redirect_url') c.tipo = 'fixo';
     if (c.nome === 'network_detect_config') Object.assign(c, { tipo: 'fixo', padrao: false });
@@ -166,11 +167,11 @@ export function respostas(campos, valores = {}) {
 export async function lerCatalogo(central) {
   return catalogo(await central({ type: 'integration/descriptions' }));
 }
-// Os textos em português do assistente dessa integração.
+// Os textos do assistente dessa integração, no idioma de quem pediu (as traduções da própria central).
 export async function textos(central, dominio) {
   const lido = {};
   for (const categoria of ['config', 'selector']) {
-    const r = await central({ type: 'frontend/get_translations', language: 'pt-BR', category: categoria, integration: [dominio] }).catch(() => null);
+    const r = await central({ type: 'frontend/get_translations', language: { pt: 'pt-BR', en: 'en', es: 'es' }[idiomaAgora()], category: categoria, integration: [dominio] }).catch(() => null);
     Object.assign(lido, r?.resources || {});
   }
   return (k) => lido[k] || '';

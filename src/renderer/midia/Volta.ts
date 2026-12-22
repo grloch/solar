@@ -42,7 +42,7 @@ export function useVoltaParaCasa(aba: string, irCasa: () => void, menuAberto: bo
     const tocou = () => void (toque.current = Date.now());
     const opcoes = { capture: true, passive: true };
     for (const e of ['pointerdown', 'keydown', 'input', 'wheel']) window.addEventListener(e, tocou, opcoes);
-    const t = setInterval(() => {
+    const relogio = setInterval(() => {
       if (!ehPainel() && !usaAvatar()) return; // usado como avatar, também no celular pessoal: o descanso é o avatar
       const { aba, irCasa, menuAberto, fecharMenu, fixa } = atual.current;
       if (fixa) return; // fixada pelo alfinete da barra: nada volta nem fecha sozinho
@@ -64,7 +64,7 @@ export function useVoltaParaCasa(aba: string, irCasa: () => void, menuAberto: bo
       }
     }, PASSO_MS);
     return () => {
-      clearInterval(t);
+      clearInterval(relogio);
       for (const e of ['pointerdown', 'keydown', 'input', 'wheel']) window.removeEventListener(e, tocou, opcoes);
     };
   }, []);
@@ -79,10 +79,10 @@ export function useVoltaParaCasa(aba: string, irCasa: () => void, menuAberto: bo
         .then((r) => { if (vivo && r.ok && r.tocando) tocandoAte.current = Date.now(); })
         .catch(() => {});
     ler();
-    const t = setInterval(ler, SPOTIFY_LER_MS);
+    const relogio = setInterval(ler, SPOTIFY_LER_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, [aba]);
 }

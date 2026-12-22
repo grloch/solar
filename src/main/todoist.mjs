@@ -1,3 +1,4 @@
+import { t } from './traduzir.mjs';
 // Tarefas do Todoist de cada morador (o token fica em Meu perfil), para a página Hoje: as abertas, criar e concluir
 // (com desfazer). No mordomo vinham pela integração da central; aqui o Solar fala direto com o Todoist, com o
 // token de quem está usando. O token nunca sai daqui (nem no erro).
@@ -9,8 +10,8 @@ async function pedir(token, caminho, { metodo = 'GET', corpo } = {}) {
   const tentar = (base) => fetch(base + caminho, { method: metodo, headers, body: corpo ? JSON.stringify(corpo) : undefined, signal: AbortSignal.timeout(20000) });
   let r = await tentar(API);
   if (r.status === 404 || r.status === 410) r = await tentar(ANTIGA);
-  if (r.status === 401 || r.status === 403) throw new Error('o Todoist recusou o token (confira em Meu perfil)');
-  if (!r.ok) throw new Error(`o Todoist respondeu ${r.status}`);
+  if (r.status === 401 || r.status === 403) throw new Error(t('o Todoist recusou o token (confira em Meu perfil)'));
+  if (!r.ok) throw new Error(t('o Todoist respondeu {status}', { status: r.status }));
   return r.status === 204 ? null : r.json().catch(() => null);
 }
 
@@ -29,16 +30,16 @@ function diaEHora(due) {
 
 export function arrumar(lista) {
   return lista
-    .filter((t) => !t.is_completed && !t.checked && !t.completed_at && !t.is_deleted)
-    .map((t) => ({
-      id: String(t.id),
-      texto: String(t.content || ''),
-      descricao: String(t.description || ''),
-      vence: venceDe(t.due),
-      ...diaEHora(t.due),
-      prazo: t.deadline?.date || null, // o "Prazo" (Deadline) do Todoist
-      prioridade: [1, 2, 3, 4].includes(t.priority) ? t.priority : 1,
-      urgente: t.priority === 4,
+    .filter((item) => !item.is_completed && !item.checked && !item.completed_at && !item.is_deleted)
+    .map((item2) => ({
+      id: String(item2.id),
+      texto: String(item2.content || ''),
+      descricao: String(item2.description || ''),
+      vence: venceDe(item2.due),
+      ...diaEHora(item2.due),
+      prazo: item2.deadline?.date || null, // o "Prazo" (Deadline) do Todoist
+      prioridade: [1, 2, 3, 4].includes(item2.priority) ? item2.priority : 1,
+      urgente: item2.priority === 4,
     }))
     .sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999') || Number(b.urgente) - Number(a.urgente));
 }
@@ -59,14 +60,14 @@ export async function tarefas(token) {
 
 const idLimpo = (id) => {
   const s = String(id || '');
-  if (!/^[A-Za-z0-9_-]{1,40}$/.test(s)) throw new Error('Tarefa desconhecida.');
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(s)) throw new Error(t('Tarefa desconhecida.'));
   return s;
 };
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const HORA = /^\d{2}:\d{2}$/;
 const diaValido = (d, nome) => {
   if (!d) return null;
-  if (!DIA.test(d) || Number.isNaN(new Date(`${d}T12:00:00`).getTime())) throw new Error(`${nome} inválido.`);
+  if (!DIA.test(d) || Number.isNaN(new Date(`${d}T12:00:00`).getTime())) throw new Error(t('{nome} inválido.', { nome }));
   return d;
 };
 
@@ -75,22 +76,22 @@ const diaValido = (d, nome) => {
 // quando: 'hoje' ou 'amanha' (atalhos da tela); data: o dia escolhido; urgente: atalho para a prioridade 4.
 export function camposDaTarefa({ texto, descricao, quando, data, hora, prazo, prioridade, urgente } = {}, { nova = false, agora = new Date() } = {}) {
   const content = String(texto || '').replace(/\s+/g, ' ').trim();
-  if (!content) throw new Error('Escreva a tarefa.');
-  if (content.length > 500) throw new Error('A tarefa ficou longa demais.');
-  const t = { content };
-  if (descricao !== undefined) t.description = String(descricao || '').slice(0, 4000);
+  if (!content) throw new Error(t('Escreva a tarefa.'));
+  if (content.length > 500) throw new Error(t('A tarefa ficou longa demais.'));
+  const item = { content };
+  if (descricao !== undefined) item.description = String(descricao || '').slice(0, 4000);
   const p = urgente ? 4 : Number(prioridade) || 1;
-  t.priority = [1, 2, 3, 4].includes(p) ? p : 1;
+  item.priority = [1, 2, 3, 4].includes(p) ? p : 1;
   if (quando === 'hoje' || quando === 'amanha') data = diaDe(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + (quando === 'amanha' ? 1 : 0)));
   data = diaValido(data, 'Dia');
-  if (hora && !HORA.test(hora)) throw new Error('Hora inválida.');
-  if (data && hora) t.due_datetime = new Date(`${data}T${hora}:00`).toISOString(); // a hora daqui, em UTC
-  else if (data) t.due_date = data;
-  else if (!nova) t.due_string = 'no date';
+  if (hora && !HORA.test(hora)) throw new Error(t('Hora inválida.'));
+  if (data && hora) item.due_datetime = new Date(`${data}T${hora}:00`).toISOString(); // a hora daqui, em UTC
+  else if (data) item.due_date = data;
+  else if (!nova) item.due_string = 'no date';
   const limite = diaValido(prazo, 'Prazo');
-  if (limite) t.deadline_date = limite;
-  else if (!nova) t.deadline_date = null;
-  return t;
+  if (limite) item.deadline_date = limite;
+  else if (!nova) item.deadline_date = null;
+  return item;
 }
 export const novaTarefa = (pedido, agora = new Date()) => camposDaTarefa(pedido, { nova: true, agora });
 export async function criar(token, pedido) {

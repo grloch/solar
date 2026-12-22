@@ -12,9 +12,10 @@ import { flushSync } from 'react-dom';
 import { Carregando, Dialogo, Tela, Topo, LinkDoPerfil } from '../comum';
 import { chamar, limparErro, NO_CELULAR, type Resposta } from '../solar';
 import { STREAMINGS, streamingDoTmdb, type Streaming } from './streamings';
+import { t, LOCAL, diasDaSemana } from '../idioma';
 
 const DIA_MS = 86_400_000;
-const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const SEMANA = diasDaSemana('short');
 
 interface Episodio {
   data: string;
@@ -73,13 +74,13 @@ function useAbrirStreaming() {
   const [recado, setRecado] = useState('');
   useEffect(() => {
     if (!recado) return;
-    const t = setTimeout(() => setRecado(''), 4000);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => setRecado(''), 4000);
+    return () => clearTimeout(relogio);
   }, [recado]);
   const abrir = useCallback(async (url: string, nome: string) => {
     if (!NO_CELULAR) return void abrirFora(url);
     const r = await chamar<{ ok: boolean; abriu?: boolean }>('abrir:no-computador', url).catch(() => null);
-    if (r?.abriu) setRecado(`${nome} abriu no computador.`);
+    if (r?.abriu) setRecado(t('{nome} abriu no computador.', { nome }));
     else abrirFora(url);
   }, []);
   const aviso = recado ? <div className="recado-flutuante" role="status">{recado}</div> : null;
@@ -101,23 +102,23 @@ function quando(iso: string) {
   const n = diasAte(iso);
   const [a, m, d] = iso.split('-');
   if (n === 0) return 'hoje';
-  if (n === 1) return 'amanhã';
+  if (n === 1) return t('amanhã');
   const data = `${d}/${m}${a === String(new Date().getFullYear()) ? '' : `/${a}`}`;
   if (n < 0) return data;
   const dia = SEMANA[new Date(+a, +m - 1, +d).getDay()];
-  return n <= 30 ? `${dia}, ${data} · em ${n} dias` : `${dia}, ${data}`;
+  return n <= 30 ? t('{dia}, {data} · em {n} dias', { dia, data, n }) : `${dia}, ${data}`;
 }
 // O próximo episódio ("T1E9 · hoje às ~23h").
 function situacao(e: Serie) {
   if (!e.proximo) return null;
   const h = horaEp(e.proximo);
-  return { texto: `${codigo(e.proximo)} · ${quando(e.proximo.data)}${h ? ` às ${h}` : ''}`, perto: diasAte(e.proximo.data) <= 1 };
+  return { texto: `${codigo(e.proximo)} · ${quando(e.proximo.data)}${h ? t(' às {h}', { h }) : ''}`, perto: diasAte(e.proximo.data) <= 1 };
 }
 // Próximas datas primeiro; sem data, depois; terminadas e canceladas no fim.
 const ordem = (e: Serie) => (e.proximo ? e.proximo.data : e.status === 'Ended' || e.status === 'Canceled' ? '9999-99-99' : '9999-00-00');
 
 type Visao = 'series' | 'cinema' | 'eventos' | 'streamings';
-const VISOES: [Visao, string][] = [['series', 'Séries'], ['cinema', 'Cinema'], ['eventos', 'Eventos'], ['streamings', 'Streamings']];
+const VISOES: [Visao, string][] = [['series', t('Séries')], ['cinema', t('Cinema')], ['eventos', t('Eventos')], ['streamings', t('Streamings')]];
 
 // Os streamings que a pessoa assina: no moradores.json da casa.
 interface Preferencias { streamings: string[]; rede?: boolean }
@@ -146,14 +147,14 @@ interface Cinema {
 // "Hoje", "Amanhã", "sáb 27".
 function rotuloDia(iso: string) {
   const n = diasAte(iso);
-  if (n === 0) return 'Hoje';
-  if (n === 1) return 'Amanhã';
+  if (n === 0) return t('Hoje');
+  if (n === 1) return t('Amanhã');
   const [a, m, d] = iso.split('-').map(Number);
   return `${SEMANA[new Date(a, m - 1, d).getDay()]} ${d}`;
 }
 const duracao = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
 // "Cinemark Shopping X - Cidade" vira "Cinemark Shopping X".
-const nomeCinema = (nome?: string) => (nome ?? 'Cinema').replace(/\s+-\s+[^-]+$/, '');
+const nomeCinema = (nome?: string) => (nome ?? t('Cinema')).replace(/\s+-\s+[^-]+$/, '');
 
 function Capa({ caminho, largura = 154 }: { caminho?: string | null; largura?: 92 | 154 | 342 | 780 }) {
   return caminho ? <img className="series-capa" src={poster(caminho, largura)} alt="" loading="lazy" /> : <span className="series-capa vazia" />;
@@ -173,7 +174,7 @@ function Acompanhar({ seguiu }: { seguiu: (d: Dados, msg: string) => void }) {
     setOcupado(false);
     if (!r.ok) return setMsg(r.mensagem || '');
     setAchadas(r.achadas || []);
-    if (!r.achadas?.length) setMsg('Nenhuma série com esse nome.');
+    if (!r.achadas?.length) setMsg(t('Nenhuma série com esse nome.'));
   };
   const seguir = async (a: Achada) => {
     setOcupado(true);
@@ -187,9 +188,9 @@ function Acompanhar({ seguiu }: { seguiu: (d: Dados, msg: string) => void }) {
   return (
     <section className="series-acompanhar">
       <form className="local-busca" onSubmit={procurar}>
-        <input data-campo="serie-busca" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Acompanhar uma série: nome" aria-label="Nome da série" autoComplete="off" spellCheck={false} />
-        <button type="submit" disabled={ocupado || texto.trim().length < 2}>Procurar</button>
-        {achadas && <button type="button" onClick={() => setAchadas(null)}>Fechar</button>}
+        <input data-campo="serie-busca" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={t('Acompanhar uma série: nome')} aria-label={t('Nome da série')} autoComplete="off" spellCheck={false} />
+        <button type="submit" disabled={ocupado || texto.trim().length < 2}>{t('Procurar')}</button>
+        {achadas && <button type="button" onClick={() => setAchadas(null)}>{t('Fechar')}</button>}
       </form>
       {msg && <p className="aviso">{msg}</p>}
       {achadas && achadas.length > 0 && (
@@ -198,7 +199,7 @@ function Acompanhar({ seguiu }: { seguiu: (d: Dados, msg: string) => void }) {
             <li key={a.id}>
               <button disabled={ocupado} onClick={() => seguir(a)} title={a.sinopse || ''}>
                 <Capa caminho={a.poster} largura={92} />
-                <span><b>{a.nome}</b>{a.ano && <span className="apagado"> ({a.ano})</span>}<small>Acompanhar</small></span>
+                <span><b>{a.nome}</b>{a.ano && <span className="apagado"> ({a.ano})</span>}<small>{t('Acompanhar')}</small></span>
               </button>
             </li>
           ))}
@@ -224,7 +225,7 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
     const r = await chamar<Resposta & Dados>('series:largar', s.id).catch((x) => ({ ok: false, mensagem: limparErro(x) }));
     setAberta(null);
     setLargando(false);
-    mudou(r.ok ? (r as Dados) : d, r.ok ? `Parou de acompanhar ${s.nome}.` : r.mensagem);
+    mudou(r.ok ? (r as Dados) : d, r.ok ? t('Parou de acompanhar {nome}.', { nome: s.nome }) : r.mensagem);
   };
   return (
     <>
@@ -232,11 +233,11 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
       <Acompanhar seguiu={mudou} />
       {(d.hoje || []).length > 0 && (
         <section className="series-hoje">
-          <h3>Hoje</h3>
-          {d.hoje!.map((x) => <p key={x.id}><b>{x.nome}</b> {codigo(x)}{horaEp(x) && ` às ${horaEp(x)}`}{x.titulo && x.episodio !== 1 && <span className="apagado"> · "{x.titulo}"</span>}</p>)}
+          <h3>{t('Hoje')}</h3>
+          {d.hoje!.map((x) => <p key={x.id}><b>{x.nome}</b> {codigo(x)}{horaEp(x) && t(' às {horaEp}', { horaEp: horaEp(x) })}{x.titulo && x.episodio !== 1 && <span className="apagado"> · "{x.titulo}"</span>}</p>)}
         </section>
       )}
-      {!lista.length ? <p className="apagado">Nenhuma série acompanhada ainda. Procure pelo nome acima.</p> : (
+      {!lista.length ? <p className="apagado">{t('Nenhuma série acompanhada ainda. Procure pelo nome acima.')}</p> : (
         <div className="series-lista">
           {lista.map((e) => {
             const sit = situacao(e);
@@ -257,7 +258,7 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
       )}
       {(d.novidades || []).length > 0 && (
         <section className="series-novidades">
-          <h3>Novidades</h3>
+          <h3>{t('Novidades')}</h3>
           {d.novidades!.slice(0, 6).map((n) => <p key={`${n.id}-${n.em}`}>{n.texto}</p>)}
         </section>
       )}
@@ -269,17 +270,17 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
               <p>{[aberta.contexto?.texto, situacao(aberta)?.texto].filter(Boolean).join(' · ')}</p>
               {aberta.sinopse && <p className="apagado">{aberta.sinopse}</p>}
               <div className="series-botoes">
-                {(aberta.links || []).map((l) => <button key={l.url} onClick={() => void abrirStreaming(l.url, l.nome)}>Abrir: {l.nome}</button>)}
-                {!aberta.links?.length && <span className="apagado">{aberta.ultimo ? 'Sem streaming no Brasil por enquanto.' : 'Ainda não estreou.'}</span>}
-                <button onClick={() => abrirFora(tmdbSerie(aberta.id))}>Ver no TMDB</button>
+                {(aberta.links || []).map((l) => <button key={l.url} onClick={() => void abrirStreaming(l.url, l.nome)}>{t('Abrir: {nome}', { nome: l.nome })}</button>)}
+                {!aberta.links?.length && <span className="apagado">{aberta.ultimo ? t('Sem streaming no Brasil por enquanto.') : t('Ainda não estreou.')}</span>}
+                <button onClick={() => abrirFora(tmdbSerie(aberta.id))}>{t('Ver no TMDB')}</button>
               </div>
               {largando ? (
                 <div className="agendas-confirmar">
-                  <span>Parar de acompanhar {aberta.nome}?</span>
-                  <button className="perigo" onClick={() => largar(aberta)}>Parar</button>
-                  <button onClick={() => setLargando(false)}>Cancelar</button>
+                  <span>{t('Parar de acompanhar {nome}?', { nome: aberta.nome })}</span>
+                  <button className="perigo" onClick={() => largar(aberta)}>{t('Parar')}</button>
+                  <button onClick={() => setLargando(false)}>{t('Cancelar')}</button>
                 </div>
-              ) : <button className="series-largar" onClick={() => setLargando(true)}>Parar de acompanhar</button>}
+              ) : <button className="series-largar" onClick={() => setLargando(true)}>{t('Parar de acompanhar')}</button>}
             </div>
           </div>
         </Dialogo>
@@ -290,16 +291,16 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
 
 function VisaoCartaz({ filmes }: { filmes: Filme[] }) {
   const [aberto, setAberto] = useState<Filme | null>(null);
-  if (!filmes.length) return <p className="apagado">Sem a lista de filmes em cartaz agora.</p>;
+  if (!filmes.length) return <p className="apagado">{t('Sem a lista de filmes em cartaz agora.')}</p>;
   return (
     <>
-      <p className="apagado">Em cartaz nos cinemas do Brasil ({filmes.length}).</p>
+      <p className="apagado">{t('Em cartaz nos cinemas do Brasil ({length}).', { length: filmes.length })}</p>
       <div className="series-cartaz">
-        {[...filmes].sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR')).map((f) => (
+        {[...filmes].sort((a, b) => a.titulo.localeCompare(b.titulo, LOCAL)).map((f) => (
           <button key={f.id} className="series-filme" onClick={() => setAberto(f)}>
             <Capa caminho={f.poster} />
             <b>{f.titulo}</b>
-            {f.nota != null && <small className="apagado">nota {f.nota.toFixed(1).replace('.', ',')}</small>}
+            {f.nota != null && <small className="apagado">{t('nota {n}', { n: f.nota.toLocaleString(LOCAL, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}</small>}
           </button>
         ))}
       </div>
@@ -308,9 +309,9 @@ function VisaoCartaz({ filmes }: { filmes: Filme[] }) {
           <div className="series-detalhe">
             <Capa caminho={aberto.poster} largura={342} />
             <div>
-              <p>{[aberto.estreia && `Estreou em ${aberto.estreia.split('-').reverse().join('/')}`, aberto.nota != null && `nota ${aberto.nota.toFixed(1).replace('.', ',')}`].filter(Boolean).join(' · ')}</p>
+              <p>{[aberto.estreia && t('Estreou em {data}', { data: new Date(aberto.estreia + 'T12:00').toLocaleDateString(LOCAL) }), aberto.nota != null && t('nota {nota}', { nota: aberto.nota.toLocaleString(LOCAL, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })].filter(Boolean).join(' · ')}</p>
               {aberto.sinopse && <p className="apagado">{aberto.sinopse}</p>}
-              <div className="series-botoes"><button onClick={() => abrirFora(tmdbFilme(aberto.id))}>Ver no TMDB</button></div>
+              <div className="series-botoes"><button onClick={() => abrirFora(tmdbFilme(aberto.id))}>{t('Ver no TMDB')}</button></div>
             </div>
           </div>
         </Dialogo>
@@ -326,8 +327,8 @@ function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; 
   const [aberto, setAberto] = useState<FilmeLocal | null>(null);
   const ler = (forcar = false) => chamar<Resposta & Cinema>('cinema:ler', { forcar }).then(setC, (e) => setC({ ok: false, mensagem: limparErro(e) }));
   useEffect(() => {
-    const t = setInterval(() => ler(), 30 * 60e3);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => ler(), 30 * 60e3);
+    return () => clearInterval(relogio);
   }, []);
   useEffect(() => void ler(rodada > 0).finally(terminou), [rodada]);
   if (!c) return <Carregando />;
@@ -346,18 +347,18 @@ function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; 
         .filter((x) => x.sessoes.length),
     }))
     .filter((f) => f.cinemas.length)
-    .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+    .sort((a, b) => a.titulo.localeCompare(b.titulo, LOCAL));
   const raio = c.raioKm ?? 25;
   // A sinopse vem do Em cartaz do TMDB, quando o título bate (o Ingresso não manda).
-  const simples = (t: string) => t.normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const simples = (texto: string) => texto.normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase();
   const sinopse = (f: FilmeLocal) => cartaz.find((x) => simples(x.titulo) === simples(f.titulo))?.sinopse || null;
 
   // Sem sessões por perto: os filmes em cartaz no Brasil (TMDB), se a pessoa tem o token.
   if (!dias.length) {
-    const porque = !c.ok ? `Sessões de perto indisponíveis agora (${c.mensagem}).`
-      : c.foraDoBrasil ? 'As sessões de cinema são do Ingresso.com, só no Brasil.'
-      : c.erro ? `Sessões de perto indisponíveis agora (${c.erro}).`
-      : `Nenhum cinema com sessão a até ${raio} km.`;
+    const porque = !c.ok ? t('Sessões de perto indisponíveis agora ({mensagem}).', { mensagem: c.mensagem })
+      : c.foraDoBrasil ? t('As sessões de cinema são do Ingresso.com, só no Brasil.')
+      : c.erro ? t('Sessões de perto indisponíveis agora ({erro}).', { erro: c.erro })
+      : t('Nenhum cinema com sessão a até {raio} km.', { raio });
     return (
       <>
         <p className="apagado">{porque}</p>
@@ -368,29 +369,29 @@ function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; 
 
   return (
     <>
-      <div className="cinema-dias" role="group" aria-label="Dia">
+      <div className="cinema-dias" role="group" aria-label={t('Dia')}>
         {dias.map((d) => (
           <button key={d.data} className={`agenda-visao ${d.data === escolhido?.data ? 'ativo' : ''}`} aria-pressed={d.data === escolhido?.data} onClick={() => setDia(d.data)}>
             {rotuloDia(d.data)}
           </button>
         ))}
       </div>
-      {c.erro && <p className="aviso">A última leitura do Ingresso.com falhou: {c.erro}.</p>}
-      {!filmes.length ? <p className="apagado">Nenhuma sessão que ainda não começou. Veja amanhã.</p> : (
+      {c.erro && <p className="aviso">{t('A última leitura do Ingresso.com falhou: {erro}.', { erro: c.erro })}</p>}
+      {!filmes.length ? <p className="apagado">{t('Nenhuma sessão que ainda não começou. Veja amanhã.')}</p> : (
         <div key={escolhido?.data} className="series-cartaz troca">
           {filmes.map((f) => {
-            const n = f.cinemas.reduce((t, x) => t + x.sessoes.length, 0);
+            const n = f.cinemas.reduce((soma, x) => soma + x.sessoes.length, 0);
             return (
               <button key={f.id} className="series-filme" onClick={() => setAberto(f)}>
                 {f.poster ? <img className="series-capa" src={f.poster} alt="" loading="lazy" /> : <span className="series-capa vazia" />}
                 <b>{f.titulo}</b>
-                <small className="apagado">{n} {n === 1 ? 'sessão' : 'sessões'} · {f.cinemas.length} {f.cinemas.length === 1 ? 'cinema' : 'cinemas'}</small>
+                <small className="apagado">{n} {n === 1 ? t('sessão') : t('sessões')} · {f.cinemas.length} {f.cinemas.length === 1 ? t('cinema') : t('cinemas')}</small>
               </button>
             );
           })}
         </div>
       )}
-      <p className="apagado cinema-fonte">Sessões do Ingresso.com nos cinemas a até {raio} km (o seu local em Meu perfil, ou o da casa).</p>
+      <p className="apagado cinema-fonte">{t('Sessões do Ingresso.com nos cinemas a até {raio} km (o seu local em Meu perfil, ou o da casa).', { raio })}</p>
       {aberto && (
         <Dialogo id="cinema-filme" titulo={aberto.titulo} largo fundo={aberto.poster} fechar={() => setAberto(null)}>
           <div className="series-detalhe">
@@ -405,7 +406,7 @@ function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; 
                     <div className="cinema-cine-nome"><b>{nomeCinema(cine?.nome)}</b>{cine && <small className="apagado">{String(Math.round(cine.km))} km</small>}</div>
                     <div className="cinema-sessoes">
                       {x.sessoes.map((se, i) => (
-                        <button key={`${se.hora}-${i}`} disabled={!se.url} title={se.url ? 'Comprar no Ingresso.com' : 'Sem venda pelo Ingresso.com'} onClick={() => se.url && abrirFora(se.url)}>
+                        <button key={`${se.hora}-${i}`} disabled={!se.url} title={se.url ? t('Comprar no Ingresso.com') : t('Sem venda pelo Ingresso.com')} onClick={() => se.url && abrirFora(se.url)}>
                           {se.hora}
                           {se.tipos.length > 0 && <small>{se.tipos.join(' ')}</small>}
                         </button>
@@ -414,7 +415,7 @@ function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; 
                   </div>
                 );
               })}
-              <p className="apagado">Clicar no horário abre a compra no navegador.</p>
+              <p className="apagado">{t('Clicar no horário abre a compra no navegador.')}</p>
             </div>
           </div>
         </Dialogo>
@@ -443,7 +444,7 @@ function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: 
     maisNova.current = prefs?.streamings ?? [];
   }, [prefs?.streamings]);
   if (!prefs || !meus) return <Carregando />;
-  const alfabetica = (a: Streaming, b: Streaming) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const alfabetica = (a: Streaming, b: Streaming) => a.nome.localeCompare(b.nome, LOCAL);
   const daPessoa = STREAMINGS.filter((s) => meus.includes(s.id)).sort(alfabetica);
   const outros = STREAMINGS.filter((s) => !meus.includes(s.id)).sort(alfabetica);
   const soOsMeus = NO_CELULAR && !escolhendo;
@@ -461,36 +462,36 @@ function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: 
     mostrar(novo);
     const r = await mudar({ streamings: novo });
     if (!r.ok) mostrar(antes);
-    setErro(r.ok ? '' : r.mensagem || 'Não deu para salvar.');
+    setErro(r.ok ? '' : r.mensagem || t('Não deu para salvar.'));
   };
   const cartao = (s: Streaming) => {
     const sim = meus.includes(s.id);
     return (
       <div key={s.id} className={`streaming ${sim ? 'assinado' : ''}`} style={{ viewTransitionName: `streaming-${s.id}` }}>
-        <button className="streaming-abrir" title={`Abrir ${s.nome}`} onClick={() => void abrirStreaming(s.url, s.nome)}>
+        <button className="streaming-abrir" title={t('Abrir {nome}', { nome: s.nome })} onClick={() => void abrirStreaming(s.url, s.nome)}>
           <img className={[s.largo && 'largo', s.branco && 'branco'].filter(Boolean).join(' ') || undefined} src={s.logo} alt="" />
           <span>{s.nome}</span>
         </button>
-        {!soOsMeus && <button className="streaming-assino" aria-pressed={sim} disabled={prefs.rede} onClick={() => trocar(s.id)}>{sim ? 'Assino' : 'Não assino'}</button>}
+        {!soOsMeus && <button className="streaming-assino" aria-pressed={sim} disabled={prefs.rede} onClick={() => trocar(s.id)}>{sim ? t('Assino') : t('Não assino')}</button>}
       </div>
     );
   };
   return (
     <>
       <p className="apagado">
-        {soOsMeus ? (daPessoa.length ? 'Os seus streamings.' : 'Você ainda não marcou nenhum streaming.')
-          : prefs.rede ? 'Os que você assina se marcam no Solar que cuida da casa.'
-          : 'Marque os que você assina: eles vêm primeiro aqui, aparecem no seu celular e ficam em destaque no onde assistir das séries.'}
+        {soOsMeus ? (daPessoa.length ? t('Os seus streamings.') : t('Você ainda não marcou nenhum streaming.'))
+          : prefs.rede ? t('Os que você assina se marcam no Solar que cuida da casa.')
+          : t('Marque os que você assina: eles vêm primeiro aqui, aparecem no seu celular e ficam em destaque no onde assistir das séries.')}
       </p>
       {erro && <p className="erro">{erro}</p>}
       {daPessoa.length > 0 && <div className="streamings">{daPessoa.map(cartao)}</div>}
       {!soOsMeus && outros.length > 0 && (
         <>
-          {daPessoa.length > 0 && <h3 className="streamings-outros" style={{ viewTransitionName: 'streamings-outros' }}>Outros</h3>}
+          {daPessoa.length > 0 && <h3 className="streamings-outros" style={{ viewTransitionName: 'streamings-outros' }}>{t('Outros')}</h3>}
           <div className="streamings">{outros.map(cartao)}</div>
         </>
       )}
-      {NO_CELULAR && !prefs.rede && <button className="link" onClick={() => setEscolhendo(!escolhendo)}>{escolhendo ? 'Pronto' : 'Escolher os meus'}</button>}
+      {NO_CELULAR && !prefs.rede && <button className="link" onClick={() => setEscolhendo(!escolhendo)}>{escolhendo ? t('Pronto') : t('Escolher os meus')}</button>}
       {recado}
     </>
   );
@@ -518,13 +519,13 @@ const isoDe = (ms: number) => {
 };
 const horaDe = (ms: number) => {
   const d = new Date(ms);
-  return d.getHours() || d.getMinutes() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null; // meia-noite: o dia todo
+  return d.getHours() || d.getMinutes() ? d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' }) : null; // meia-noite: o dia todo
 };
 function precoEvento(e: Pick<Evento, 'esgotado' | 'gratis' | 'preco'>) {
-  if (e.esgotado) return 'Esgotado';
-  if (e.gratis) return 'Grátis';
+  if (e.esgotado) return t('Esgotado');
+  if (e.gratis) return t('Grátis');
   if (e.preco == null) return null;
-  return `a partir de R$ ${e.preco.toFixed(e.preco % 1 ? 2 : 0).replace('.', ',')}`;
+  return t('a partir de {preco}', { preco: e.preco.toLocaleString(LOCAL, { style: 'currency', currency: 'BRL', minimumFractionDigits: e.preco % 1 ? 2 : 0 }) });
 }
 
 // Eventos: por dia, os em andamento no topo; a categoria escolhida fica guardada neste computador.
@@ -538,12 +539,12 @@ function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => vo
   }, [d]);
   // Lendo: pergunta de novo a cada 20 s até chegar; depois, a cada 30 min.
   useEffect(() => {
-    const t = setTimeout(() => ler(), d?.lendo ? 20e3 : 30 * 60e3);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => ler(), d?.lendo ? 20e3 : 30 * 60e3);
+    return () => clearTimeout(relogio);
   }, [d]);
   if (!d) return <Carregando />;
   if (!d.ok) return <p className="aviso">{d.mensagem}</p>;
-  if (d.foraDoBrasil) return <p className="apagado">Os eventos são do Sympla, só no Brasil.</p>;
+  if (d.foraDoBrasil) return <p className="apagado">{t('Os eventos são do Sympla, só no Brasil.')}</p>;
 
   const agora = Date.now();
   const lista = d.eventos || [];
@@ -563,11 +564,11 @@ function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => vo
     const hora = horaDe(e.inicio);
     const preco = precoEvento(e);
     return (
-      <button key={e.id} className="evento" disabled={!e.url} title={e.url ? 'Abrir no Sympla' : undefined} onClick={() => e.url && chamar('abrir:externo', e.url)}>
+      <button key={e.id} className="evento" disabled={!e.url} title={e.url ? t('Abrir no Sympla') : undefined} onClick={() => e.url && chamar('abrir:externo', e.url)}>
         {e.imagem ? <img src={e.imagem} alt="" loading="lazy" /> : <span className="evento-sem-imagem" />}
         <span className="evento-info">
           <b>{e.titulo}</b>
-          <span className="apagado">{[jaComecou ? (e.fim ? `até ${new Date(e.fim).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}` : 'agora') : hora, e.lugar, e.km != null && e.km >= 5 ? `${e.km} km` : null].filter(Boolean).join(' · ')}</span>
+          <span className="apagado">{[jaComecou ? (e.fim ? t('até {data}', { data: new Date(e.fim).toLocaleDateString(LOCAL, { day: 'numeric', month: 'short' }) }) : t('agora')) : hora, e.lugar, e.km != null && e.km >= 5 ? `${e.km} km` : null].filter(Boolean).join(' · ')}</span>
           {preco && <span className={e.esgotado ? 'aviso' : e.gratis ? 'ok' : 'apagado'}>{preco}</span>}
         </span>
       </button>
@@ -575,21 +576,27 @@ function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => vo
   };
   // A primeira cidade é a do local; as outras são as maiores em volta, até o raio.
   const [daqui, ...emVolta] = d.cidades || [];
-  const onde = !daqui ? '' : emVolta.length ? ` até ${d.raio || 50} km de ${daqui.nome} (também ${emVolta.map((c) => c.nome).join(', ')})` : ` em ${daqui.nome}`;
+  const dias = d.dias || 14;
   return (
     <>
-      <p className="apagado">Próximos {d.dias || 14} dias{onde}. Clique num evento para abrir no Sympla.</p>
-      {d.erro && <p className="aviso">A última leitura do Sympla falhou: {d.erro}.</p>}
+      <p className="apagado">
+        {!daqui
+          ? t('Próximos {dias} dias. Clique num evento para abrir no Sympla.', { dias })
+          : emVolta.length
+            ? t('Próximos {dias} dias até {raio} km de {cidade} (também {outras}). Clique num evento para abrir no Sympla.', { dias, raio: d.raio || 50, cidade: daqui.nome, outras: emVolta.map((c) => c.nome).join(', ') })
+            : t('Próximos {dias} dias em {cidade}. Clique num evento para abrir no Sympla.', { dias, cidade: daqui.nome })}
+      </p>
+      {d.erro && <p className="aviso">{t('A última leitura do Sympla falhou: {erro}.', { erro: d.erro })}</p>}
       {categorias.length > 0 && (
-        <div className="robo-comodos eventos-categorias" role="group" aria-label="Categoria">
-          <button aria-pressed={!ativa} className={!ativa ? 'ativo' : ''} onClick={() => escolherCategoria('')}>Todos ({lista.length})</button>
+        <div className="robo-comodos eventos-categorias" role="group" aria-label={t('Categoria')}>
+          <button aria-pressed={!ativa} className={!ativa ? 'ativo' : ''} onClick={() => escolherCategoria('')}>{t('Todos ({length})', { length: lista.length })}</button>
           {categorias.map((c) => <button key={c} aria-pressed={ativa === c} className={ativa === c ? 'ativo' : ''} onClick={() => escolherCategoria(c)}>{d.categorias?.[c] || c} ({contagem.get(c)})</button>)}
         </div>
       )}
-      {!lista.length && (d.lendo ? <Carregando texto="Lendo os eventos no Sympla. Isso leva alguns minutos na primeira vez." /> : <p className="apagado">Nenhum evento nos próximos dias.</p>)}
+      {!lista.length && (d.lendo ? <Carregando texto={t('Lendo os eventos no Sympla. Isso leva alguns minutos na primeira vez.')} /> : <p className="apagado">{t('Nenhum evento nos próximos dias.')}</p>)}
       {andamento.length > 0 && (
         <section className="eventos-dia">
-          <h3>Acontecendo</h3>
+          <h3>{t('Acontecendo')}</h3>
           <div className="eventos">{andamento.map((e) => linha(e, true))}</div>
         </section>
       )}
@@ -599,7 +606,7 @@ function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => vo
           <div className="eventos">{evs.map((e) => linha(e, false))}</div>
         </section>
       ))}
-      <p className="apagado cinema-fonte">Eventos do Sympla{d.em ? `, lidos às ${new Date(d.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}. A cidade vem do seu local em Meu perfil, ou do da casa.</p>
+      <p className="apagado cinema-fonte">{d.em ? t('Eventos do Sympla, lidos às {hora}. A cidade vem do seu local em Meu perfil, ou do da casa.', { hora: new Date(d.em).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' }) }) : t('Eventos do Sympla. A cidade vem do seu local em Meu perfil, ou do da casa.')}</p>
     </>
   );
 }
@@ -620,8 +627,8 @@ export default function PaginaSeries({ irPerfil }: { irPerfil?: () => void }) {
   };
   useEffect(() => {
     ler();
-    const t = setInterval(() => ler(), 30 * 60e3);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => ler(), 30 * 60e3);
+    return () => clearInterval(relogio);
   }, []);
   const [prefs, setPrefs] = useState<Preferencias | null>(null);
   useEffect(() => void chamar<RespPrefs>('perfil:preferencias').then((r) => r.ok && setPrefs({ streamings: r.streamings || [], rede: r.rede }), () => {}), []);
@@ -639,11 +646,11 @@ export default function PaginaSeries({ irPerfil }: { irPerfil?: () => void }) {
 
   return (
     <Tela id="series">
-      <Topo><h2>Lazer</h2></Topo>
+      <Topo><h2>{t('Lazer')}</h2></Topo>
       <div className="agenda-pagina">
-        <nav className="agenda-lado" aria-label="Visões">
+        <nav className="agenda-lado" aria-label={t('Visões')}>
           {VISOES.map(([v, n]) => <button key={v} className={`agenda-visao ${visao === v ? 'ativo' : ''}`} aria-pressed={visao === v} onClick={() => escolher(v)}>{n}</button>)}
-          {(visao === 'cinema' || visao === 'eventos' || (visao === 'series' && d?.ok && !d.semToken && !d.rede)) && <div className="agenda-lado-acoes"><button className="botao-atualizar" disabled={atualizando} aria-busy={atualizando} aria-label={atualizando ? 'Atualizando' : undefined} onClick={atualizar}>{atualizando ? <span className="giro" aria-hidden="true" /> : 'Atualizar'}</button></div>}
+          {(visao === 'cinema' || visao === 'eventos' || (visao === 'series' && d?.ok && !d.semToken && !d.rede)) && <div className="agenda-lado-acoes"><button className="botao-atualizar" disabled={atualizando} aria-busy={atualizando} aria-label={atualizando ? t('Atualizando') : undefined} onClick={atualizar}>{atualizando ? <span className="giro" aria-hidden="true" /> : t('Atualizar')}</button></div>}
         </nav>
         <div key={visao} className="series-conteudo troca">
           {visao === 'streamings' ? <VisaoStreamings prefs={prefs} mudar={mudarPrefs} />
@@ -651,12 +658,12 @@ export default function PaginaSeries({ irPerfil }: { irPerfil?: () => void }) {
             : visao === 'cinema' ? <VisaoCinema cartaz={d?.ok && !d.semToken && !d.rede ? d.cartaz || [] : []} temToken={Boolean(d?.ok && !d.semToken && !d.rede)} rodada={rodada} terminou={terminou} />
             : !d ? <Carregando />
             : !d.ok ? <p className="aviso">{d.mensagem}</p>
-            : d.rede ? <p className="apagado">As séries aparecem no Solar que cuida da casa.</p>
-            : d.semToken ? <p className="apagado">Para ver as séries e os filmes, coloque o token de leitura do TMDB (themoviedb.org, gratuito) em <LinkDoPerfil ir={irPerfil} />.</p>
+            : d.rede ? <p className="apagado">{t('As séries aparecem no Solar que cuida da casa.')}</p>
+            : d.semToken ? <p className="apagado">{t('Para ver as séries e os filmes, coloque o token de leitura do TMDB (themoviedb.org, gratuito) em')}{' '}<LinkDoPerfil ir={irPerfil} />.</p>
             : (
               <>
                 {msg && <p className="ok">{msg}</p>}
-                {d.erro && <p className="aviso">A última leitura do TMDB falhou: {d.erro}.</p>}
+                {d.erro && <p className="aviso">{t('A última leitura do TMDB falhou: {erro}.', { erro: d.erro })}</p>}
                 <VisaoSeries d={d} mudou={mudou} assina={prefs?.streamings || []} />
               </>
             )}

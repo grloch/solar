@@ -3,6 +3,7 @@
 // canceladas), que vale para a Casa e para a página da Agenda.
 import { useEffect, useState } from 'react';
 import { chamar, type Resposta } from '../solar';
+import { t, LOCAL } from '../idioma';
 
 export interface Evento {
   id: string;
@@ -40,14 +41,14 @@ export function useAgenda(de: number, ate: number) {
   useEffect(() => {
     let vivo = true;
     chamar<Resposta & Dados>('agenda:eventos', { de, ate, forcar }).then(
-      (r) => vivo && (r.ok ? (setDados(r), setErro('')) : setErro(r.mensagem || 'Não deu para ler a agenda.')),
+      (r) => vivo && (r.ok ? (setDados(r), setErro('')) : setErro(r.mensagem || t('Não deu para ler a agenda.'))),
       (e) => vivo && setErro(String(e?.message || e)),
     );
     setForcar(false);
-    const t = setTimeout(() => setVez((v) => v + 1), ATUALIZA_MS);
+    const relogio = setTimeout(() => setVez((v) => v + 1), ATUALIZA_MS);
     return () => {
       vivo = false;
-      clearTimeout(t);
+      clearTimeout(relogio);
     };
   }, [de, ate, vez]);
   return { dados, erro, recarregar: () => (setForcar(true), setVez((v) => v + 1)) };
@@ -57,13 +58,13 @@ export function useAgenda(de: number, ate: number) {
 export function useAgora() {
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
+    let relogio: ReturnType<typeof setTimeout>;
     const marcar = () => {
       setAgora(Date.now());
-      t = setTimeout(marcar, 60e3 - (Date.now() % 60e3) + 50);
+      relogio = setTimeout(marcar, 60e3 - (Date.now() % 60e3) + 50);
     };
-    t = setTimeout(marcar, 60e3 - (Date.now() % 60e3) + 50);
-    return () => clearTimeout(t);
+    relogio = setTimeout(marcar, 60e3 - (Date.now() % 60e3) + 50);
+    return () => clearTimeout(relogio);
   }, []);
   return agora;
 }
@@ -144,20 +145,20 @@ export function coresDe(agendas: Agenda[]) {
   return cores;
 }
 
-export const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+export const hora = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 // curto (as colunas dos dias no celular): "Qui, 24", numa linha só.
 export function nomeDoDia(dia: number, hoje: number, curto = false) {
-  if (dia === hoje) return 'Hoje';
-  if (dia === maisDias(hoje, 1)) return 'Amanhã';
+  if (dia === hoje) return t('Hoje');
+  if (dia === maisDias(hoje, 1)) return t('Amanhã');
   if (curto) {
     const d = new Date(dia);
-    const s = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    const s = d.toLocaleDateString(LOCAL, { weekday: 'short' }).replace('.', '');
     return `${s[0].toUpperCase()}${s.slice(1)}, ${d.getDate()}`;
   }
-  const t = new Date(dia).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
-  return t[0].toUpperCase() + t.slice(1);
+  const texto = new Date(dia).toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
+  return texto[0].toUpperCase() + texto.slice(1);
 }
 export function emQuanto(ms: number, agora: number) {
   const min = Math.max(1, Math.round((ms - agora) / 60e3));
-  return min < 60 ? `em ${min} min` : `em ${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`;
+  return min < 60 ? t('em {min} min', { min }) : min % 60 ? t('em {h} h {min}', { h: Math.floor(min / 60), min: min % 60 }) : t('em {h} h', { h: Math.floor(min / 60) });
 }

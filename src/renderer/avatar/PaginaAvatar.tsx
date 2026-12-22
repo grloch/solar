@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { chamar, useEvento, type Resposta } from '../solar';
 import type { Avatar, Humor } from './humores';
 import { criarOlhos } from './olhos';
+import { t } from '../idioma';
 
 const LARGURA = 64;
 const ALTURA = 36;
@@ -78,14 +79,14 @@ export default function PaginaAvatar({ mostrarBarra }: { mostrarBarra?: () => vo
       );
     };
     ver();
-    const t = setInterval(ver, MUSICA_MS);
-    return () => clearInterval(t);
+    const relogio = setInterval(ver, MUSICA_MS);
+    return () => clearInterval(relogio);
   }, []);
 
   // O relógio do humor de fundo: uma conferida por minuto basta.
   useEffect(() => {
-    const t = setInterval(() => setAgora(Date.now()), 60e3);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => setAgora(Date.now()), 60e3);
+    return () => clearInterval(relogio);
   }, []);
 
   const valendo = itens.filter((i) => !i.ate || i.ate > agora);
@@ -111,7 +112,7 @@ export default function PaginaAvatar({ mostrarBarra }: { mostrarBarra?: () => vo
     setTocou(n);
     setAgora(n);
     if (window.innerWidth - e.clientX > CANTO_PX || window.innerHeight - e.clientY > CANTO_PX) return void (toques.current = []);
-    toques.current = [...toques.current.filter((t) => n - t < TOQUES_MS), n];
+    toques.current = [...toques.current.filter((instante) => n - instante < TOQUES_MS), n];
     if (toques.current.length >= 3) {
       toques.current = [];
       mostrarBarra?.();
@@ -120,7 +121,7 @@ export default function PaginaAvatar({ mostrarBarra }: { mostrarBarra?: () => vo
 
   return (
     <div className="avatar-pagina" ref={palco} onPointerDown={tocar}>
-      <canvas ref={tela} aria-label="O avatar" style={{ width: LARGURA * zoom, height: ALTURA * zoom }} />
+      <canvas ref={tela} aria-label={t('O avatar')} style={{ width: LARGURA * zoom, height: ALTURA * zoom }} />
     </div>
   );
 }

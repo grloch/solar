@@ -9,20 +9,22 @@
 import { ler, escrever } from './executor.mjs';
 import { PERFIS } from './moradores.mjs';
 import { DE_FABRICA, NIVEIS, PERFIS_INICIAIS, decidir, ehCriado, nivel, permissoesDe, regrasDe, TIPOS } from './regras.mjs';
+import { t } from './traduzir.mjs';
 
 export { NIVEIS, TIPOS, tipoDe, nivel, regrasDe, permissoesDe } from './regras.mjs';
 
 const ARQUIVO = 'permissoes.json';
 // Perfis que o administrador criou: além dos conjuntos e das regras, guardam o nome, a descrição e se o
 // login só entra pela rede de casa.
-const limparTexto = (t, max) => String(t || '').trim().slice(0, max);
+const limparTexto = (item, max) => String(item || '').trim().slice(0, max);
 const limparId = (id) => String(id).replace(/[^a-z0-9-]/gi, '').slice(0, 40);
 
 // Todos os perfis da casa (os de fábrica e os criados), no formato do PERFIS de moradores.mjs.
 export function perfisDaCasa(p) {
   const criados = Object.entries(p.perfis).filter(([id]) => ehCriado(id));
   return {
-    ...PERFIS,
+    // Os de fábrica no idioma de quem pediu; os criados, como o administrador escreveu.
+    ...Object.fromEntries(Object.entries(PERFIS).map(([id, x]) => [id, { ...x, rotulo: t(x.rotulo), descricao: t(x.descricao) }])),
     ...Object.fromEntries(criados.map(([id, c]) => [id, { rotulo: c.nome, descricao: c.descricao, grupoHa: 'system-users', soRedeDeCasa: c.soRedeDeCasa, criado: true }])),
   };
 }
@@ -57,13 +59,13 @@ export function limparPermissoes(p, moradoresDaCasa = []) {
     const id = limparId(bruto);
     if (!id || !ehCriado(id) || !c || typeof c !== 'object') continue;
     const nome = limparTexto(c.nome, 60);
-    if (!nome) throw new Error('Todo perfil precisa de um nome.');
-    if (nomes.has(nome.toLowerCase())) throw new Error(`Já existe um perfil com o nome ${nome}.`);
+    if (!nome) throw new Error(t('Todo perfil precisa de um nome.'));
+    if (nomes.has(nome.toLowerCase())) throw new Error(t('Já existe um perfil com o nome {nome}.', { nome }));
     nomes.add(nome.toLowerCase());
     perfis[id] = { nome, descricao: limparTexto(c.descricao, 200), soRedeDeCasa: c.soRedeDeCasa !== false, ...limparEntrada(c) };
   }
   const orfaos = moradoresDaCasa.filter((m) => m.perfil && m.perfil !== 'admin' && !perfis[m.perfil]);
-  if (orfaos.length) throw new Error(`Este perfil ainda está em uso por ${orfaos.map((m) => m.nome).join(', ')}. Troque o perfil em Moradores antes de apagar.`);
+  if (orfaos.length) throw new Error(t('Este perfil ainda está em uso por {nomes}. Troque o perfil em Moradores antes de apagar.', { nomes: orfaos.map((m) => m.nome).join(', ') }));
   return { conjuntos, moradores, perfis };
 }
 
@@ -78,8 +80,8 @@ export async function salvarPermissoes(destino, p, moradoresDaCasa) {
 // e volta a valer o que vem dos conjuntos. Quem segue o perfil muda pelo perfil.
 export function mudarAcesso(p, { de, id }, aparelho, nivel) {
   const donos = de === 'perfil' ? p.perfis : de === 'morador' ? p.moradores : {};
-  if (id === 'admin' || !Object.hasOwn(donos, id)) throw new Error('Este acesso se muda em Perfis.');
-  if (nivel && !NIVEIS.includes(nivel)) throw new Error('Nível de acesso desconhecido.');
+  if (id === 'admin' || !Object.hasOwn(donos, id)) throw new Error(t('Este acesso se muda em Perfis.'));
+  if (nivel && !NIVEIS.includes(nivel)) throw new Error(t('Nível de acesso desconhecido.'));
   const novo = structuredClone(p);
   const { regras } = novo[de === 'perfil' ? 'perfis' : 'moradores'][id];
   if (nivel) regras[aparelho] = nivel;
@@ -92,7 +94,7 @@ export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
   const regra = (chave) =>
     chave === item.id ? 'este aparelho'
     : chave.startsWith('area:') ? `cômodo ${nomeComodo}`
-    : chave.startsWith('tipo:') ? `tipo ${TIPOS.find((t) => `tipo:${t.id}` === chave)?.nome || 'Outros'}`
+    : chave.startsWith('tipo:') ? `tipo ${TIPOS.find((item) => `tipo:${item.id}` === chave)?.nome || 'Outros'}`
     : 'casa toda';
   const linha = (id, nome, dono, proprias) => {
     const r = decidir(p, dono, item);
@@ -105,9 +107,9 @@ export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
     return { ...x, propria, semRegra: decidir(p, { ...dono, regras: resto }, item).nivel };
   };
   const rotulos = perfisDaCasa(p);
-  const perfis = Object.entries(rotulos).map(([id, x]) => (id === 'admin' ? { id, nome: x.rotulo, nivel: 'controlar', de: 'Acesso total, sempre' } : mudavel(linha(id, x.rotulo, p.perfis[id], 'Exceção do perfil'), p.perfis[id])));
+  const perfis = Object.entries(rotulos).map(([id, x]) => (id === 'admin' ? { id, nome: x.rotulo, nivel: 'controlar', de: t('Acesso total, sempre') } : mudavel(linha(id, x.rotulo, p.perfis[id], t('Exceção do perfil')), p.perfis[id])));
   const conjuntos = p.conjuntos.map((c) => ({
-    ...linha(c.id, c.nome, { regras: c.regras }, 'Regra do conjunto'),
+    ...linha(c.id, c.nome, { regras: c.regras }, t('Regra do conjunto')),
     usam: [
       ...Object.entries(p.perfis).filter(([, x]) => x.conjuntos.includes(c.id)).map(([id]) => `perfil ${rotulos[id]?.rotulo || id}`),
       ...moradores.filter((m) => m.perfil !== 'admin' && p.moradores[m.id]?.conjuntos.includes(c.id)).map((m) => m.nome),
@@ -115,7 +117,7 @@ export function acessoDoAparelho(p, moradores, item, nomeComodo = '') {
   }));
   const pessoas = moradores.map((m) => {
     if (m.perfil === 'admin') return { id: m.id, nome: m.nome, nivel: 'controlar', de: `Perfil ${rotulos.admin.rotulo}` };
-    if (p.moradores[m.id]) return mudavel(linha(m.id, m.nome, p.moradores[m.id], 'Regra só deste morador'), p.moradores[m.id]);
+    if (p.moradores[m.id]) return mudavel(linha(m.id, m.nome, p.moradores[m.id], t('Regra só deste morador')), p.moradores[m.id]);
     return { id: m.id, nome: m.nome, nivel: nivel(p, m, item), de: `Perfil ${rotulos[m.perfil]?.rotulo || 'desconhecido'}` };
   });
   return { perfis, conjuntos, moradores: pessoas };

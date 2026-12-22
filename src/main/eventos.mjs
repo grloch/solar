@@ -9,6 +9,7 @@
 // relê a cada hora, mesmo com a tela fechada): a tela fica com a última leitura boa, guardada em disco. As cidades em
 // volta quase nunca mudam e a consulta delas é lenta (perto de 1 min): ficam guardadas por 30 dias.
 import fs from 'node:fs';
+import { t, nt } from './traduzir.mjs';
 
 const SITE = 'https://www.sympla.com.br';
 export const DIAS = 14;
@@ -25,17 +26,17 @@ const PHOTON = 'https://photon.komoot.io/reverse';
 const FUSO = 'America/Sao_Paulo';
 // As categorias do filtro do Sympla (o valor do `cl`) e o nome curto na tela.
 export const CATEGORIAS = {
-  'musica-e-balada': 'Música',
-  teatro: 'Teatro',
-  'arte-e-cultura': 'Arte e cultura',
-  museu: 'Museu',
-  gastronomia: 'Gastronomia',
-  'passeios-e-tours': 'Passeios',
-  'esporte-e-saude': 'Esporte',
-  'educacao-e-aprendizado': 'Cursos',
-  'negocios-e-networking': 'Negócios',
-  'religiao-e-espiritualidade': 'Religião',
-  outros: 'Outros',
+  'musica-e-balada': nt('Música'),
+  teatro: nt('Teatro'),
+  'arte-e-cultura': nt('Arte e cultura'),
+  museu: nt('Museu'),
+  gastronomia: nt('Gastronomia'),
+  'passeios-e-tours': nt('Passeios'),
+  'esporte-e-saude': nt('Esporte'),
+  'educacao-e-aprendizado': nt('Cursos'),
+  'negocios-e-networking': nt('Negócios'),
+  'religiao-e-espiritualidade': nt('Religião'),
+  outros: nt('Outros'),
 };
 
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -61,7 +62,7 @@ async function baixar(url, comoJson, { corpo, prazo = 25_000, agente = 'Mozilla/
 // (chave = lista[i], valor = lista[j]) e listas guardam índices. Negativos são valores especiais: viram null.
 export function turbo(html) {
   const m = /streamController\.enqueue\(("(?:[^"\\]|\\.)*")\)/.exec(html);
-  if (!m) throw new Error('o Sympla mudou a página (sem dados)');
+  if (!m) throw new Error(t('o Sympla mudou a página (sem dados)'));
   const lista = JSON.parse(JSON.parse(m[1]));
   const feitos = new Map();
   const valor = (i) => {
@@ -119,7 +120,7 @@ export function vizinhasDe(elementos, ponto, raio = RAIO_KM) {
 // O Sympla completa a busca de uma cidade com poucos eventos com os do Brasil todo: só fica o evento cuja cidade (o
 // endereço vem como "Cidade, UF") está no raio, com a distância dela. `perto`: nome sem acento -> km; `ufs`: as dos
 // endereços das cidades buscadas.
-const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const semAcento = (item) => String(item ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 export function noRaio(lugar, perto, ufs) {
   const partes = String(lugar ?? '').split(',').map((x) => x.trim());
   if (partes.length < 2) return null;
@@ -243,7 +244,7 @@ export function criarEventos(arquivo) {
     for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
       const dados = turbo(await baixar(`${SITE}/eventos?${new URLSearchParams({ ...params, page: String(pagina) })}`, false));
       const ev = dados?.loaderData?.['routes/search/Search']?.events;
-      if (!ev) throw new Error('o Sympla mudou a página (sem eventos)');
+      if (!ev) throw new Error(t('o Sympla mudou a página (sem eventos)'));
       itens.push(...(ev.items ?? []));
       if (pagina >= (ev.totalPages ?? 1)) break;
       await espera(400);
@@ -256,7 +257,7 @@ export function criarEventos(arquivo) {
   async function ler(lugar, chave, forcar, parcial) {
     const cidades = await cidadesDe(lugar, chave, forcar);
     if (cidades === null) return { foraDoBrasil: true, cidades: [], eventos: [], em: Date.now() };
-    if (!cidades.length) throw new Error('não achei a cidade no Sympla');
+    if (!cidades.length) throw new Error(t('não achei a cidade no Sympla'));
     const hoje = new Date();
     const dt = `${dataSympla(hoje)} - ${dataSympla(new Date(hoje.getTime() + (DIAS - 1) * 86_400_000))}`;
     const antes = new Map((guardado[chave]?.eventos ?? []).map((e) => [e.id, e.categorias ?? []]));
@@ -303,7 +304,7 @@ export function criarEventos(arquivo) {
   }
 
   return function eventosDe(lugar, { forcar = false } = {}) {
-    if (!Number.isFinite(lugar?.latitude) || !Number.isFinite(lugar?.longitude)) return { cidades: [], eventos: [], erro: 'sem o local da casa', categorias: CATEGORIAS, dias: DIAS };
+    if (!Number.isFinite(lugar?.latitude) || !Number.isFinite(lugar?.longitude)) return { cidades: [], eventos: [], erro: t('sem o local da casa'), categorias: CATEGORIAS, dias: DIAS };
     const chave = `${lugar.latitude.toFixed(2)},${lugar.longitude.toFixed(2)}`;
     const g = guardado[chave];
     const f = falhou.get(chave);

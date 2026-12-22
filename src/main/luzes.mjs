@@ -1,3 +1,4 @@
+import { t } from './traduzir.mjs';
 // Luzes: o que cada uma faz (brilho, tom de branco, cor) e o que mandar a ela em cada ajuste. Sem Electron: o
 // scripts/checar.mjs testa direto.
 export const MODOS_DE_COR = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
@@ -38,5 +39,5 @@ export function dadosDaLuz(e, ajuste = {}) {
     if (luz.temp) return { color_temp_kelvin: entre(k, luz.min, luz.max), ...brilhoAtual };
     return luz.cor ? { hs_color: hs, ...brilhoAtual } : null;
   }
-  throw new Error('Ajuste desconhecido.');
+  throw new Error(t('Ajuste desconhecido.'));
 }

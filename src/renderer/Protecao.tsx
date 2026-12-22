@@ -2,6 +2,7 @@
 // Aqui o erro vai ao console (no app do Android, ao registro do aparelho), aparece um aviso e a tela se recarrega
 // sozinha. Recarregou várias vezes seguidas? Para e deixa o botão, para não ficar num laço.
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { t } from './idioma';
 
 const CHAVE = 'solar.recargas';
 const JANELA_MS = 2 * 60e3;
@@ -10,7 +11,7 @@ const MAX_RECARGAS = 3;
 function recargasRecentes(): number[] {
   try {
     const lista = JSON.parse(sessionStorage.getItem(CHAVE) || '[]');
-    return Array.isArray(lista) ? lista.filter((t) => typeof t === 'number' && Date.now() - t < JANELA_MS) : [];
+    return Array.isArray(lista) ? lista.filter((item) => typeof item === 'number' && Date.now() - item < JANELA_MS) : [];
   } catch {
     return [];
   }
@@ -47,9 +48,9 @@ export default class Protecao extends Component<{ children: ReactNode }, { quebr
     if (!this.state.quebrou) return this.props.children;
     return (
       <div className="protecao" role="alert">
-        <p>Algo deu errado nesta tela.</p>
-        <p className="sub">{this.state.sozinha ? 'Recarregando em instantes.' : 'Ela já foi recarregada algumas vezes.'}</p>
-        <button onClick={recarregar}>Recarregar agora</button>
+        <p>{t('Algo deu errado nesta tela.')}</p>
+        <p className="sub">{this.state.sozinha ? t('Recarregando em instantes.') : t('Ela já foi recarregada algumas vezes.')}</p>
+        <button onClick={recarregar}>{t('Recarregar agora')}</button>
       </div>
     );
   }

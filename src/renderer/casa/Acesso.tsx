@@ -4,6 +4,7 @@ import { Carregando, Msg } from '../comum';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
 import type { Item } from './aparelhos';
 import { useCasa } from './loja';
+import { t } from '../idioma';
 
 export type Nivel = 'oculto' | 'ver' | 'controlar';
 interface Quem {
@@ -19,7 +20,7 @@ interface DadosAcesso extends Resposta {
   conjuntos: (Quem & { usam: string[] })[];
   moradores: Quem[];
 }
-export const ROTULO: Record<Nivel, string> = { oculto: 'Não vê', ver: 'Só vê', controlar: 'Controla' };
+export const ROTULO: Record<Nivel, string> = { oculto: t('Não vê'), ver: t('Só vê'), controlar: t('Controla') };
 
 type Mudar = (id: string, nivel: string) => void;
 function Lista({ id, titulo, lista, vazio, mudar, travado }: { id: string; titulo: string; lista: (Quem & { usam?: string[] })[]; vazio: string; mudar?: Mudar; travado?: boolean }) {
@@ -32,17 +33,17 @@ function Lista({ id, titulo, lista, vazio, mudar, travado }: { id: string; titul
       <h3>{titulo}</h3>
       {com.map((x) => (
         <div key={x.id} className="acesso-linha">
-          <span><b>{x.nome}</b><small>{x.de || 'Nenhuma regra libera'}{x.usam && ` · ${x.usam.length ? `Usado por: ${x.usam.join(', ')}` : 'Ninguém usa ainda'}`}</small></span>
+          <span><b>{x.nome}</b><small>{x.de || t('Nenhuma regra libera')}{x.usam && ` · ${x.usam.length ? t('Usado por: {lista}', { lista: x.usam.join(', ') }) : t('Ninguém usa ainda')}`}</small></span>
           {muda(x) ? (
-            <select aria-label={`Acesso de ${x.nome}`} data-quem={x.id} value={x.propria} disabled={travado} onChange={(e) => mudar!(x.id, e.target.value)}>
-              <option value="">Sem exceção ({ROTULO[x.semRegra!].toLowerCase()})</option>
+            <select aria-label={t('Acesso de {nome}', { nome: x.nome })} data-quem={x.id} value={x.propria} disabled={travado} onChange={(e) => mudar!(x.id, e.target.value)}>
+              <option value="">{t('Sem exceção ({toLowerCase})', { toLowerCase: ROTULO[x.semRegra!].toLowerCase() })}</option>
               {(Object.keys(ROTULO) as Nivel[]).map((n) => <option key={n} value={n}>{ROTULO[n]}</option>)}
             </select>
           ) : <span className={`acesso-nivel ${x.nivel}`}>{ROTULO[x.nivel]}</span>}
         </div>
       ))}
       {!com.length && <p className="sub">{vazio}</p>}
-      {sem.length > 0 && <p className="sub acesso-sem">Sem acesso: {sem.map((x) => x.nome).join(', ')}.</p>}
+      {sem.length > 0 && <p className="sub acesso-sem">{t('Sem acesso: {lista}.', { lista: sem.map((x) => x.nome).join(', ') })}</p>}
     </section>
   );
 }
@@ -64,12 +65,12 @@ export default function Acesso({ item }: { item: Item }) {
   const mudar = (de: 'perfil' | 'morador'): Mudar | undefined =>
     casa.rede ? undefined : async (id, nivel) => {
       setSalvando(true);
-      avisar('Salvando...');
+      avisar(t('Salvando...'));
       const r = await chamar<DadosAcesso>('dispositivos:mudar-acesso', item.id, { de, id }, nivel).catch((e) => ({ ok: false, mensagem: limparErro(e) }) as DadosAcesso);
       if (!aberto.current) return;
       if (r.ok) setAcesso(r);
       setSalvando(false);
-      avisar(r.ok ? 'Salvo.' : `Não salvou: ${r.mensagem}`, r.ok ? 'ok' : 'erro');
+      avisar(r.ok ? t('Salvo.') : t('Não salvou: {mensagem}', { mensagem: r.mensagem }), r.ok ? 'ok' : 'erro');
     };
   return (
     <div id="acesso">
@@ -77,10 +78,10 @@ export default function Acesso({ item }: { item: Item }) {
       {!acesso && !msg.texto && <Carregando />}
       {acesso && (
         <>
-          <Lista id="perfis" titulo="Perfis" lista={acesso.perfis} vazio="Nenhum perfil." mudar={mudar('perfil')} travado={salvando} />
-          <Lista id="moradores" titulo="Moradores" lista={acesso.moradores} vazio="Nenhum morador." mudar={mudar('morador')} travado={salvando} />
-          <Lista id="conjuntos" titulo="Conjuntos de permissões" lista={acesso.conjuntos} vazio="Nenhum conjunto libera este aparelho." />
-          <p className="sub">{casa.rede ? 'Para mudar o acesso, use o Solar que cuida da casa.' : 'A mudança aqui vale só para este aparelho. Morador que segue o perfil muda junto com ele; os conjuntos se mudam em Perfis, na lateral.'}</p>
+          <Lista id="perfis" titulo={t('Perfis')} lista={acesso.perfis} vazio={t('Nenhum perfil.')} mudar={mudar('perfil')} travado={salvando} />
+          <Lista id="moradores" titulo={t('Moradores')} lista={acesso.moradores} vazio={t('Nenhum morador.')} mudar={mudar('morador')} travado={salvando} />
+          <Lista id="conjuntos" titulo={t('Conjuntos de permissões')} lista={acesso.conjuntos} vazio={t('Nenhum conjunto libera este aparelho.')} />
+          <p className="sub">{casa.rede ? t('Para mudar o acesso, use o Solar que cuida da casa.') : t('A mudança aqui vale só para este aparelho. Morador que segue o perfil muda junto com ele; os conjuntos se mudam em Perfis, na lateral.')}</p>
         </>
       )}
     </div>

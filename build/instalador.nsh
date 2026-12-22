@@ -12,7 +12,31 @@
 ;    e o Solar atende ao abrir.
 ; 3. Desinstalar pelo Windows: pergunta se apaga a casa e os dados também.
 ;
+; Os textos saem no idioma do Windows (solarIdioma e solarT, abaixo).
+;
 ; Sem rótulos nas macros que o electron-builder insere mais de uma vez na mesma seção.
+
+; Os textos no idioma do Windows (inglês, português ou espanhol; os outros, inglês): solarIdioma põe "pt", "es" ou
+; "en" em $R9, e solarT escolhe o texto do idioma numa variável.
+!macro solarIdioma
+  System::Call 'kernel32::GetUserDefaultUILanguage() i .R9'
+  IntOp $R9 $R9 & 0x3FF
+  ${If} $R9 = 22
+    StrCpy $R9 "pt"
+  ${ElseIf} $R9 = 10
+    StrCpy $R9 "es"
+  ${Else}
+    StrCpy $R9 "en"
+  ${EndIf}
+!macroend
+!macro solarT SAIDA PT EN ES
+  StrCpy ${SAIDA} "${EN}"
+  ${If} $R9 == "pt"
+    StrCpy ${SAIDA} "${PT}"
+  ${ElseIf} $R9 == "es"
+    StrCpy ${SAIDA} "${ES}"
+  ${EndIf}
+!macroend
 
 ; Abre a janela de escolha. Resultado em $R3: 10, 20, 30... (um por botão); 0 se não abriu.
 !macro solarEscolha TITULO TEXTO BOTOES PADRAO
@@ -29,7 +53,9 @@
 
 ; Fecha o Solar: pede (ele desliga a casa) e, se em 30 s não fechou, força.
 !macro solarFecharAForca
-  DetailPrint "Fechando o Solar (ele desliga a casa antes de sair)..."
+  !insertmacro solarIdioma
+  !insertmacro solarT $R8 "Fechando o Solar (ele desliga a casa antes de sair)..." "Closing Solar (it turns the house off before quitting)..." "Cerrando Solar (apaga la casa antes de salir)..."
+  DetailPrint $R8
   nsExec::Exec 'taskkill /IM Solar.exe'
   Pop $R2
   StrCpy $R1 0
@@ -41,7 +67,8 @@
     ${EndIf}
     IntOp $R1 $R1 + 1
     ${If} $R1 >= 30
-      DetailPrint "O Solar não fechou: encerrando à força."
+      !insertmacro solarT $R8 "O Solar não fechou: encerrando à força." "Solar did not close: forcing it to quit." "Solar no se cerró: forzando el cierre."
+      DetailPrint $R8
       nsExec::Exec 'taskkill /F /T /IM Solar.exe'
       Pop $R2
       Sleep 2000
@@ -57,10 +84,14 @@
     ${If} $R0 != 0
       ${Break}
     ${EndIf}
-    !insertmacro solarEscolha "Solar" "O Solar está aberto.\n\nFeche o Solar e clique em Repetir, ou clique em Fechar e avançar para o instalador fechar o Solar. Ele desliga a casa antes; se não fechar em 30 segundos, é encerrado à força." "Repetir|Fechar e avançar|Cancelar" 1
+    !insertmacro solarIdioma
+    !insertmacro solarT $R6 "O Solar está aberto.\n\nFeche o Solar e clique em Repetir, ou clique em Fechar e avançar para o instalador fechar o Solar. Ele desliga a casa antes; se não fechar em 30 segundos, é encerrado à força." "Solar is open.\n\nClose Solar and click Retry, or click Close and continue for the installer to close Solar. It turns the house off first; if it does not close in 30 seconds, it is forced to quit." "Solar está abierto.\n\nCierre Solar y haga clic en Reintentar, o haga clic en Cerrar y seguir para que el instalador cierre Solar. Primero apaga la casa; si no se cierra en 30 segundos, se fuerza el cierre."
+    !insertmacro solarT $R7 "Repetir|Fechar e avançar|Cancelar" "Retry|Close and continue|Cancel" "Reintentar|Cerrar y seguir|Cancelar"
+    !insertmacro solarEscolha "Solar" "$R6" "$R7" 1
     ${If} $R3 == 0
       ; Sem a janela própria: Repetir = de novo, Ignorar = fechar e avançar, Anular = cancelar.
-      MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "O Solar está aberto.$\r$\n$\r$\nRepetir: tentar de novo depois de fechar o Solar.$\r$\nIgnorar: fechar o Solar e avançar.$\r$\nAnular: cancelar." IDRETRY +3 IDIGNORE +5
+      !insertmacro solarT $R6 "O Solar está aberto.$\r$\n$\r$\nRepetir: tentar de novo depois de fechar o Solar.$\r$\nIgnorar: fechar o Solar e avançar.$\r$\nAnular: cancelar." "Solar is open.$\r$\n$\r$\nRetry: try again after closing Solar.$\r$\nIgnore: close Solar and continue.$\r$\nAbort: cancel." "Solar está abierto.$\r$\n$\r$\nReintentar: probar de nuevo después de cerrar Solar.$\r$\nOmitir: cerrar Solar y seguir.$\r$\nAnular: cancelar."
+      MessageBox MB_ABORTRETRYIGNORE|MB_ICONEXCLAMATION "$R6" IDRETRY +3 IDIGNORE +5
       StrCpy $R3 30
       Goto +4
       StrCpy $R3 10
@@ -95,9 +126,13 @@
   ${EndIf}
   ${If} $R5 != ""
   ${AndIf} ${FileExists} "$R5\Solar.exe"
-    !insertmacro solarEscolha "Solar" "O Solar já está instalado neste computador. O que você quer fazer?\n\nReparar: reinstala o programa e reaplica a casa. Mantém a casa, os moradores e as chaves.\nInstalar do zero: apaga a casa e todos os dados e começa a instalação de novo.\nDesinstalar tudo: tira o Solar deste computador e apaga a casa e todos os dados." "Reparar|Instalar do zero|Desinstalar tudo|Cancelar" 0
+    !insertmacro solarIdioma
+    !insertmacro solarT $R6 "O Solar já está instalado neste computador. O que você quer fazer?\n\nReparar: reinstala o programa e reaplica a casa. Mantém a casa, os moradores e as chaves.\nInstalar do zero: apaga a casa e todos os dados e começa a instalação de novo.\nDesinstalar tudo: tira o Solar deste computador e apaga a casa e todos os dados." "Solar is already installed on this computer. What do you want to do?\n\nRepair: reinstalls the program and reapplies the house. Keeps the house, the residents and the keys.\nInstall from scratch: erases the house and all data and starts the installation again.\nUninstall everything: removes Solar from this computer and erases the house and all data." "Solar ya está instalado en esta computadora. ¿Qué quiere hacer?\n\nReparar: reinstala el programa y vuelve a aplicar la casa. Mantiene la casa, los residentes y las claves.\nInstalar desde cero: borra la casa y todos los datos y empieza la instalación de nuevo.\nDesinstalar todo: quita Solar de esta computadora y borra la casa y todos los datos."
+    !insertmacro solarT $R7 "Reparar|Instalar do zero|Desinstalar tudo|Cancelar" "Repair|Install from scratch|Uninstall everything|Cancel" "Reparar|Instalar desde cero|Desinstalar todo|Cancelar"
+    !insertmacro solarEscolha "Solar" "$R6" "$R7" 0
     ${If} $R3 == 0
-      MessageBox MB_YESNOCANCEL|MB_ICONQUESTION "O Solar já está instalado neste computador.$\r$\n$\r$\nSim: reparar (mantém a casa e os dados).$\r$\nNão: instalar do zero (apaga a casa e os dados).$\r$\nCancelar: sair sem mudar nada.$\r$\n$\r$\nPara desinstalar, use Configurações > Aplicativos." IDYES +3 IDNO +5
+      !insertmacro solarT $R6 "O Solar já está instalado neste computador.$\r$\n$\r$\nSim: reparar (mantém a casa e os dados).$\r$\nNão: instalar do zero (apaga a casa e os dados).$\r$\nCancelar: sair sem mudar nada.$\r$\n$\r$\nPara desinstalar, use Configurações > Aplicativos." "Solar is already installed on this computer.$\r$\n$\r$\nYes: repair (keeps the house and the data).$\r$\nNo: install from scratch (erases the house and the data).$\r$\nCancel: quit without changing anything.$\r$\n$\r$\nTo uninstall, use Settings > Apps." "Solar ya está instalado en esta computadora.$\r$\n$\r$\nSí: reparar (mantiene la casa y los datos).$\r$\nNo: instalar desde cero (borra la casa y los datos).$\r$\nCancelar: salir sin cambiar nada.$\r$\n$\r$\nPara desinstalar, use Configuración > Aplicaciones."
+      MessageBox MB_YESNOCANCEL|MB_ICONQUESTION "$R6" IDYES +3 IDNO +5
       StrCpy $R3 40
       Goto +4
       StrCpy $R3 10
@@ -106,23 +141,27 @@
     ${EndIf}
 
     ${If} $R3 == 20
-      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Tem certeza? Tudo da casa será apagado: a central e as configurações dela, os moradores, os segredos e as chaves. Não dá para desfazer." IDYES solar_zero_ok
+      !insertmacro solarT $R6 "Tem certeza? Tudo da casa será apagado: a central e as configurações dela, os moradores, os segredos e as chaves. Não dá para desfazer." "Are you sure? Everything in the house will be erased: the hub and its settings, the residents, the secrets and the keys. This cannot be undone." "¿Está seguro? Todo lo de la casa se borrará: la central y su configuración, los residentes, los secretos y las claves. No se puede deshacer."
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$R6" IDYES solar_zero_ok
       Quit
       solar_zero_ok:
       StrCpy $R2 "zero"
       Goto solar_gravar
     ${ElseIf} $R3 == 30
-      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Desinstalar o Solar e apagar tudo? A casa (a central e as configurações dela), os moradores, os segredos e as chaves serão apagados. Não dá para desfazer." IDYES solar_tudo_ok
+      !insertmacro solarT $R6 "Desinstalar o Solar e apagar tudo? A casa (a central e as configurações dela), os moradores, os segredos e as chaves serão apagados. Não dá para desfazer." "Uninstall Solar and erase everything? The house (the hub and its settings), the residents, the secrets and the keys will be erased. This cannot be undone." "¿Desinstalar Solar y borrar todo? La casa (la central y su configuración), los residentes, los secretos y las claves se borrarán. No se puede deshacer."
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "$R6" IDYES solar_tudo_ok
       Quit
       solar_tudo_ok:
       !insertmacro solarEsperarFechar
-      DetailPrint "Apagando a casa..."
+      !insertmacro solarT $R6 "Apagando a casa..." "Erasing the house..." "Borrando la casa..."
+      DetailPrint $R6
       ExecWait '"$R5\Solar.exe" --apagar-casa'
       ExecWait '"$R5\Uninstall Solar.exe" /S --ja-apagado _?=$R5'
       RMDir /r "$R5"
       SetShellVarContext current
       RMDir /r "$APPDATA\Solar"
-      MessageBox MB_ICONINFORMATION "O Solar foi desinstalado e a casa foi apagada."
+      !insertmacro solarT $R6 "O Solar foi desinstalado e a casa foi apagada." "Solar was uninstalled and the house was erased." "Solar se desinstaló y la casa se borró."
+      MessageBox MB_ICONINFORMATION "$R6"
       Quit
     ${ElseIf} $R3 != 10
       Quit
@@ -149,10 +188,13 @@
     ${GetOptions} $R0 "--ja-apagado" $R1
     ${If} ${Errors}
       StrCpy $R2 0
-      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Apagar também a casa?$\r$\n$\r$\nSim: apaga a casa (a central e as configurações dela), os moradores, os segredos e as chaves. Não dá para desfazer.$\r$\nNão: tira só o programa; a casa e os dados continuam, para uma instalação futura." IDNO +2
+      !insertmacro solarIdioma
+      !insertmacro solarT $R6 "Apagar também a casa?$\r$\n$\r$\nSim: apaga a casa (a central e as configurações dela), os moradores, os segredos e as chaves. Não dá para desfazer.$\r$\nNão: tira só o programa; a casa e os dados continuam, para uma instalação futura." "Also erase the house?$\r$\n$\r$\nYes: erases the house (the hub and its settings), the residents, the secrets and the keys. This cannot be undone.$\r$\nNo: removes only the program; the house and the data stay, for a future installation." "¿Borrar también la casa?$\r$\n$\r$\nSí: borra la casa (la central y su configuración), los residentes, los secretos y las claves. No se puede deshacer.$\r$\nNo: quita solo el programa; la casa y los datos se quedan, para una instalación futura."
+      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$R6" IDNO +2
       StrCpy $R2 1
       ${If} $R2 == 1
-        DetailPrint "Apagando a casa..."
+        !insertmacro solarT $R6 "Apagando a casa..." "Erasing the house..." "Borrando la casa..."
+        DetailPrint $R6
         ExecWait '"$INSTDIR\Solar.exe" --apagar-casa'
         SetShellVarContext current
         RMDir /r "$APPDATA\Solar"

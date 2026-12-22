@@ -62,8 +62,18 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 
 ## Regras
 
-- **Tudo em português**: código, comentários, nomes, telas, docs e commits. Commits curtos no formato
+- **Tudo em português**: código, comentários, nomes, docs internas e commits. Commits curtos no formato
   `Área: o que mudou` (ex.: `Casa: ...`, `Integrações: ...`, `Instalador: ...`).
+- **Idiomas (inglês, português e espanhol; o padrão é inglês)**: o texto se escreve em português no código e passa por
+  `t()` (`tb()` com `<b>`/`<i>`, `nt()` para listas montadas ao carregar no main, traduzidas na saída ou na tela). O
+  dicionário é um só, `src/main/idiomas/textos.json` (a frase em português é a chave), usado pelas telas, pelo main, pela
+  assistente (o Solar copia no pacote) e pelo app do Android (`T.java`, dos assets). `node scripts/idiomas.mjs` mostra o
+  que falta (`--faltando`) e o que sobra (`--sobrando`), e o `npm run check` falha com frase sem inglês ou espanhol.
+  Cada um vê no idioma dele (Meu perfil, Idioma; senão o do aparelho): a tela pelo `localStorage`, o main pelo pedido
+  (`noIdioma`, o celular manda o dele) e a assistente pelo chat. O que vai igual a todas as telas (os itens da casa) não
+  sai traduzido do main: vai como número ou palavra do dicionário, e a tela traduz (`traduzirDados` pula os campos de
+  identificador, como `dominio` e `estado`). Horas sempre em 24 h (`LOCAL`). O `pacote/assistente/idiomas.mjs` é cópia
+  do `src/main/idiomas.mjs` (o checar confere). Logs (`console.log`) ficam em português.
 - **Nada da casa de ninguém neste repositório** (ele é público): sem IPs, MACs, nomes de pessoas,
   e-mails, entidades fixas, tokens. Tudo vem do instalador, das chaves da casa ou do que o Solar
   descobre sozinho. Exemplos e testes usam dados inventados.
@@ -104,8 +114,10 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 - **Comandos sem checar o estado da nuvem**: rotina que apaga ou acende manda o comando para todos
   os aparelhos-alvo (`continue_on_error`), sem filtrar pelo estado que a nuvem diz.
 - **Datas absolutas** nas docs (`2026-12-20`), nunca "ontem".
-- **Roadmap em dois lugares**: `ROADMAP.md` e a seção Roadmap de `docs/index.html`, iguais. Ao
+- **Roadmap em dois lugares**: `ROADMAP.md` e a seção Roadmap de `docs/pt.html`, iguais. Ao
   concluir, marcar `[x]` com a data e passar para "Feito".
+- **Documentação em três**: `docs/index.html` (inglês, a do GitHub Pages), `docs/pt.html` e `docs/es.html`. Mudou uma,
+  mudar as três (o Roadmap completo só na portuguesa; as outras apontam para ela).
 - Arquivos `.sh`, `Dockerfile` e o `solar-escolha.ps1` com **LF**.
 
 ## O que não fazer

@@ -4,6 +4,7 @@
 // só tendência, e a tela mostra assim. Coordenadas: as da central, arredondadas a 2 casas (~1 km). Renova a cada
 // 3 h; falhou, serve a última (guardada num arquivo, sobrevive ao fechar) e só tenta de novo 30 min depois.
 import fs from 'node:fs';
+import { t } from './traduzir.mjs';
 
 const RENOVA_MS = 3 * 3_600_000;
 const REPETE_MS = 30 * 60_000;
@@ -32,7 +33,7 @@ const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 
 async function json(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-  if (!r.ok) throw new Error(`a previsão respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('a previsão respondeu {status}', { status: r.status }));
   return r.json();
 }
 
@@ -74,7 +75,7 @@ export function criarPrevisao(lugar, arquivo) {
 
   async function buscar() {
     const { latitude, longitude, fuso } = await lugar();
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error('a central não sabe onde a casa fica');
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error(t('a central não sabe onde a casa fica'));
     const q = `latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}&timezone=${encodeURIComponent(fuso || 'auto')}`;
     const [prev, longo] = await Promise.all([
       json(`https://api.open-meteo.com/v1/forecast?${q}&forecast_days=16&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max`),
@@ -124,7 +125,7 @@ async function buscarNoOsm(nome) {
     headers: { 'User-Agent': 'Solar (programa da casa)' },
     signal: AbortSignal.timeout(15_000),
   });
-  if (!r.ok) throw new Error(`o OpenStreetMap respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('o OpenStreetMap respondeu {status}', { status: r.status }));
   const vistos = new Set();
   return (await r.json())
     .map(lugarDoOsm)
@@ -166,7 +167,7 @@ async function vezDoOsm() {
 export async function nomeDoPonto(latitude, longitude) {
   const lat = Number(latitude);
   const lon = Number(longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error('Ponto fora do mapa.');
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) throw new Error(t('Ponto fora do mapa.'));
   await vezDoOsm();
   const base = { latitude: Math.round(lat * 1e4) / 1e4, longitude: Math.round(lon * 1e4) / 1e4, fuso: 'auto' };
   try {
@@ -183,7 +184,7 @@ export async function nomeDoPonto(latitude, longitude) {
 // O endereço do Nominatim vira nome (a cidade, ou o mais perto disso) e região (estado e país).
 export function nomeDoEndereco(a) {
   const nome = a?.city || a?.town || a?.village || a?.municipality || a?.suburb || a?.county || a?.state || '';
-  return { nome: String(nome || 'Ponto no mapa').slice(0, 80), regiao: [nome && nome !== a?.state ? a?.state : null, a?.country].filter(Boolean).join(', ').slice(0, 120) };
+  return { nome: String(nome || t('Ponto no mapa')).slice(0, 80), regiao: [nome && nome !== a?.state ? a?.state : null, a?.country].filter(Boolean).join(', ').slice(0, 120) };
 }
 
 // Um local guardado é só nome, região, coordenadas (4 casas, cerca de 10 m) e fuso: nada além disso entra no cadastro.
@@ -191,7 +192,7 @@ export function localLimpo(l) {
   if (!l) return null;
   const latitude = Number(l.latitude);
   const longitude = Number(l.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error('Esse local não tem coordenadas válidas.');
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error(t('Esse local não tem coordenadas válidas.'));
   return { nome: String(l.nome || '').slice(0, 80), regiao: String(l.regiao || '').slice(0, 120), latitude: Math.round(latitude * 1e4) / 1e4, longitude: Math.round(longitude * 1e4) / 1e4, fuso: String(l.fuso || 'auto').slice(0, 60) };
 }
 
@@ -203,16 +204,16 @@ export function comoDaCentral(r, lugar) {
   const c = r.current || {};
   const agoraMs = Date.now() - 3_600_000;
   // As horas chegam aqui já em UTC (tempoDoLugar acerta o fuso); o dia vira o meio-dia dele, na hora de quem vê.
-  const meioDia = (t) => {
-    const [a, m, dd] = t.split('-').map(Number);
+  const meioDia = (item) => {
+    const [a, m, dd] = item.split('-').map(Number);
     return new Date(a, m - 1, dd, 12).toISOString();
   };
   const horas = (h.time || [])
-    .map((t, i) => ({ quando: t, condicao: noite(condicao(h.weather_code[i]), h.is_day?.[i]), temperatura: h.temperature_2m[i], chuva: h.precipitation?.[i] || 0, vento: h.wind_speed_10m?.[i] ?? 0 }))
+    .map((item, i) => ({ quando: item, condicao: noite(condicao(h.weather_code[i]), h.is_day?.[i]), temperatura: h.temperature_2m[i], chuva: h.precipitation?.[i] || 0, vento: h.wind_speed_10m?.[i] ?? 0 }))
     .filter((x) => new Date(x.quando).getTime() > agoraMs)
     .slice(0, 72);
-  const dias = (d.time || []).map((t, i) => ({ quando: meioDia(t), condicao: condicao(d.weather_code[i]), max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], chuva: d.precipitation_sum?.[i] || 0, vento: d.wind_speed_10m_max?.[i] ?? 0 }));
-  const prox = (lista) => (lista || []).find((t) => new Date(t).getTime() > Date.now()) || null;
+  const dias = (d.time || []).map((item, i) => ({ quando: meioDia(item), condicao: condicao(d.weather_code[i]), max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], chuva: d.precipitation_sum?.[i] || 0, vento: d.wind_speed_10m_max?.[i] ?? 0 }));
+  const prox = (lista) => (lista || []).find((item) => new Date(item).getTime() > Date.now()) || null;
   return {
     condicao: noite(condicao(c.weather_code), c.is_day),
     temperatura: c.temperature_2m,
@@ -232,7 +233,7 @@ export function comoDaCentral(r, lugar) {
 
 // As horas do Open-Meteo vêm na hora do lugar, sem o fuso ("2026-12-20T13:00"): o deslocamento acerta para UTC.
 export function emUtc(r) {
-  const ajuste = (t) => new Date(Date.parse(t + 'Z') - (r.utc_offset_seconds || 0) * 1000).toISOString();
+  const ajuste = (item) => new Date(Date.parse(item + 'Z') - (r.utc_offset_seconds || 0) * 1000).toISOString();
   return {
     ...r,
     hourly: r.hourly && { ...r.hourly, time: (r.hourly.time || []).map(ajuste) },

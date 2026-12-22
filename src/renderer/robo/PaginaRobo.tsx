@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Carregando, Icone, Tela, Topo } from '../comum';
 import { chamar, limparErro, type Resposta } from '../solar';
+import { t, LOCAL } from '../idioma';
 
 interface Robo {
   id: string;
@@ -30,17 +31,17 @@ interface Robo {
 type Dados = Resposta & { robos?: Robo[] };
 
 const LER_MS = 3000;
-const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 const quando = (ms: number) => {
   const d = new Date(ms);
   const hoje = new Date();
   const ontem = new Date(Date.now() - 864e5);
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  if (d.toDateString() === hoje.toDateString()) return `hoje às ${hora}`;
-  if (d.toDateString() === ontem.toDateString()) return `ontem às ${hora}`;
-  return `${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })} às ${hora}`;
+  const hora = d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === hoje.toDateString()) return t('hoje às {hora}', { hora });
+  if (d.toDateString() === ontem.toDateString()) return t('ontem às {hora}', { hora });
+  return t('{dia} às {hora}', { dia: d.toLocaleDateString(LOCAL, { day: 'numeric', month: 'short' }), hora });
 };
-const estadoDe = (r: Robo) => [maiuscula(r.estadoTexto), r.bateria != null ? `bateria ${r.bateria}%${r.carregando && r.bateria < 100 ? ', carregando' : ''}` : null].filter(Boolean).join(' · ');
+const estadoDe = (r: Robo) => [maiuscula(r.estadoTexto), r.bateria != null ? (r.carregando && r.bateria < 100 ? t('bateria {n}%, carregando', { n: r.bateria }) : t('bateria {n}%', { n: r.bateria })) : null].filter(Boolean).join(' · ');
 
 // Lê os robôs a cada 3 s, com a tela aberta.
 function useRobos(ms = LER_MS) {
@@ -55,8 +56,8 @@ function useRobos(ms = LER_MS) {
   };
   useEffect(() => {
     ler();
-    const t = setInterval(ler, ms);
-    return () => clearInterval(t);
+    const relogio = setInterval(ler, ms);
+    return () => clearInterval(relogio);
   }, [ms]);
   return [d, ler] as const;
 }
@@ -78,10 +79,10 @@ export function ResumoRobo({ id, abrir }: { id: string; abrir?: () => void }) {
   return (
     <section className="robo-resumo">
       <p className={`robo-estado ${r.limpando ? 'limpando' : ''}`}>{estadoDe(r)}</p>
-      {r.progresso != null && <p className="apagado">{r.progresso}% da limpeza</p>}
-      {r.ultima && !r.limpando && <p className="apagado">Última limpeza {quando(r.ultima)}{r.duracaoMin ? ` · ${r.duracaoMin} min` : ''}</p>}
+      {r.progresso != null && <p className="apagado">{t('{progresso}% da limpeza', { progresso: r.progresso })}</p>}
+      {r.ultima && !r.limpando && <p className="apagado">{t('Última limpeza {quando}', { quando: quando(r.ultima) })}{r.duracaoMin ? t(' · {duracaoMin} min', { duracaoMin: r.duracaoMin }) : ''}</p>}
       <Pedidos r={r} />
-      {abrir && <button id="abrir-robo" onClick={abrir}>{r.nivel === 'controlar' ? 'Abrir: cômodos, ajustes e peças' : 'Abrir: peças e tanques'}</button>}
+      {abrir && <button id="abrir-robo" onClick={abrir}>{r.nivel === 'controlar' ? t('Abrir: cômodos, ajustes e peças') : t('Abrir: peças e tanques')}</button>}
     </section>
   );
 }
@@ -97,12 +98,12 @@ function Painel({ r, recarregar }: { r: Robo; recarregar: () => void }) {
     setEsperando(chave);
     const resp = await chamar<Resposta>('robo:comando', r.id, acao, valor).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
     setEsperando('');
-    setMsg(resp.ok ? { texto: pronto } : { texto: resp.mensagem || 'O robô não respondeu.', erro: true });
+    setMsg(resp.ok ? { texto: pronto } : { texto: resp.mensagem || t('O robô não respondeu.'), erro: true });
     recarregar();
   }
   const marcar = (id: number) => setEscolhidos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const limparComodos = async () => {
-    await mandar('comodos', 'comodos', escolhidos, escolhidos.length === 1 ? 'Pedido enviado: 1 cômodo.' : `Pedido enviado: ${escolhidos.length} cômodos.`);
+    await mandar('comodos', 'comodos', escolhidos, escolhidos.length === 1 ? t('Pedido enviado: 1 cômodo.') : t('Pedido enviado: {length} cômodos.', { length: escolhidos.length }));
     setEscolhidos([]);
   };
   const ocupado = !!esperando;
@@ -114,51 +115,51 @@ function Painel({ r, recarregar }: { r: Robo; recarregar: () => void }) {
         <div>
           <p className={`robo-estado grande ${r.limpando ? 'limpando' : ''}`}>{estadoDe(r)}</p>
           {r.progresso != null && (
-            <div className="impressora-barra" role="progressbar" aria-label="Andamento da limpeza" aria-valuenow={r.progresso} aria-valuemin={0} aria-valuemax={100}>
+            <div className="impressora-barra" role="progressbar" aria-label={t('Andamento da limpeza')} aria-valuenow={r.progresso} aria-valuemin={0} aria-valuemax={100}>
               <div style={{ width: `${r.progresso}%` }} />
             </div>
           )}
-          {r.ultima && !r.limpando && <p className="apagado">Última limpeza {quando(r.ultima)}{r.duracaoMin ? ` · ${r.duracaoMin} min` : ''}</p>}
+          {r.ultima && !r.limpando && <p className="apagado">{t('Última limpeza {quando}', { quando: quando(r.ultima) })}{r.duracaoMin ? t(' · {duracaoMin} min', { duracaoMin: r.duracaoMin }) : ''}</p>}
         </div>
       </div>
       <Pedidos r={r} />
 
-      {r.nivel === 'ver' && <p className="sub">Você só pode ver este robô.</p>}
+      {r.nivel === 'ver' && <p className="sub">{t('Você só pode ver este robô.')}</p>}
       {controla && (
         <>
           <div className="impressora-botoes">
             {r.limpando ? (
               <>
-                {r.pode.pausar && <button disabled={ocupado} onClick={() => mandar('pausar', 'pausar', null, 'Pedido enviado: pausar.')}>Pausar</button>}
-                {r.pode.base && <button disabled={ocupado} onClick={() => mandar('base', 'base', null, 'Pedido enviado: voltar à base.')}>Voltar à base</button>}
+                {r.pode.pausar && <button disabled={ocupado} onClick={() => mandar('pausar', 'pausar', null, t('Pedido enviado: pausar.'))}>{t('Pausar')}</button>}
+                {r.pode.base && <button disabled={ocupado} onClick={() => mandar('base', 'base', null, t('Pedido enviado: voltar à base.'))}>{t('Voltar à base')}</button>}
               </>
             ) : (
               <>
-                {r.estado === 'paused' && r.pode.comecar && <button className="primario" disabled={ocupado} onClick={() => mandar('comecar', 'comecar', null, 'Pedido enviado: continuar.')}>Continuar</button>}
-                {r.estado !== 'docked' && r.pode.base && <button disabled={ocupado} onClick={() => mandar('base', 'base', null, 'Pedido enviado: voltar à base.')}>Voltar à base</button>}
+                {r.estado === 'paused' && r.pode.comecar && <button className="primario" disabled={ocupado} onClick={() => mandar('comecar', 'comecar', null, t('Pedido enviado: continuar.'))}>{t('Continuar')}</button>}
+                {r.estado !== 'docked' && r.pode.base && <button disabled={ocupado} onClick={() => mandar('base', 'base', null, t('Pedido enviado: voltar à base.'))}>{t('Voltar à base')}</button>}
               </>
             )}
-            {r.pode.localizar && <button disabled={ocupado} onClick={() => mandar('localizar', 'localizar', null, 'O robô vai avisar onde está.')}>Onde está?</button>}
+            {r.pode.localizar && <button disabled={ocupado} onClick={() => mandar('localizar', 'localizar', null, t('O robô vai avisar onde está.'))}>{t('Onde está?')}</button>}
           </div>
 
           <section className="robo-secao">
-            <h3>Limpar a casa toda</h3>
+            <h3>{t('Limpar a casa toda')}</h3>
             <div className="impressora-botoes">
               {r.modos.length
-                ? r.modos.map((m) => <button key={m.id} disabled={ocupado || r.limpando} onClick={() => mandar(m.id, 'modo', m.id, `Pedido enviado: ${m.rotulo.toLowerCase()}.`)}>{m.rotulo}</button>)
-                : r.pode.comecar && <button disabled={ocupado || r.limpando} onClick={() => mandar('comecar', 'comecar', null, 'Pedido enviado: limpar a casa.')}>Começar</button>}
+                ? r.modos.map((m) => <button key={m.id} disabled={ocupado || r.limpando} onClick={() => mandar(m.id, 'modo', m.id, t('Pedido enviado: {toLowerCase}.', { toLowerCase: m.rotulo.toLowerCase() }))}>{m.rotulo}</button>)
+                : r.pode.comecar && <button disabled={ocupado || r.limpando} onClick={() => mandar('comecar', 'comecar', null, t('Pedido enviado: limpar a casa.'))}>{t('Começar')}</button>}
             </div>
           </section>
 
           {r.comodos.length > 0 && (
             <section className="robo-secao">
-              <h3>Cômodos</h3>
+              <h3>{t('Cômodos')}</h3>
               <div className="robo-comodos">
                 {r.comodos.map((c) => <button key={c.id} aria-pressed={escolhidos.includes(c.id)} className={escolhidos.includes(c.id) ? 'ativo' : ''} onClick={() => marcar(c.id)}>{c.nome}</button>)}
               </div>
               <div className="impressora-botoes">
                 <button className="primario" disabled={ocupado || r.limpando || !escolhidos.length} onClick={limparComodos}>
-                  {escolhidos.length ? `Limpar ${escolhidos.length === 1 ? '1 cômodo' : `${escolhidos.length} cômodos`}` : 'Escolha os cômodos'}
+                  {escolhidos.length ? (escolhidos.length === 1 ? t('Limpar 1 cômodo') : t('Limpar {n} cômodos', { n: escolhidos.length })) : t('Escolha os cômodos')}
                 </button>
               </div>
             </section>
@@ -166,8 +167,8 @@ function Painel({ r, recarregar }: { r: Robo; recarregar: () => void }) {
 
           {r.ajustes.length > 0 && (
             <section className="robo-secao">
-              <h3>Ajustes da limpeza</h3>
-              <p className="sub">Valem para a próxima limpeza, da casa toda ou dos cômodos.</p>
+              <h3>{t('Ajustes da limpeza')}</h3>
+              <p className="sub">{t('Valem para a próxima limpeza, da casa toda ou dos cômodos.')}</p>
               {r.ajustes.map((a) => (
                 <div key={a.id} className="robo-ajuste" role="group" aria-label={a.rotulo}>
                   <span>{a.rotulo}</span>
@@ -186,7 +187,7 @@ function Painel({ r, recarregar }: { r: Robo; recarregar: () => void }) {
 
       {(r.pecas.length > 0 || r.tanques.length > 0) && (
         <section className="robo-secao">
-          <h3>Peças e base</h3>
+          <h3>{t('Peças e base')}</h3>
           <div className="robo-pecas">
             {r.pecas.map((p) => (
               <div key={p.rotulo} className={`robo-peca ${p.baixo ? 'baixo' : ''}`}>
@@ -195,10 +196,10 @@ function Painel({ r, recarregar }: { r: Robo; recarregar: () => void }) {
                 <span className="robo-peca-barra" role="meter" aria-label={p.rotulo} aria-valuenow={p.pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${p.pct}%` }} /></span>
               </div>
             ))}
-            {r.tanques.map((t) => (
-              <div key={t.rotulo} className={`robo-peca ${t.baixo ? 'baixo' : ''}`}>
-                <span>{t.rotulo}</span>
-                <b>{t.texto}</b>
+            {r.tanques.map((item) => (
+              <div key={item.rotulo} className={`robo-peca ${item.baixo ? 'baixo' : ''}`}>
+                <span>{item.rotulo}</span>
+                <b>{item.texto}</b>
               </div>
             ))}
           </div>
@@ -214,14 +215,14 @@ export default function PaginaRobo({ id, escolher }: { id: string | null; escolh
   const r = lista.find((x) => x.id === id) ?? lista[0];
   return (
     <Tela id="robo">
-      <Topo><h2>Robô aspirador</h2></Topo>
+      <Topo><h2>{t('Robô aspirador')}</h2></Topo>
       {!d ? <Carregando />
-        : !d.ok ? <p className="aviso">Não deu para falar com a central: {d.mensagem}</p>
-        : !r ? <p className="apagado">Nenhum robô aspirador à vista. Um administrador conecta o robô em Integrações (a Xiaomi, por exemplo); quem vê cada um segue as permissões.</p>
+        : !d.ok ? <p className="aviso">{t('Não deu para falar com a central: {mensagem}', { mensagem: d.mensagem })}</p>
+        : !r ? <p className="apagado">{t('Nenhum robô aspirador à vista. Um administrador conecta o robô em Integrações (a Xiaomi, por exemplo); quem vê cada um segue as permissões.')}</p>
         : (
           <>
             {lista.length > 1 && (
-              <div className="robo-comodos robo-escolha" role="group" aria-label="Qual robô">
+              <div className="robo-comodos robo-escolha" role="group" aria-label={t('Qual robô')}>
                 {lista.map((x) => <button key={x.id} aria-pressed={x.id === r.id} className={x.id === r.id ? 'ativo' : ''} onClick={() => escolher(x.id)}>{x.nome}</button>)}
               </div>
             )}

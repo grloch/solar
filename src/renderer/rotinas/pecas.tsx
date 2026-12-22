@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { iconeDe } from '../casa/aparelhos';
 import { Chave, Icone } from '../comum';
 import { DIA, emMinutos, horaDe, horaGravada, moverPonta, porComodo, sumidos, textoJanela, type Casa, type Coluna, type Opcao } from './logica';
+import { t } from '../idioma';
 
 // Barra com o valor ao lado.
 interface PropsBarra {
@@ -23,7 +24,7 @@ const Barra = ({ valor, min, max, passo = 1, texto, nome, mudar, larga, campo }:
   </span>
 );
 // Sem valor (ou no zero, onde ele existe), a luz volta como estava.
-export const BarraBrilho = ({ valor, min = 1, max = 100, nome = 'Brilho', mudar, campo }: { valor?: number | string; min?: number; max?: number; nome?: string; mudar: (v: number) => void; campo?: string }) => (
+export const BarraBrilho = ({ valor, min = 1, max = 100, nome = t('Brilho'), mudar, campo }: { valor?: number | string; min?: number; max?: number; nome?: string; mudar: (v: number) => void; campo?: string }) => (
   <Barra valor={Number(valor) || (min === 0 ? 0 : max)} min={min} max={max} texto={Number(valor) ? `${valor}%` : 'como estava'} nome={nome} mudar={mudar} campo={campo} />
 );
 export const BarraMinutos = ({ valor, min, nome, mudar, campo }: { valor: number; min: number; nome: string; mudar: (v: number) => void; campo?: string }) => (
@@ -32,7 +33,7 @@ export const BarraMinutos = ({ valor, min, nome, mudar, campo }: { valor: number
 export const BarraNumero = ({ valor, min, max, passo, unidade, nome, mudar }: { valor: number; min: number; max: number; passo?: number; unidade: string; nome: string; mudar: (v: number) => void }) => (
   <Barra larga valor={valor} min={min} max={max} passo={passo} texto={`${valor} ${unidade}`} nome={nome} mudar={mudar} />
 );
-export const porQueMinimo = (min: number) => `O mínimo é ${min} minutos: menos que isso, o celular que cochila no Wi-Fi parece alguém saindo.`;
+export const porQueMinimo = (min: number) => t('O mínimo é {min} minutos: menos que isso, o celular que cochila no Wi-Fi parece alguém saindo.', { min });
 // De 5 em 5 minutos; um horário quebrado já gravado (07:03) continua como está.
 export function BarraHora({ hora, nome, mudar, campo }: { hora?: string; nome: string; mudar: (h: string) => void; campo?: string }) {
   const v = Math.min(emMinutos(hora, 0), DIA - 5);
@@ -44,9 +45,11 @@ export function Janela({ de, ate, mudar }: { de?: string; ate?: string; mudar: (
   const b = emMinutos(ate, DIA);
   const p = (v: number) => `${(v / DIA) * 100}%`;
   const sol = 'var(--sol)';
-  const background = a <= b ? `linear-gradient(to right, transparent ${p(a)}, ${sol} ${p(a)}, ${sol} ${p(b)}, transparent ${p(b)})` : `linear-gradient(to right, ${sol} ${p(b)}, transparent ${p(b)}, transparent ${p(a)}, ${sol} ${p(a)})`;
+  const background = a <= b
+    ? `linear-gradient(to right, transparent ${p(a)}, ${sol} ${p(a)}, ${sol} ${p(b)}, transparent ${p(b)})`
+    : `linear-gradient(to right, ${sol} ${p(b)}, transparent ${p(b)}, transparent ${p(a)}, ${sol} ${p(a)})`;
   const ponta = (qual: 'de' | 'ate', v: number, outra: number) => (
-    <input type="range" min={0} max={DIA} step={a % 5 || b % 5 ? 1 : 5} value={v} data-ponta={qual} aria-label={qual === 'de' ? 'A partir de' : 'Até'} aria-valuetext={horaDe(v)}
+    <input type="range" min={0} max={DIA} step={a % 5 || b % 5 ? 1 : 5} value={v} data-ponta={qual} aria-label={qual === 'de' ? t('A partir de') : t('Até')} aria-valuetext={horaDe(v)}
       onChange={(e) => {
         const novo = moverPonta(qual, Number(e.target.value), outra);
         mudar(horaGravada(qual === 'de' ? novo : a), horaGravada(qual === 'ate' ? novo : b));
@@ -67,11 +70,11 @@ export const ChaveDupla = ({ ligada, textos, nome, mudar }: { ligada: boolean; t
 );
 
 // Texto dos blueprints: **negrito**.
-export const TextoRico = ({ t }: { t: string }) => <>{t.split(/\*\*(.+?)\*\*/g).map((x, n) => (n % 2 ? <b key={n}>{x}</b> : x))}</>;
+export const TextoRico = ({ t: texto }: { t: string }) => <>{texto.split(/\*\*(.+?)\*\*/g).map((x, n) => (n % 2 ? <b key={n}>{x}</b> : x))}</>;
 
 export function Sumiu({ casa, ids }: { casa: Casa; ids: string[] }) {
   const foram = sumidos(casa, ids);
-  return foram.length ? <p className="aviso">Não está mais na casa: {foram.join(', ')}. Sai da rotina na próxima mudança.</p> : null;
+  return foram.length ? <p className="aviso">{t('Não está mais na casa: {lista}. Sai da rotina na próxima mudança.', { lista: foram.join(', ') })}</p> : null;
 }
 
 // Aparelhos num seletor, por cômodo.
@@ -91,9 +94,9 @@ export function Escolha({ ops, marcados, grupoTodos, mudar }: { ops: Opcao[]; ma
   return (
     <>
       {grupoTodos ? (
-        <div className="escolha-lista"><label><span>Todos<small>Inclui quem for cadastrado depois.</small></span><Chave ligada={todos} mudar={(sim) => mudar(sim ? [grupoTodos] : [])} /></label></div>
+        <div className="escolha-lista"><label><span>{t('Todos')}<small>{t('Inclui quem for cadastrado depois.')}</small></span><Chave ligada={todos} mudar={(sim) => mudar(sim ? [grupoTodos] : [])} /></label></div>
       ) : ops.length > 1 && (
-        <div className="escolha-topo"><button type="button" className="link" onClick={() => mudar(ops.map((o) => o.id))}>Escolher todos</button><button type="button" className="link" onClick={() => mudar([])}>Nenhum</button></div>
+        <div className="escolha-topo"><button type="button" className="link" onClick={() => mudar(ops.map((o) => o.id))}>{t('Escolher todos')}</button><button type="button" className="link" onClick={() => mudar([])}>{t('Nenhum')}</button></div>
       )}
       {porComodo(ops).map(([c, l]) => (
         <div key={c}>
@@ -103,14 +106,14 @@ export function Escolha({ ops, marcados, grupoTodos, mudar }: { ops: Opcao[]; ma
           </div>
         </div>
       ))}
-      {!ops.length && <p className="sub">Esta casa não tem aparelhos deste tipo.</p>}
+      {!ops.length && <p className="sub">{t('Esta casa não tem aparelhos deste tipo.')}</p>}
     </>
   );
 }
 
 // ---------- Quadro de três colunas: manter como está, apagar, acender ----------
 // Arrastar muda de coluna; os botões do cartão fazem o mesmo, para quem usa o teclado.
-const COLUNAS: [Coluna, string, string][] = [['manter', 'Manter como está', 'Manter'], ['apagar', 'Apagar', 'Apagar'], ['acender', 'Acender', 'Acender']];
+const COLUNAS: [Coluna, string, string][] = [['manter', t('Manter como está'), t('Manter')], ['apagar', t('Apagar'), t('Apagar')], ['acender', t('Acender'), t('Acender')]];
 export function Quadro({ ops, onde, nota, mover }: { ops: Opcao[]; onde: (id: string) => Coluna; nota?: string; mover: (id: string, para: Coluna) => void }) {
   const [arrastado, arrastar] = useState('');
   const [alvo, setAlvo] = useState<Coluna | ''>('');

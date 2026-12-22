@@ -3,6 +3,7 @@
 // As listas viram botões; telegram.mjs só leva o pedido e a resposta.
 import { HA_URL, ha, lerJson, quemEstaEmCasa } from './casa.mjs';
 import { nivel, permissoesDe } from './regras.mjs';
+import { t } from './traduzir.mjs';
 
 const SEM_LEITURA = ['unavailable', 'unknown'];
 const ACIONAVEIS = ['light', 'switch', 'fan', 'lock', 'cover', 'climate', 'media_player', 'vacuum', 'input_boolean'];
@@ -42,7 +43,7 @@ export function status(itens, presenca, agora = Date.now()) {
   if (presenca.length) {
     const dentro = presenca.filter((x) => x.estado === 'home').map((x) => x.morador.nome);
     const fora = presenca.filter((x) => x.estado !== 'home').map((x) => x.morador.nome);
-    linhas.push([dentro.length ? `Em casa: ${dentro.join(', ')}.` : 'Ninguém em casa.', fora.length ? `Fora: ${fora.join(', ')}.` : ''].filter(Boolean).join(' '));
+    linhas.push([dentro.length ? t('Em casa: {nomes}.', { nomes: dentro.join(', ') }) : t('Ninguém em casa.'), fora.length ? t('Fora: {nomes}.', { nomes: fora.join(', ') }) : ''].filter(Boolean).join(' '));
   }
   const luzes = itens.filter((x) => x.dominio === 'light' && !SEM_LEITURA.includes(x.e.state));
   if (luzes.length) {
@@ -50,8 +51,8 @@ export function status(itens, presenca, agora = Date.now()) {
     linhas.push(`💡 ${acesas.length ? `Luzes acesas: ${acesas.length} de ${luzes.length} (${lista(acesas)}).` : 'Todas as luzes apagadas.'}`);
   }
   for (const x of itens.filter((i) => i.dominio === 'lock')) {
-    const t = { locked: 'trancada', unlocked: 'destrancada', jammed: 'travada', open: 'aberta' }[x.e.state];
-    if (t) linhas.push(`${x.e.state === 'locked' ? '🔒' : '🔓'} ${x.nome}: ${t}.`);
+    const item = { locked: 'trancada', unlocked: 'destrancada', jammed: 'travada', open: 'aberta' }[x.e.state];
+    if (item) linhas.push(`${x.e.state === 'locked' ? '🔒' : '🔓'} ${x.nome}: ${item}.`);
   }
   const abertas = itens.filter((x) => x.dominio === 'binary_sensor' && ABERTURAS.includes(x.e.attributes?.device_class) && x.e.state === 'on').map((x) => x.nome);
   if (abertas.length) linhas.push(`🚪 Abertas: ${lista(abertas)}.`);
@@ -62,7 +63,7 @@ export function status(itens, presenca, agora = Date.now()) {
   for (const x of itens.filter((i) => i.dominio === 'pote')) {
     const r = Date.parse(x.e.state);
     const prox = Date.parse(x.e.attributes?.proxima);
-    const partes = [r ? `última refeição ${quando(r, agora)}` : 'nenhuma refeição registrada', prox ? `próxima ${quando(prox, agora)}` : ''];
+    const partes = [r ? t('última refeição {r}', { r: quando(r, agora) }) : t('nenhuma refeição registrada'), prox ? t('próxima {prox}', { prox: quando(prox, agora) }) : ''];
     linhas.push(`🍽️ ${x.nome.replace(/: .*$/, '')}: ${x.e.attributes?.na_rede === false ? 'sem conexão; ' : ''}${partes.filter(Boolean).join(', ')}.`);
   }
   const mudos = itens.filter((x) => ACIONAVEIS.includes(x.dominio) && x.e.state === 'unavailable').map((x) => x.nome);
@@ -72,10 +73,10 @@ export function status(itens, presenca, agora = Date.now()) {
 
 export function luzes(itens) {
   const l = itens.filter((x) => x.dominio === 'light').sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  if (!l.length) return { texto: 'Você não tem luzes para ver.' };
+  if (!l.length) return { texto: t('Você não tem luzes para ver.') };
   const mandaveis = l.filter((x) => x.nivel === 'controlar' && !SEM_LEITURA.includes(x.e.state));
   const marca = (x) => (x.e.state === 'on' ? '💡' : SEM_LEITURA.includes(x.e.state) ? '⚠️' : '⚫');
-  const texto = ['Luzes (toque para acender ou apagar):', ...l.filter((x) => !mandaveis.includes(x)).map((x) => `${marca(x)} ${x.nome}${SEM_LEITURA.includes(x.e.state) ? ' (sem resposta)' : x.nivel === 'ver' ? ' (só ver)' : ''}`)].join('\n');
+  const texto = [t('Luzes (toque para acender ou apagar):'), ...l.filter((x) => !mandaveis.includes(x)).map((x) => `${marca(x)} ${x.nome}${SEM_LEITURA.includes(x.e.state) ? t(' (sem resposta)') : x.nivel === 'ver' ? t(' (só ver)') : ''}`)].join('\n');
   const botoes = mandaveis.map((x) => [btn(`${marca(x)} ${x.nome}`, { tipo: 'alternar', id: x.id, volta: 'luzes' })]);
   if (mandaveis.some((x) => x.e.state === 'on')) botoes.push([btn('Apagar todas', { tipo: 'apagar-luzes', volta: 'luzes' })]);
   return { texto: mandaveis.length ? texto : texto.replace(' (toque para acender ou apagar)', ''), botoes };
@@ -83,8 +84,8 @@ export function luzes(itens) {
 
 export function cenas(itens) {
   const l = itens.filter((x) => ['scene', 'script'].includes(x.dominio) && x.nivel === 'controlar' && !x.id.startsWith('script.solar_')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  if (!l.length) return { texto: 'Não há cenas nem rotinas que você possa usar.' };
-  return { texto: 'Cenas e rotinas (toque para usar):', botoes: l.map((x) => [btn(x.nome, { tipo: 'cena', id: x.id })]) };
+  if (!l.length) return { texto: t('Não há cenas nem rotinas que você possa usar.') };
+  return { texto: t('Cenas e rotinas (toque para usar):'), botoes: l.map((x) => [btn(x.nome, { tipo: 'cena', id: x.id })]) };
 }
 
 // Compras: as listas todo.* que o morador vê (a Lista de compras do HA primeiro). O estado é quantos itens faltam.
@@ -95,21 +96,21 @@ export const listasDe = (itens) =>
 // Os itens que faltam de uma lista viram texto e botões (quem só vê, só lê). Outras listas: um botão para cada.
 export function compras(itens, lista, abertos) {
   const listas = listasDe(itens);
-  if (!lista) return { texto: 'Você não tem lista de compras para ver.' };
+  if (!lista) return { texto: t('Você não tem lista de compras para ver.') };
   const pode = lista.nivel === 'controlar';
   const nomes = abertos.map((i) => String(i.summary || '').trim()).filter(Boolean);
   const linhas = [`🛒 ${lista.nome}${nomes.length ? ` (${nomes.length})` : ''}`];
-  if (!nomes.length) linhas.push('Nada na lista.');
+  if (!nomes.length) linhas.push(t('Nada na lista.'));
   else if (!pode) linhas.push(...nomes.map((n) => `• ${n}`));
-  else linhas.push('Toque no que já comprou.');
-  if (pode) linhas.push('Para anotar: /compras leite, pão, café');
+  else linhas.push(t('Toque no que já comprou.'));
+  if (pode) linhas.push(t('Para anotar: /compras leite, pão, café'));
   const botoes = pode ? abertos.filter((i) => String(i.summary || '').trim()).slice(0, 40).map((i) => [btn(`✅ ${String(i.summary).trim()}`, { tipo: 'comprado', lista: lista.id, uid: i.uid, nome: String(i.summary).trim() })]) : [];
   for (const outra of listas.filter((x) => x.id !== lista.id)) botoes.push([btn(`Ver ${outra.nome}`, { tipo: 'ver-lista', lista: outra.id })]);
   return { texto: linhas.join('\n'), botoes };
 }
 // "leite, pão; café" -> ["leite", "pão", "café"] (vírgula, ponto e vírgula ou linha separa; até 20 itens).
-export const itensDoTexto = (t) =>
-  String(t || '')
+export const itensDoTexto = (item) =>
+  String(item || '')
     .split(/[,;\n]+/)
     .map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 200))
     .filter(Boolean)
@@ -164,12 +165,12 @@ export async function mostrar(qual, morador, extra) {
 // /compras leite, pão: anota na primeira lista que o morador pode mudar.
 export async function anotar(texto, morador) {
   const novos = itensDoTexto(texto);
-  if (!novos.length) return { texto: 'Escreva o que anotar depois do comando, separado por vírgula: /compras leite, pão' };
+  if (!novos.length) return { texto: t('Escreva o que anotar depois do comando, separado por vírgula: /compras leite, pão') };
   const lista = listasDe(await casaDo(morador)).find((x) => x.nivel === 'controlar');
-  if (!lista) return { texto: 'Você pode ver a lista, mas não anotar nela.' };
+  if (!lista) return { texto: t('Você pode ver a lista, mas não anotar nela.') };
   for (const item of novos) await ha('services/todo/add_item', { metodo: 'POST', corpo: { entity_id: lista.id, item } });
   const depois = await mostrar('compras', morador, lista.id);
-  return { ...depois, texto: `Anotei na ${lista.nome}: ${novos.join(', ')}.\n\n${depois.texto}` };
+  return { ...depois, texto: `${t('Anotei na {lista}: {itens}.', { lista: lista.nome, itens: novos.join(', ') })}\n\n${depois.texto}` };
 }
 
 const servico = (dom, s, id) => ha(`services/${dom}/${s}`, { metodo: 'POST', corpo: { entity_id: id } });
@@ -179,14 +180,14 @@ const servico = (dom, s, id) => ha(`services/${dom}/${s}`, { metodo: 'POST', cor
 export async function agir(acao, morador) {
   const itens = await casaDo(morador);
   const alvo = acao.id ? itens.find((x) => x.id === acao.id) : null;
-  if (acao.id && alvo?.nivel !== 'controlar') return { aviso: 'Você não pode comandar este aparelho.' };
+  if (acao.id && alvo?.nivel !== 'controlar') return { aviso: t('Você não pode comandar este aparelho.') };
   const lista = acao.lista ? listasDe(itens).find((x) => x.id === acao.lista) : null;
-  if (acao.lista && !lista) return { aviso: 'Você não vê mais esta lista.' };
+  if (acao.lista && !lista) return { aviso: t('Você não vê mais esta lista.') };
   switch (acao.tipo) {
     case 'comprado':
-      if (lista.nivel !== 'controlar') return { aviso: 'Você só pode ver esta lista.' };
+      if (lista.nivel !== 'controlar') return { aviso: t('Você só pode ver esta lista.') };
       await ha('services/todo/update_item', { metodo: 'POST', corpo: { entity_id: lista.id, item: acao.uid, status: 'completed' } });
-      return { aviso: `${acao.nome}: comprado.`, depois: { qual: 'compras', lista: lista.id } };
+      return { aviso: t('{nome}: comprado.', { nome: acao.nome }), depois: { qual: 'compras', lista: lista.id } };
     case 'ver-lista':
       return { depois: { qual: 'compras', lista: lista.id } };
     case 'alternar':
@@ -195,12 +196,12 @@ export async function agir(acao, morador) {
     case 'apagar-luzes': {
       const ids = itens.filter((x) => x.dominio === 'light' && x.nivel === 'controlar' && x.e.state === 'on').map((x) => x.id);
       if (ids.length) await servico('light', 'turn_off', ids);
-      return { aviso: ids.length ? 'Apagando as luzes.' : 'Nenhuma luz acesa.', depois: acao.volta };
+      return { aviso: ids.length ? t('Apagando as luzes.') : t('Nenhuma luz acesa.'), depois: acao.volta };
     }
     case 'cena':
       await servico(dominio(alvo.id), 'turn_on', alvo.id);
-      return { aviso: `${alvo.nome}: pronto.` };
+      return { aviso: t('{nome}: pronto.', { nome: alvo.nome }) };
     default:
-      return { aviso: 'Não entendi este botão.' };
+      return { aviso: t('Não entendi este botão.') };
   }
 }

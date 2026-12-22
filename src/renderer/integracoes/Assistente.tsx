@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Carregando, Msg } from '../comum';
 import { chamar, limparErro, useEvento, useMensagem, type Resposta } from '../solar';
+import { t } from '../idioma';
 
 export interface Integracao {
   dominio: string;
@@ -97,7 +98,7 @@ function CampoDoPasso({ c, valor, mudar, erro, ocupado }: { c: Campo; valor: unk
     return (
       <label>{rotulo}
         <select id={id} value={String(valor ?? '')} disabled={ocupado} onChange={(e) => mudar(e.target.value)}>
-          {!c.obrigatorio || valor === '' ? <option value="">Escolha...</option> : null}
+          {!c.obrigatorio || valor === '' ? <option value="">{t('Escolha...')}</option> : null}
           {c.opcoes?.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
         </select>
         {pe}
@@ -154,16 +155,16 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
     setOcupado(false);
     if (!r.ok) return avisar(r.mensagem, 'erro');
     setVolta('');
-    avisar('Pronto. A central está terminando o login.', 'ok');
+    avisar(t('Pronto. A central está terminando o login.'), 'ok');
   };
   useEvento<string>('integracao:andamento', setAndamento);
   useEffect(() => () => void (vivo.current = false), []);
 
   const mostrar = (r: RespostaPasso) => {
     setOcupado(false);
-    if (!r.ok || !r.passo) return avisar(r.mensagem || 'A central não respondeu.', 'erro');
+    if (!r.ok || !r.passo) return avisar(r.mensagem || t('A central não respondeu.'), 'erro');
     const p = r.passo;
-    if (p.tipo === 'pronto') return fechar(`${nome} conectado${p.nome ? `: ${p.nome}` : ''}. Os aparelhos aparecem em Dispositivos (pode levar um minuto).`, 'ok');
+    if (p.tipo === 'pronto') return fechar(p.nome ? t('{nome} conectado: {conta}. Os aparelhos aparecem em Dispositivos (pode levar um minuto).', { nome, conta: p.nome }) : t('{nome} conectado. Os aparelhos aparecem em Dispositivos (pode levar um minuto).', { nome }), 'ok');
     avisar();
     setPasso(p);
     if (p.tipo === 'formulario') setValores(inicial(p.campos));
@@ -180,7 +181,7 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
   };
   const enviar = async (f: string, dados: Record<string, unknown>) => {
     setOcupado(true);
-    avisar('Falando com a central...');
+    avisar(t('Falando com a central...'));
     mostrar(await chamar<RespostaPasso>('integracoes:fluxo:continuar', f, dados).catch((e): RespostaPasso => ({ ok: false, mensagem: limparErro(e) })));
   };
   useEffect(() => {
@@ -199,8 +200,8 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
   let secaoAtual = '';
   return (
     <section className="perfil-cartao assistente" id="assistente-integracao">
-      <h3>{passo?.titulo || `Conectar ${nome}`}</h3>
-      {!passo && ocupado && <Carregando texto={andamento || 'Abrindo o assistente na central...'} />}
+      <h3>{passo?.titulo || t('Conectar {nome}', { nome })}</h3>
+      {!passo && ocupado && <Carregando texto={andamento || t('Abrindo o assistente na central...')} />}
       {passo && <Texto texto={passo.descricao} />}
       {passo?.erros?.base && <p className="erro">{passo.erros.base}</p>}
       {passo?.tipo === 'formulario' && (
@@ -226,30 +227,30 @@ export function Assistente({ dominio, fluxo: achado, nome, comecar, fechar }: { 
       {passo?.tipo === 'externo' && (
         <div className="assistente-externo">
           <p>{passo.voltaFixa && !passo.voltaDireta
-            ? 'Entre na sua conta no navegador. No fim, o navegador vai mostrar uma página que não abre: copie o endereço dela e cole aqui embaixo.'
-            : 'Entre na sua conta no navegador. Quando terminar por lá, volte aqui: o Solar continua sozinho.'}</p>
+            ? t('Entre na sua conta no navegador. No fim, o navegador vai mostrar uma página que não abre: copie o endereço dela e cole aqui embaixo.')
+            : t('Entre na sua conta no navegador. Quando terminar por lá, volte aqui: o Solar continua sozinho.')}</p>
           <div className="acoes esquerda">
-            <button className="primario" onClick={() => passo.url && chamar('abrir:externo', passo.url)}>Abrir no navegador</button>
-            {passo.voltaFixa && <button onClick={() => passo.url && chamar('integracoes:entrar', passo.url).then((r) => !r.ok && avisar(r.mensagem, 'erro'))}>Abrir numa janela do Solar</button>}
+            <button className="primario" onClick={() => passo.url && chamar('abrir:externo', passo.url)}>{t('Abrir no navegador')}</button>
+            {passo.voltaFixa && <button onClick={() => passo.url && chamar('integracoes:entrar', passo.url).then((r) => !r.ok && avisar(r.mensagem, 'erro'))}>{t('Abrir numa janela do Solar')}</button>}
           </div>
           {passo.voltaFixa && !passo.voltaDireta && (
             <form className="assistente-volta" onSubmit={(e) => { e.preventDefault(); entregarVolta(); }}>
               <label>
-                <span>Endereço da página que não abriu</span>
+                <span>{t('Endereço da página que não abriu')}</span>
                 <input id="volta-do-login" value={volta} placeholder="http://homeassistant.local:8123/api/webhook/..." onChange={(e) => setVolta(e.target.value)} />
               </label>
-              <button type="submit" disabled={ocupado || !volta.trim()}>Entregar à central</button>
+              <button type="submit" disabled={ocupado || !volta.trim()}>{t('Entregar à central')}</button>
             </form>
           )}
-          {passo.voltaFixa && <small className="apagado">A janela do Solar faz tudo sozinha, sem copiar nada.</small>}
+          {passo.voltaFixa && <small className="apagado">{t('A janela do Solar faz tudo sozinha, sem copiar nada.')}</small>}
         </div>
       )}
-      {passo?.tipo === 'esperando' && <Carregando texto="A central está trabalhando nisso..." />}
+      {passo?.tipo === 'esperando' && <Carregando texto={t('A central está trabalhando nisso...')} />}
       {passo?.tipo === 'parou' && <p className="erro">{passo.mensagem}</p>}
       <Msg m={msg} />
       <div className="acoes esquerda">
-        {passo?.tipo === 'formulario' && <button className="primario" disabled={ocupado || faltando} onClick={() => enviar(passo.fluxo, respostas(passo.campos || [], valores))}>Continuar</button>}
-        <button onClick={cancelar}>{passo?.tipo === 'parou' ? 'Fechar' : 'Cancelar'}</button>
+        {passo?.tipo === 'formulario' && <button className="primario" disabled={ocupado || faltando} onClick={() => enviar(passo.fluxo, respostas(passo.campos || [], valores))}>{t('Continuar')}</button>}
+        <button onClick={cancelar}>{passo?.tipo === 'parou' ? t('Fechar') : t('Cancelar')}</button>
       </div>
     </section>
   );
@@ -266,7 +267,7 @@ export function EscolherIntegracao({ escolher, fechar }: { escolher: (i: Integra
       (e) => avisar(limparErro(e), 'erro'),
     );
   }, [avisar]);
-  const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const sem = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const achadas = useMemo(() => {
     const b = sem(busca.trim());
     if (!lista || b.length < 2) return [];
@@ -274,24 +275,24 @@ export function EscolherIntegracao({ escolher, fechar }: { escolher: (i: Integra
   }, [lista, busca]);
   return (
     <section className="perfil-cartao" id="escolher-integracao">
-      <h3>Adicionar outra integração</h3>
-      <p className="sub">As integrações que a central da casa conhece (mais de 700 marcas e serviços). Procure pelo nome da marca ou do aparelho.</p>
-      {!lista && !msg.texto && <Carregando texto="Lendo a lista da central..." />}
+      <h3>{t('Adicionar outra integração')}</h3>
+      <p className="sub">{t('As integrações que a central da casa conhece (mais de 700 marcas e serviços). Procure pelo nome da marca ou do aparelho.')}</p>
+      {!lista && !msg.texto && <Carregando texto={t('Lendo a lista da central...')} />}
       {lista && (
         <>
-          <label>Procurar<input id="integracao-busca" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Shelly, Spotify, Philips Hue" spellCheck={false} /></label>
+          <label>{t('Procurar')}<input id="integracao-busca" autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Ex.: Shelly, Spotify, Philips Hue')} spellCheck={false} /></label>
           <div className="integracao-lista">
             {achadas.map((i) => (
               <button key={i.dominio} data-integracao={i.dominio} onClick={() => escolher(i)}>
                 <b>{i.nome}</b>{i.marca && <small>{i.marca}</small>}
               </button>
             ))}
-            {busca.trim().length >= 2 && !achadas.length && <p className="apagado">Nada com esse nome.</p>}
+            {busca.trim().length >= 2 && !achadas.length && <p className="apagado">{t('Nada com esse nome.')}</p>}
           </div>
         </>
       )}
       <Msg m={msg} />
-      <div className="acoes esquerda"><button onClick={fechar}>Cancelar</button></div>
+      <div className="acoes esquerda"><button onClick={fechar}>{t('Cancelar')}</button></div>
     </section>
   );
 }

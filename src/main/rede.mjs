@@ -8,6 +8,7 @@ import os from 'node:os';
 import { ler, escrever, rodar } from './executor.mjs';
 import { lerMoradores } from './moradores.mjs';
 import { lerPermissoes } from './permissoes.mjs';
+import { t } from './traduzir.mjs';
 
 const ANUNCIO = 'homeassistant/www/solar.json'; // a central serve em /local/solar.json, sem login
 const DADOS = 'homeassistant/solar/dados.yaml';
@@ -46,9 +47,9 @@ export function pacoteDosDados(config, moradores, permissoes) {
   ].join('\n');
 }
 export function lerDados(estado) {
-  const t = String(estado?.attributes?.dados || '');
-  if (!t.startsWith('b64:')) throw new Error('A casa ainda não aceita outros computadores. Abra o Solar que cuida dela, para ela se atualizar.');
-  return JSON.parse(Buffer.from(t.slice(4), 'base64').toString('utf8'));
+  const texto = String(estado?.attributes?.dados || '');
+  if (!texto.startsWith('b64:')) throw new Error(t('A casa ainda não aceita outros computadores. Abra o Solar que cuida dela, para ela se atualizar.'));
+  return JSON.parse(Buffer.from(texto.slice(4), 'base64').toString('utf8'));
 }
 
 // Grava o que mudou. Devolve se os dados mudaram (a central precisa reler). O anúncio tem de existir antes de
@@ -117,13 +118,13 @@ export async function procurarCasas({ hosts = vizinhos(meusIps()), porta = PORTA
 
 // O endereço que a pessoa digitou: "192.168.0.50", "casa.local:8123" ou com http.
 export function urlDigitada(texto) {
-  const t = String(texto || '').trim().replace(/\/+$/, '');
-  if (!t) throw new Error('Diga o endereço do aparelho onde a casa roda.');
+  const texto2 = String(texto || '').trim().replace(/\/+$/, '');
+  if (!texto2) throw new Error(t('Diga o endereço do aparelho onde a casa roda.'));
   let u;
   try {
-    u = new URL(/^https?:\/\//i.test(t) ? t : `http://${t}`);
+    u = new URL(/^https?:\/\//i.test(texto2) ? texto2 : `http://${texto2}`);
   } catch {
-    throw new Error('Não entendi esse endereço. Exemplo: 192.168.0.50');
+    throw new Error(t('Não entendi esse endereço. Exemplo: 192.168.0.50'));
   }
   return `${u.protocol}//${u.hostname}:${u.port || (u.protocol === 'https:' ? 443 : PORTA)}`;
 }
@@ -134,8 +135,8 @@ export async function casaEm(texto) {
   const central = await fetch(`${url}/manifest.json`, { signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
   throw new Error(
     central
-      ? 'Tem uma central nesse endereço, mas ela não é de um Solar, ou é de uma versão antiga. Abra o Solar que cuida dela, para ela se atualizar, e tente de novo.'
-      : 'Ninguém respondeu nesse endereço. O Solar que cuida da casa está aberto?',
+      ? t('Tem uma central nesse endereço, mas ela não é de um Solar, ou é de uma versão antiga. Abra o Solar que cuida dela, para ela se atualizar, e tente de novo.')
+      : t('Ninguém respondeu nesse endereço. O Solar que cuida da casa está aberto?'),
   );
 }
 

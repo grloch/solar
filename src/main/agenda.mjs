@@ -3,6 +3,7 @@
 // Lê o .ics (eventos, repetições, exceções e remarcações, fusos) e junta os feriados nacionais.
 // As contas não leem nem gravam nada (o scripts/checar.mjs testa); buscar() é a única parte que sai para a rede.
 import crypto from 'node:crypto';
+import { t, nt } from './traduzir.mjs';
 
 // ---------- Leitura do .ics ----------
 const desdobrar = (texto) => String(texto || '').replace(/\r\n/g, '\n').replace(/\n[ \t]/g, '');
@@ -43,8 +44,8 @@ function deslocamento(ms, tz) {
 export function instante(w, tz) {
   if (!tz) return new Date(w.a, w.m - 1, w.d, w.h, w.mi, w.s).getTime();
   const chute = Date.UTC(w.a, w.m - 1, w.d, w.h, w.mi, w.s);
-  const t = chute - deslocamento(chute, tz);
-  return chute - deslocamento(t, tz);
+  const instante = chute - deslocamento(chute, tz);
+  return chute - deslocamento(instante, tz);
 }
 // Instante -> hora de relógio num fuso (para repetir no mesmo horário de relógio).
 function relogio(ms, tz) {
@@ -138,8 +139,8 @@ const DIAS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const diasNoMes = (a, m) => new Date(Date.UTC(a, m, 0)).getUTCDate();
 const diaDaSemana = (a, m, d) => new Date(Date.UTC(a, m - 1, d)).getUTCDay();
 const somaDias = (w, n) => {
-  const t = new Date(Date.UTC(w.a, w.m - 1, w.d + n));
-  return { ...w, a: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  const data = new Date(Date.UTC(w.a, w.m - 1, w.d + n));
+  return { ...w, a: data.getUTCFullYear(), m: data.getUTCMonth() + 1, d: data.getUTCDate() };
 };
 // Os dias de um mês que a regra pede (BYMONTHDAY, BYDAY com ou sem posição), ou o dia do começo.
 function diasDoMes(a, m, regra, w0) {
@@ -197,9 +198,9 @@ export function repeticoes(ev, de, ate) {
       const dias = r.BYDAY ? r.BYDAY.split(',').map((b) => DIAS.indexOf(b.slice(-2))).filter((x) => x >= 0) : [diaDaSemana(w0.a, w0.m, w0.d)];
       candidatos = dias.map((x) => somaDias(inicioDaSemana, (x + 6) % 7)).sort((a, b) => Date.UTC(a.a, a.m, a.d) - Date.UTC(b.a, b.m, b.d));
     } else if (freq === 'MONTHLY') {
-      const t = w0.m - 1 + i * passo;
-      const a = w0.a + Math.floor(t / 12);
-      const m = (t % 12) + 1;
+      const instante = w0.m - 1 + i * passo;
+      const a = w0.a + Math.floor(instante / 12);
+      const m = (instante % 12) + 1;
       candidatos = diasDoMes(a, m, r, w0).sort((x, y) => x - y).map((d) => ({ ...w0, a, m, d }));
     } else if (freq === 'YEARLY') {
       const a = w0.a + i * passo;
@@ -227,11 +228,11 @@ export function eventosDe(ics, agenda, de, ate) {
     for (const inicio of repeticoes(e, de, ate)) {
       if (pulos?.has(inicio)) continue;
       const fim = inicio + Math.max(0, e.duracao);
-      const titulo = e.titulo || '(sem título)';
+      const titulo = e.titulo || t('(sem título)');
       saida.push({
         id: `${agenda}:${e.uid || titulo}:${inicio}`,
         agenda,
-        titulo: titulo.replace(CANCELADO, '').replace(RECUSADO, '') || '(sem título)',
+        titulo: titulo.replace(CANCELADO, '').replace(RECUSADO, '') || t('(sem título)'),
         inicio,
         fim,
         diaTodo: e.inicio.diaTodo,
@@ -252,7 +253,7 @@ export function pascoa(ano) {
   const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
   return new Date(ano, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
 }
-const FIXOS = [[1, 1, 'Confraternização Universal'], [4, 21, 'Tiradentes'], [5, 1, 'Dia do Trabalho'], [9, 7, 'Independência'], [10, 12, 'Nossa Senhora Aparecida'], [11, 2, 'Finados'], [11, 15, 'Proclamação da República'], [11, 20, 'Consciência Negra'], [12, 25, 'Natal']];
+const FIXOS = [[1, 1, nt('Confraternização Universal')], [4, 21, nt('Tiradentes')], [5, 1, nt('Dia do Trabalho')], [9, 7, nt('Independência')], [10, 12, nt('Nossa Senhora Aparecida')], [11, 2, nt('Finados')], [11, 15, nt('Proclamação da República')], [11, 20, nt('Consciência Negra')], [12, 25, nt('Natal')]];
 export function feriados(de, ate) {
   const saida = [];
   for (let ano = new Date(de).getFullYear(); ano <= new Date(ate).getFullYear(); ano++) {
@@ -277,9 +278,9 @@ async function baixar(url, forcar) {
   const g = guardadas.get(url);
   if (g && !forcar && Date.now() - g.em < VALE_MS) return g.lido;
   const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar, */*' } });
-  if (!r.ok) throw new Error(`a agenda respondeu ${r.status}`);
+  if (!r.ok) throw new Error(t('a agenda respondeu {status}', { status: r.status }));
   const texto = await r.text();
-  if (!/BEGIN:VCALENDAR/i.test(texto)) throw new Error('o link não é de uma agenda (.ics)');
+  if (!/BEGIN:VCALENDAR/i.test(texto)) throw new Error(t('o link não é de uma agenda (.ics)'));
   const lido = lerIcs(texto);
   guardadas.set(url, { em: Date.now(), lido });
   return lido;
@@ -294,7 +295,7 @@ const siteDe = (url) => {
     return '';
   }
 };
-const semLink = (e) => (e.name === 'TimeoutError' ? 'não respondeu a tempo' : String(e.message || e).replace(/https?:\/\/\S+/g, ''));
+const semLink = (e) => (e.name === 'TimeoutError' ? t('não respondeu a tempo') : String(e.message || e).replace(/https?:\/\/\S+/g, ''));
 export async function listaDeAgendas(m) {
   return Promise.all(
     linksDe(m).map(async (url, n) => {
@@ -311,7 +312,7 @@ export async function listaDeAgendas(m) {
 // O texto das agendas sem a de "id" (as outras ficam como estão).
 export function semAgenda(m, id) {
   const links = linksDe(m);
-  if (!links.some((u) => idDoLink(u) === id)) throw new Error('Essa agenda já não está no seu perfil.');
+  if (!links.some((u) => idDoLink(u) === id)) throw new Error(t('Essa agenda já não está no seu perfil.'));
   return links.filter((u) => idDoLink(u) !== id).join('\n');
 }
 
@@ -320,14 +321,14 @@ export function semAgenda(m, id) {
 export async function comAgendasNovas(m, texto) {
   const atuais = linksDe(m);
   const pedidos = String(texto || '').split(/\s+/).map((x) => x.trim()).filter(Boolean);
-  if (!pedidos.length) throw new Error('Cole pelo menos um link de agenda.');
+  if (!pedidos.length) throw new Error(t('Cole pelo menos um link de agenda.'));
   const novos = [];
   const problemas = [];
   for (const [n, bruto] of pedidos.entries()) {
     const url = bruto.replace(/^webcal:\/\//i, 'https://');
     const qual = pedidos.length > 1 ? `Link ${n + 1}` : 'O link';
     if (!/^https?:\/\//i.test(url)) problemas.push(`${qual} não é um endereço (começa com https:// ou webcal://)`);
-    else if ([...atuais, ...novos].includes(url)) problemas.push(`${qual} já está no seu perfil`);
+    else if ([...atuais, ...novos].includes(url)) problemas.push(t('{qual} já está no seu perfil', { qual }));
     else
       try {
         await baixar(url, true);

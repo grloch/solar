@@ -33,10 +33,10 @@ export function passo(antes, { naRede, p }, agora) {
 // primeiro; 7f = todos), a hora e o minuto (lidos como texto: "12" "30" = 12:30), as porções no 1º dígito e
 // ligado (1) ou desligado (0) no 2º. Ex.: 7f0900117f123011 = 09:00 e 12:30, 1 porção, ligados.
 export function planoDoPote(texto) {
-  const t = String(texto || '');
+  const texto2 = String(texto || '');
   const lista = [];
-  for (let i = 0; i + 8 <= t.length; i += 8) {
-    const e = t.slice(i, i + 8);
+  for (let i = 0; i + 8 <= texto2.length; i += 8) {
+    const e = texto2.slice(i, i + 8);
     const [dias, h, m] = [parseInt(e.slice(0, 2), 16), Number(e.slice(2, 4)), Number(e.slice(4, 6))];
     if (!(h < 24 && m < 60) || Number.isNaN(dias)) continue;
     lista.push({ dias, h, m, porcoes: parseInt(e[6], 16) || 1, ligado: e[7] === '1' });

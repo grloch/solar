@@ -17,6 +17,7 @@ import { usaAvatar } from './MenuDoApp'; // e a ponte window.SolarApp
 import { iconeDe, nomeDe } from '../tempo/condicoes';
 import { chaveDaTela, TelaDoAparelho, useTelasDeAtencao } from './TelasDeAtencao';
 import ProtetorDoSom, { useSomNoProtetor } from './ProtetorDoSom';
+import { t, LOCAL } from '../idioma';
 
 // Os tempos de cada aparelho (Configurações, Protetor e noite, no menu): guardados nele, porque o painel é do lugar.
 export interface AjusteDaParede { protetorMin: number | null; noiteDe: number | null; noiteAte: number }
@@ -52,13 +53,13 @@ export const ehPainel = () => {
     return false;
   }
 };
-const hm = (d: Date) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hm = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 
 interface Tarefa { id: string; texto: string; vence: string | null; urgente: boolean }
 const diaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const diaDaSemana = (iso: string) => {
   const d = new Date(`${iso.slice(0, 10)}T12:00`);
-  return diaLocal(d) === diaLocal(new Date()) ? 'Hoje' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+  return diaLocal(d) === diaLocal(new Date()) ? t('Hoje') : d.toLocaleDateString(LOCAL, { weekday: 'short' }).replace('.', '');
 };
 
 // As tarefas de hoje e as atrasadas (Todoist de quem está usando), relidas a cada 5 min com o protetor aberto.
@@ -69,31 +70,31 @@ function useTarefasDeHoje() {
       chamar<Resposta & { tarefas?: Tarefa[] }>('hoje:tarefas')
         .then((r) => {
           const hoje = diaLocal(new Date());
-          const dia = (t: Tarefa) => (t.vence ? (t.vence.length > 10 ? diaLocal(new Date(t.vence)) : t.vence) : '9999');
+          const dia = (tarefa: Tarefa) => (tarefa.vence ? (tarefa.vence.length > 10 ? diaLocal(new Date(tarefa.vence)) : tarefa.vence) : '9999');
           // As de hoje e as atrasadas primeiro; as sem data no fim, como na página Hoje; as que vencem depois, fora.
-          const lista = (r.ok && r.tarefas ? r.tarefas : []).filter((t) => dia(t) <= hoje || !t.vence);
+          const lista = (r.ok && r.tarefas ? r.tarefas : []).filter((tarefa) => dia(tarefa) <= hoje || !tarefa.vence);
           setLista(lista.sort((a, b) => dia(a).localeCompare(dia(b))));
         })
         .catch(() => {});
     ler();
-    const t = setInterval(ler, TAREFAS_MS);
-    return () => clearInterval(t);
+    const relogio = setInterval(ler, TAREFAS_MS);
+    return () => clearInterval(relogio);
   }, []);
   return lista;
 }
 
-function TelaClima({ t }: { t: Previsao }) {
-  const horas = t.horas.filter((h) => new Date(h.quando).getTime() > Date.now()).slice(0, 8);
-  const dias = (t.dias || []).slice(0, 5);
+function TelaClima({ t: tempo }: { t: Previsao }) {
+  const horas = tempo.horas.filter((h) => new Date(h.quando).getTime() > Date.now()).slice(0, 8);
+  const dias = (tempo.dias || []).slice(0, 5);
   return (
     <div className="protetor-clima">
       <div className="protetor-clima-agora">
-        <Icone nome={iconeDe(t.condicao)} />
-        <span className="protetor-graus">{Math.round(t.temperatura)}°</span>
-        <span><b>{nomeDe(t.condicao)}</b>{t.lugar && <small>{t.lugar}</small>}</span>
+        <Icone nome={iconeDe(tempo.condicao)} />
+        <span className="protetor-graus">{Math.round(tempo.temperatura)}°</span>
+        <span><b>{nomeDe(tempo.condicao)}</b>{tempo.lugar && <small>{tempo.lugar}</small>}</span>
       </div>
       <div className="protetor-horas">
-        {horas.map((h) => <span key={h.quando}><small>{new Date(h.quando).getHours()}h</small><Icone nome={iconeDe(h.condicao)} />{Math.round(h.temperatura)}°{h.chuva >= 0.5 && <small className="chuva">{h.chuva.toFixed(1).replace('.', ',')} mm</small>}</span>)}
+        {horas.map((h) => <span key={h.quando}><small>{new Date(h.quando).getHours()}h</small><Icone nome={iconeDe(h.condicao)} />{Math.round(h.temperatura)}°{h.chuva >= 0.5 && <small className="chuva">{h.chuva.toLocaleString(LOCAL, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mm</small>}</span>)}
       </div>
       {dias.length > 0 && (
         <div className="protetor-dias">
@@ -110,14 +111,14 @@ function TelaHoje({ tarefas }: { tarefas: Tarefa[] }) {
     <div className="protetor-hoje">
       {atencao.length > 0 && (
         <section>
-          <h3>Pede atenção</h3>
+          <h3>{t('Pede atenção')}</h3>
           <ul>{atencao.slice(0, 5).map((a) => <li key={a.id} className={a.urgente ? 'urgente' : ''}><Icone nome={a.icone} /><span>{a.texto}</span><small>{a.detalhe}</small></li>)}</ul>
         </section>
       )}
       {tarefas.length > 0 && (
         <section>
-          <h3>Tarefas</h3>
-          <ul>{tarefas.slice(0, 7).map((t) => <li key={t.id} className={t.urgente ? 'urgente' : ''}><Icone nome="circulo" /><span>{t.texto}</span>{t.vence && t.vence.length > 10 && <small>{hm(new Date(t.vence))}</small>}</li>)}</ul>
+          <h3>{t('Tarefas')}</h3>
+          <ul>{tarefas.slice(0, 7).map((tarefa) => <li key={tarefa.id} className={tarefa.urgente ? 'urgente' : ''}><Icone nome="circulo" /><span>{tarefa.texto}</span>{tarefa.vence && tarefa.vence.length > 10 && <small>{hm(new Date(tarefa.vence))}</small>}</li>)}</ul>
         </section>
       )}
     </div>
@@ -140,8 +141,8 @@ function Protetor({ nome, agora, dx, dy }: { nome: string; agora: number; dx: nu
   ];
   const [vez, setVez] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setVez((v) => v + 1), TROCA_MS);
-    return () => clearInterval(t);
+    const relogio = setInterval(() => setVez((v) => v + 1), TROCA_MS);
+    return () => clearInterval(relogio);
   }, []);
   const tela = telas[vez % telas.length];
   const musica = useSomNoProtetor();
@@ -156,7 +157,7 @@ function Protetor({ nome, agora, dx, dy }: { nome: string; agora: number; dx: nu
         {tela === 'hoje' && <TelaHoje tarefas={tarefas} />}
         {aparelhos.filter((a) => chaveDaTela(a) === tela).map((a) => <TelaDoAparelho key={tela} t={a} />)}
       </div>
-      <div className="protetor-pontos" aria-hidden="true">{telas.map((t) => <i key={t} className={t === tela ? 'atual' : ''} />)}</div>
+      <div className="protetor-pontos" aria-hidden="true">{telas.map((texto) => <i key={texto} className={texto === tela ? 'atual' : ''} />)}</div>
     </div>
   );
 }
@@ -177,7 +178,7 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
     atencaoAntes.current = atencao;
   }, [atencao]);
   useEffect(() => {
-    const t = setInterval(() => {
+    const relogio = setInterval(() => {
       setAgora(Date.now());
       setPainel(ehPainel()); // trocou o modo no menu do app
     }, PASSO_MS);
@@ -197,7 +198,7 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
     window.addEventListener('solar:acordar', acordar);
     return () => {
       window.removeEventListener('solar:acordar', acordar);
-      clearInterval(t);
+      clearInterval(relogio);
       window.removeEventListener('pointerdown', tocou, { capture: true });
       window.removeEventListener('keydown', tocou, { capture: true });
     };
@@ -222,12 +223,12 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
   };
   if (noite)
     return (
-      <div className="parede-noite" onPointerDown={fechar} role="button" aria-label="Acordar o painel por um minuto">
+      <div className="parede-noite" onPointerDown={fechar} role="button" aria-label={t('Acordar o painel por um minuto')}>
         <span style={{ transform: `translate(${dx * 4}px, ${dy * 4}px)` }}>{hm(d)}</span>
       </div>
     );
   return (
-    <div className="parede-protetor" onPointerDown={fechar} role="button" aria-label="Voltar ao painel">
+    <div className="parede-protetor" onPointerDown={fechar} role="button" aria-label={t('Voltar ao painel')}>
       <Protetor nome={nome} agora={agora} dx={dx} dy={dy} />
     </div>
   );

@@ -2,6 +2,7 @@
 // Solar muda o cadastro com a casa ligada) e o acesso à central (HA), pela API REST.
 import fs from 'node:fs';
 import path from 'node:path';
+import { t } from './traduzir.mjs';
 
 export const PASTA = process.env.SOLAR_PASTA || '/casa';
 export const HA_URL = process.env.HA_URL || `http://127.0.0.1:${process.env.SOLAR_PORTA_HA || 8123}`;
@@ -81,7 +82,7 @@ export async function ha(caminho, { metodo = 'GET', corpo } = {}) {
     body: corpo ? JSON.stringify(corpo) : undefined,
     signal: AbortSignal.timeout(10000),
   });
-  if (!r.ok) throw new Error(`central respondeu ${r.status} em ${caminho}`);
+  if (!r.ok) throw new Error(t('central respondeu {status} em {caminho}', { status: r.status, caminho }));
   return r.json();
 }
 

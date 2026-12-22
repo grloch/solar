@@ -1,31 +1,33 @@
 // Permissões, só as regras: quem vê e quem controla cada aparelho (sem ler nem gravar nada). O Solar usa por
 // src/main/permissoes.mjs, e a assistente da casa (o bot) tem uma cópia igual em pacote/assistente/regras.mjs
 // (o scripts/checar.mjs confere).
+import { nt } from './traduzir.mjs';
+
 export const NIVEIS = ['oculto', 'ver', 'controlar'];
 
 // Tipos de aparelho, na ordem da tela (luzes por último). Uma regra "tipo:<id>" vale para todos do tipo.
 export const TIPOS = [
-  { id: 'fechaduras', nome: 'Fechaduras', dominios: ['lock'] },
-  { id: 'portas', nome: 'Portas e persianas', dominios: ['cover'] },
-  { id: 'clima', nome: 'Climatização', dominios: ['climate'] },
-  { id: 'ventiladores', nome: 'Ventiladores', dominios: ['fan'] },
-  { id: 'tomadas', nome: 'Tomadas e interruptores', dominios: ['switch', 'input_boolean'] },
-  { id: 'midia', nome: 'Som e TV', dominios: ['media_player'] },
-  { id: 'aspiradores', nome: 'Aspiradores', dominios: ['vacuum'] },
-  { id: 'pets', nome: 'Pets (pote de ração e caixa de areia)', dominios: ['pote', 'caixa'] },
-  { id: 'impressoras', nome: 'Impressoras 3D', dominios: ['impressora'] },
-  { id: 'listas', nome: 'Listas de compras', dominios: ['todo'] },
-  { id: 'sensores', nome: 'Sensores', dominios: ['sensor', 'binary_sensor'] },
-  { id: 'cenas', nome: 'Cenas e rotinas', dominios: ['scene', 'script'] },
-  { id: 'luzes', nome: 'Luzes', dominios: ['light'] },
+  { id: 'fechaduras', nome: nt('Fechaduras'), dominios: ['lock'] },
+  { id: 'portas', nome: nt('Portas e persianas'), dominios: ['cover'] },
+  { id: 'clima', nome: nt('Climatização'), dominios: ['climate'] },
+  { id: 'ventiladores', nome: nt('Ventiladores'), dominios: ['fan'] },
+  { id: 'tomadas', nome: nt('Tomadas e interruptores'), dominios: ['switch', 'input_boolean'] },
+  { id: 'midia', nome: nt('Som e TV'), dominios: ['media_player'] },
+  { id: 'aspiradores', nome: nt('Aspiradores'), dominios: ['vacuum'] },
+  { id: 'pets', nome: nt('Pets (pote de ração e caixa de areia)'), dominios: ['pote', 'caixa'] },
+  { id: 'impressoras', nome: nt('Impressoras 3D'), dominios: ['impressora'] },
+  { id: 'listas', nome: nt('Listas de compras'), dominios: ['todo'] },
+  { id: 'sensores', nome: nt('Sensores'), dominios: ['sensor', 'binary_sensor'] },
+  { id: 'cenas', nome: nt('Cenas e rotinas'), dominios: ['scene', 'script'] },
+  { id: 'luzes', nome: nt('Luzes'), dominios: ['light'] },
 ];
 export const tipoDe = (dominio) => TIPOS.find((t) => t.dominios.includes(dominio))?.id || 'outros';
 
 // Conjuntos que toda casa já tem, e o que cada perfil recebe enquanto o administrador não mexer.
 export const CONJUNTOS_INICIAIS = [
-  { id: 'casa-toda', nome: 'Casa toda', regras: { '*': 'controlar' } },
-  { id: 'so-ver', nome: 'Só ver a casa', regras: { '*': 'ver' } },
-  { id: 'visita', nome: 'Visita: luzes e cenas', regras: { 'tipo:luzes': 'controlar', 'tipo:cenas': 'controlar' } },
+  { id: 'casa-toda', nome: nt('Casa toda'), regras: { '*': 'controlar' } },
+  { id: 'so-ver', nome: nt('Só ver a casa'), regras: { '*': 'ver' } },
+  { id: 'visita', nome: nt('Visita: luzes e cenas'), regras: { 'tipo:luzes': 'controlar', 'tipo:cenas': 'controlar' } },
 ];
 // O que cada perfil de fábrica recebe (o administrador muda na tela Perfis). Morador sem regras próprias
 // segue o perfil dele. O Administrador não entra aqui: tem sempre acesso total, e nada gravado muda isso.

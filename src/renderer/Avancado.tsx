@@ -4,6 +4,8 @@ import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
 import { Carregando, Msg, Tela, Topo } from './comum';
 import { Registro } from './Instalador';
 import { chamar, limparErro, useEvento, useMensagem, type Estado, type Resposta } from './solar';
+import { t } from './idioma';
+import { tb } from './rico';
 
 // A interface da central (Home Assistant), para quem precisa de mais. É uma vista do próprio programa, que ele
 // desenha por cima desta área: a tela só diz onde.
@@ -47,7 +49,7 @@ export function Status() {
     setServicos(r.servicos || []);
   }, []);
   useEffect(() => void carregar(), [carregar]);
-  useEvento<string>('instalar:log', (t) => setLogs((l) => (l === null ? l : l + t)));
+  useEvento<string>('instalar:log', (texto) => setLogs((l) => (l === null ? l : l + texto)));
   const agir = async (acao: string, nome: string) => {
     setOcupado(acao + nome);
     const r = await chamar<{ saida: string }>('pilha:acao', acao, nome);
@@ -58,20 +60,20 @@ export function Status() {
   const reinstalar = async () => {
     setLogs('');
     const r = await chamar('pilha:atualizar');
-    setLogs((l) => l + (r.ok ? '\nPronto.\n' : `\nErro: ${r.mensagem}\n`));
+    setLogs((l) => l + (r.ok ? t('\nPronto.\n') : `\nErro: ${r.mensagem}\n`));
     carregar();
   };
   if (!servicos && logs === null) return <Tela id="status"><Carregando /></Tela>;
   return (
     <Tela id="status">
-      <Topo><h2>Status</h2></Topo>
-      <div className="acoes esquerda"><button onClick={carregar}>Atualizar a lista</button><button onClick={reinstalar}>Reinstalar o pacote da casa</button></div>
+      <Topo><h2>{t('Status')}</h2></Topo>
+      <div className="acoes esquerda"><button onClick={carregar}>{t('Atualizar a lista')}</button><button onClick={reinstalar}>{t('Reinstalar o pacote da casa')}</button></div>
       <table className="tabela">
-        <thead><tr><th>Serviço</th><th>Estado</th><th /></tr></thead>
+        <thead><tr><th>{t('Serviço')}</th><th>{t('Estado')}</th><th /></tr></thead>
         <tbody>
-          {!servicos ? <tr><td colSpan={3}>Carregando...</td></tr>
+          {!servicos ? <tr><td colSpan={3}>{t('Carregando...')}</td></tr>
             : erro ? <tr><td colSpan={3} className="erro">{erro}</td></tr>
-            : !servicos.length ? <tr><td colSpan={3}>Nenhum serviço.</td></tr>
+            : !servicos.length ? <tr><td colSpan={3}>{t('Nenhum serviço.')}</td></tr>
             : servicos.map((s) => {
               const no = s.estado === 'running';
               const botao = (acao: string, rotulo: string) => <button disabled={ocupado === acao + s.nome} onClick={() => agir(acao, s.nome)}>{rotulo}</button>;
@@ -79,7 +81,7 @@ export function Status() {
                 <tr key={s.nome}>
                   <td><b>{s.nome}</b><br /><small>{s.imagem}</small></td>
                   <td><span className={`ponto ${no ? 'ok' : 'erro'}`} />{s.status}</td>
-                  <td className="botoes">{botao('logs', 'Registro')} {botao('reiniciar', 'Reiniciar')} {no ? botao('parar', 'Parar') : botao('subir', 'Ligar')}</td>
+                  <td className="botoes">{botao('logs', t('Registro'))} {botao('reiniciar', t('Reiniciar'))} {no ? botao('parar', t('Parar')) : botao('subir', t('Ligar'))}</td>
                 </tr>
               );
             })}
@@ -91,11 +93,11 @@ export function Status() {
 }
 
 export function Chaves() {
-  const env = useCamposEnv('preencha em Moradores');
+  const env = useCamposEnv(t('preencha em Moradores'));
   const [msg, avisar] = useMensagem();
   useEffect(() => void env.carregar().catch((e) => avisar(limparErro(e), 'erro')), [env.carregar, avisar]);
   const salvar = async () => {
-    avisar('Salvando...');
+    avisar(t('Salvando...'));
     const r = await chamar('env:salvar', { colado: env.colado, valores: env.limpos() });
     avisar(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) env.carregar();
@@ -103,12 +105,12 @@ export function Chaves() {
   if (!env.campos.grupos.length) return <Tela id="chaves">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   return (
     <Tela id="chaves">
-      <Topo><h2>Chaves da casa</h2></Topo>
-      <p>Segredos já preenchidos aparecem como <i>preenchido</i>: deixe em branco para manter.</p>
+      <Topo><h2>{t('Chaves da casa')}</h2></Topo>
+      <p>{tb('Segredos já preenchidos aparecem como <i>preenchido</i>: deixe em branco para manter.')}</p>
       <CamposEnv env={env} />
-      <ColarEnv env={env} titulo="Colar um .env inteiro (preenche os campos acima)" />
+      <ColarEnv env={env} titulo={t('Colar um .env inteiro (preenche os campos acima)')} />
       <Msg m={msg} />
-      <div className="acoes esquerda"><button className="primario" onClick={salvar}>Salvar e reaplicar</button></div>
+      <div className="acoes esquerda"><button className="primario" onClick={salvar}>{t('Salvar e reaplicar')}</button></div>
     </Tela>
   );
 }
@@ -117,7 +119,7 @@ export function Docs() {
   const [url, setUrl] = useState('');
   const [pronta, setPronta] = useState(false);
   useEffect(() => void chamar<string>('docs:url').then(setUrl), []);
-  return <div className="tela cheia" data-tela="docs">{!pronta && <Carregando />}{url && <iframe title="Documentação" src={url} hidden={!pronta} onLoad={() => setPronta(true)} />}</div>;
+  return <div className="tela cheia" data-tela="docs">{!pronta && <Carregando />}{url && <iframe title={t('Documentação')} src={url} hidden={!pronta} onLoad={() => setPronta(true)} />}</div>;
 }
 
 export function Sobre() {
@@ -132,15 +134,15 @@ export function Sobre() {
   if (!estado) return <Tela id="sobre"><Carregando /></Tela>;
   return (
     <Tela id="sobre">
-      <Topo><h2>Versão</h2></Topo>
+      <Topo><h2>{t('Versão')}</h2></Topo>
       <div className="caixa">
-        <p><b>Casa:</b> {c.casa} · <b>Assistente:</b> {c.assistente}</p>
-        <p><b>Onde roda:</b> {rede ? 'outro aparelho da rede' : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : 'este computador'} · <b>HA:</b> {c.haUrl}</p>
-        {rede && <p>Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações e chaves ficam lá.</p>}
-        <p><b>Versão do Solar:</b> {estado.versao}</p>
+        <p><b>{t('Casa:')}</b> {c.casa} · <b>{t('Assistente:')}</b> {c.assistente}</p>
+        <p><b>{t('Onde roda:')}</b> {rede ? t('outro aparelho da rede') : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : t('este computador')} · <b>{t('HA:')}</b> {c.haUrl}</p>
+        {rede && <p>{t('Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações e chaves ficam lá.')}</p>}
+        <p><b>{t('Versão do Solar:')}</b> {estado.versao}</p>
       </div>
       <div className="acoes esquerda">
-        <button onClick={esquecer}>Esquecer esta casa</button>
+        <button onClick={esquecer}>{t('Esquecer esta casa')}</button>
       </div>
     </Tela>
   );

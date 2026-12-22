@@ -90,10 +90,13 @@ for (const p of ['res', 'gen', 'classes', 'dex']) fs.mkdirSync(path.join(TEMP, p
 console.log(`Solar ${VERSAO} (${CODIGO}) para Android ${API_MINIMA}+, com ${path.basename(PLATAFORMA)} e build-tools ${path.basename(FERRAMENTAS)}`);
 
 // 1. Recursos: compilar e ligar ao manifesto (gera o R.java e o APK sem código).
+// O dicionário dos idiomas (o mesmo das telas), para o menu e as notificações do app (T.java).
+fs.mkdirSync(path.join(TEMP, 'assets'), { recursive: true });
+fs.copyFileSync(path.join(RAIZ, 'src', 'main', 'idiomas', 'textos.json'), path.join(TEMP, 'assets', 'textos.json'));
 const recursos = path.join(TEMP, 'res.zip');
 rodar(ferramenta('aapt2'), ['compile', '--dir', path.join(ANDROID, 'res'), '-o', recursos]);
 const semCodigo = path.join(TEMP, 'sem-codigo.apk');
-rodar(ferramenta('aapt2'), ['link', '-o', semCodigo, '-I', ANDROID_JAR, '--manifest', path.join(ANDROID, 'AndroidManifest.xml'), '--java', path.join(TEMP, 'gen'),
+rodar(ferramenta('aapt2'), ['link', '-o', semCodigo, '-I', ANDROID_JAR, '--manifest', path.join(ANDROID, 'AndroidManifest.xml'), '--java', path.join(TEMP, 'gen'), '-A', path.join(TEMP, 'assets'),
   '--min-sdk-version', String(API_MINIMA), '--target-sdk-version', String(API_ALVO), '--version-code', String(CODIGO), '--version-name', VERSAO, recursos]);
 
 // 2. Código: Java 8 (o que o Android 5 entende, depois do d8).

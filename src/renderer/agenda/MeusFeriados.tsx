@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Msg } from '../comum';
 import { chamar, limparErro, useMensagem, type Resposta } from '../solar';
+import { t } from '../idioma';
 
 interface Cidade { id: string; nome: string; uf: string }
 type RespostaCidades = Resposta & { feriadosCidades?: Cidade[]; rede?: boolean };
@@ -26,11 +27,11 @@ export default function MeusFeriados() {
 
   // Busca enquanto digita, com um respiro; a resposta de uma busca velha não apaga a da nova.
   useEffect(() => {
-    const t = texto.trim();
-    if (t.length < 2) return setAchadas(null);
+    const texto2 = texto.trim();
+    if (texto2.length < 2) return setAchadas(null);
     const minha = ++vez.current;
     const espera = setTimeout(() => {
-      void chamar<Resposta & { cidades?: Cidade[] }>('feriados:buscar', t).then((r) => {
+      void chamar<Resposta & { cidades?: Cidade[] }>('feriados:buscar', texto2).then((r) => {
         if (minha !== vez.current) return;
         if (!r.ok) return avisar(r.mensagem, 'erro');
         setAchadas(r.cidades || []);
@@ -53,21 +54,21 @@ export default function MeusFeriados() {
   const escolher = (c: Cidade) => {
     setTexto('');
     setAchadas(null);
-    if ((cidades || []).some((x) => x.id === c.id)) return avisar(`${c.nome} já está na lista.`);
-    void salvar([...(cidades || []), c], `Os feriados de ${c.nome} e de ${c.uf} entram na agenda.`);
+    if ((cidades || []).some((x) => x.id === c.id)) return avisar(t('{nome} já está na lista.', { nome: c.nome }));
+    void salvar([...(cidades || []), c], t('Os feriados de {nome} e de {uf} entram na agenda.', { nome: c.nome, uf: c.uf }));
   };
-  const tirar = (c: Cidade) => void salvar((cidades || []).filter((x) => x.id !== c.id), `${c.nome} saiu dos feriados.`);
+  const tirar = (c: Cidade) => void salvar((cidades || []).filter((x) => x.id !== c.id), t('{nome} saiu dos feriados.', { nome: c.nome }));
 
   return (
     <section className="grupo meus-feriados">
-      <h3>Feriados</h3>
-      <p className="apagado">Os nacionais aparecem sempre. Escolha as cidades onde você mora, trabalha ou estuda: os feriados delas e os do estado entram na agenda, todos juntos. Tocar num feriado mostra de onde ele é.</p>
-      {!cidades ? <p className="apagado">Lendo...</p> : !cidades.length ? <p className="apagado">Só os nacionais, por enquanto.</p> : (
+      <h3>{t('Feriados')}</h3>
+      <p className="apagado">{t('Os nacionais aparecem sempre. Escolha as cidades onde você mora, trabalha ou estuda: os feriados delas e os do estado entram na agenda, todos juntos. Tocar num feriado mostra de onde ele é.')}</p>
+      {!cidades ? <p className="apagado">{t('Lendo...')}</p> : !cidades.length ? <p className="apagado">{t('Só os nacionais, por enquanto.')}</p> : (
         <ul className="agendas-lista">
           {cidades.map((c) => (
             <li key={c.id}>
-              <div className="agendas-nome"><b>{c.nome}</b><small>{c.uf} · municipais e estaduais</small></div>
-              {!rede && <button className="agendas-apagar" onClick={() => tirar(c)} aria-label={`Tirar ${c.nome} dos feriados`}>Tirar</button>}
+              <div className="agendas-nome"><b>{c.nome}</b><small>{t('{uf} · municipais e estaduais', { uf: c.uf })}</small></div>
+              {!rede && <button className="agendas-apagar" onClick={() => tirar(c)} aria-label={t('Tirar {nome} dos feriados', { nome: c.nome })}>{t('Tirar')}</button>}
             </li>
           ))}
         </ul>
@@ -75,12 +76,12 @@ export default function MeusFeriados() {
       {!rede && cidades && (
         <div className="feriados-busca">
           <label>
-            Adicionar uma cidade
-            <input type="search" data-campo="feriados-busca" placeholder="Nome da cidade (ex.: Campinas, ou Campinas SP)" autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
+            {t('Adicionar uma cidade')}
+            <input type="search" data-campo="feriados-busca" placeholder={t('Nome da cidade (ex.: Campinas, ou Campinas SP)')} autoComplete="off" spellCheck={false} value={texto} onChange={(e) => setTexto(e.target.value)} />
           </label>
           {achadas && (
-            <ul className="feriados-achadas" aria-label="Cidades encontradas">
-              {!achadas.length && <li className="apagado">Nenhuma cidade com esse nome.</li>}
+            <ul className="feriados-achadas" aria-label={t('Cidades encontradas')}>
+              {!achadas.length && <li className="apagado">{t('Nenhuma cidade com esse nome.')}</li>}
               {achadas.map((c) => (
                 <li key={c.id}><button onClick={() => escolher(c)}>{c.nome}<small>{c.uf}</small></button></li>
               ))}

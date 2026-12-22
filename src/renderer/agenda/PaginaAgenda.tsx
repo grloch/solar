@@ -5,18 +5,19 @@ import { Carregando, Tela, Topo } from '../comum';
 import { coresDe, diasDaAgenda, doDia, hora, inicioDoDia, maisDias, nomeDoDia, useAgenda, useAgora, useAjuste, visiveis, type Evento } from './dados';
 import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from './Lista';
 import { NO_CELULAR } from '../solar';
+import { t, LOCAL } from '../idioma';
 
 type Visao = 'lista' | 'dias' | 'mes';
-const VISOES: [Visao, string][] = [['lista', 'Compromissos'], ['dias', 'Dias'], ['mes', 'Mês']];
-const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const VISOES: [Visao, string][] = [['lista', t('Compromissos')], ['dias', t('Dias')], ['mes', t('Mês')]];
+const SEMANA = [t('Dom'), t('Seg'), t('Ter'), t('Qua'), t('Qui'), t('Sex'), t('Sáb')];
 const MAX_CELULA = 3;
 // No mês, o atual e o seguinte já aparecem; rolando até perto do fim, vêm mais dois.
 const MESES_INICIAIS = 2;
 const MESES_PASSO = 2;
 const HORA_PX = 44;
 const nomeMes = (ms: number) => {
-  const t = new Date(ms).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  return t[0].toUpperCase() + t.slice(1);
+  const texto = new Date(ms).toLocaleDateString(LOCAL, { month: 'long', year: 'numeric' });
+  return texto[0].toUpperCase() + texto.slice(1);
 };
 const guardada = (): Visao => (['lista', 'dias', 'mes'].includes(localStorage.getItem('agenda.visao') || '') ? (localStorage.getItem('agenda.visao') as Visao) : 'lista');
 
@@ -129,9 +130,9 @@ function Dias({ dias, eventos, cores, agora, hoje, abrir }: { dias: number[]; ev
 // "21 a 23 de dezembro" ou "30 de dez. a 2 de jan."
 function intervalo(dias: number[]) {
   const [p, u] = [new Date(dias[0]), new Date(dias[dias.length - 1])];
-  if (dias.length === 1) return p.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-  if (p.getMonth() === u.getMonth()) return `${p.getDate()} a ${u.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
-  const curto = (d: Date) => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+  if (dias.length === 1) return p.toLocaleDateString(LOCAL, { day: 'numeric', month: 'long' });
+  if (p.getMonth() === u.getMonth()) return `${p.getDate()} a ${u.toLocaleDateString(LOCAL, { day: 'numeric', month: 'long' })}`;
+  const curto = (d: Date) => d.toLocaleDateString(LOCAL, { day: 'numeric', month: 'short' });
   return `${curto(p)} a ${curto(u)}`;
 }
 
@@ -176,34 +177,34 @@ export default function PaginaAgenda({ irPerfil }: { irPerfil?: () => void }) {
   const rolar = useRolagemDeLado(andarDias);
   const cabeca = (nome: string, voltar: () => void, seguir: () => void, emHoje: boolean, irHoje: () => void, rotulo: string) => (
     <div className="agenda-cabeca">
-      <button onClick={voltar} aria-label={`${rotulo} anterior`}>‹</button>
+      <button onClick={voltar} aria-label={t('{rotulo} anterior', { rotulo })}>‹</button>
       <span className="agenda-mes-nome">{nome}</span>
-      <button onClick={seguir} aria-label={`${rotulo} seguinte`}>›</button>
-      {!emHoje && <button className="agenda-hoje" onClick={irHoje}>Hoje</button>}
+      <button onClick={seguir} aria-label={t('{rotulo} seguinte', { rotulo })}>›</button>
+      {!emHoje && <button className="agenda-hoje" onClick={irHoje}>{t('Hoje')}</button>}
     </div>
   );
   return (
     <Tela id="agenda">
       <Topo>
-        <h2>Agenda</h2>
+        <h2>{t('Agenda')}</h2>
       </Topo>
       <div className="agenda-pagina">
-        <nav className="agenda-lado" aria-label="Visões da agenda">
+        <nav className="agenda-lado" aria-label={t('Visões da agenda')}>
           {VISOES.map(([v, n]) => <button key={v} className={`agenda-visao ${visao === v ? 'ativo' : ''}`} aria-pressed={visao === v} onClick={() => escolher(v)}>{n}</button>)}
           <div className="agenda-lado-acoes">
-            <button onClick={recarregar}>Atualizar</button>
+            <button onClick={recarregar}>{t('Atualizar')}</button>
             <BotaoAjuste abrir={ajustar} />
           </div>
           {dados && dados.agendas.length > 1 && <div className="agenda-legenda">{dados.agendas.filter((g) => !a.ocultas.includes(g.id)).map((g) => <span key={g.id}><span className="ponto-agenda" style={{ background: cores[g.id] }} />{g.nome}</span>)}</div>}
         </nav>
-        <div key={visao} className={`agenda-conteudo troca ${visao}`} onScroll={aoRolar} tabIndex={visao === 'mes' ? 0 : undefined} aria-label={visao === 'mes' ? 'Meses' : undefined}>
+        <div key={visao} className={`agenda-conteudo troca ${visao}`} onScroll={aoRolar} tabIndex={visao === 'mes' ? 0 : undefined} aria-label={visao === 'mes' ? t('Meses') : undefined}>
           {!dados ? (erro ? <p className="erro">{erro}</p> : <Carregando />) : (
             <>
               <AvisosDaAgenda dados={dados} irPerfil={irPerfil} />
               {visao === 'lista' && <ListaAgenda dados={dados} agora={agora} abrir={abrir} />}
               {visao === 'dias' && (
                 <div className="agenda-dias-caixa" onWheel={rolar}>
-                  {cabeca(intervalo(dias), () => andarDias(-1), () => andarDias(1), dias.includes(hoje), () => setInicio(hoje), 'Intervalo')}
+                  {cabeca(intervalo(dias), () => andarDias(-1), () => andarDias(1), dias.includes(hoje), () => setInicio(hoje), t('Intervalo'))}
                   <Dias key={inicio} dias={dias} eventos={lista} cores={cores} agora={agora} hoje={hoje} abrir={abrir} />
                 </div>
               )}

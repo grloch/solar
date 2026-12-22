@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Tela, Topo } from '../comum';
 import { FANTASIAS, HUMORES, MOMENTOS, fantasiaDaData, type Avatar, type Fantasia, type Humor, type Momento } from './humores';
 import { criarOlhos } from './olhos';
+import { t } from '../idioma';
 
-const AVATARES: { id: string; nome: string; criar: (cv: HTMLCanvasElement, palco: HTMLElement) => Avatar }[] = [{ id: 'olhos', nome: 'Olhos', criar: criarOlhos }];
+const AVATARES: { id: string; nome: string; criar: (cv: HTMLCanvasElement, palco: HTMLElement) => Avatar }[] = [{ id: 'olhos', nome: t('Olhos'), criar: criarOlhos }];
 const ZOOMS = [6, 8, 10, 12];
 const LARGURA = 64;
 const ALTURA = 36;
@@ -47,62 +48,62 @@ export default function Avatares() {
 
   return (
     <Tela id="avatares">
-      <Topo><h2>Avatares</h2></Topo>
-      <p className="sub">A prévia de cada avatar, para ver o desenho e o movimento antes de ir para o celular. No palco, como no celular: um toque é carinho, dois rápidos um pulo, arrastar faz o olhar seguir, esfregar dá cócegas e segurar pega no colo.</p>
+      <Topo><h2>{t('Avatares')}</h2></Topo>
+      <p className="sub">{t('A prévia de cada avatar, para ver o desenho e o movimento antes de ir para o celular. No palco, como no celular: um toque é carinho, dois rápidos um pulo, arrastar faz o olhar seguir, esfregar dá cócegas e segurar pega no colo.')}</p>
       {AVATARES.length > 1 && (
-        <div className="avatares-botoes" role="group" aria-label="Avatar">
+        <div className="avatares-botoes" role="group" aria-label={t('Avatar')}>
           {AVATARES.map((a) => <Botao key={a.id} nome={a.nome} ligado={a.id === qual} fazer={() => setQual(a.id)} />)}
         </div>
       )}
       <div className="avatares">
         <div>
           <div className="avatares-palco" ref={palco}>
-            <canvas ref={tela} aria-label={`O avatar ${AVATARES.find((x) => x.id === qual)?.nome}`} style={{ width: LARGURA * zoom, height: ALTURA * zoom }} />
+            <canvas ref={tela} aria-label={t('O avatar {nome}', { nome: AVATARES.find((x) => x.id === qual)?.nome })} style={{ width: LARGURA * zoom, height: ALTURA * zoom }} />
           </div>
           <div className="avatares-estado" aria-live="polite">
             <b>{HUMORES[agora.atual].nome}</b>
-            {HUMORES[agora.atual].grupo === 'reacao' && <span className="sub"> (volta para {HUMORES[agora.fundo].nome.toLowerCase()})</span>}
+            {HUMORES[agora.atual].grupo === 'reacao' && <span className="sub">{' '}{t('(volta para {toLowerCase})', { toLowerCase: HUMORES[agora.fundo].nome.toLowerCase() })}</span>}
             <p className="sub">{HUMORES[agora.atual].desc}</p>
           </div>
         </div>
         {avatar && (
           <div className="avatares-lado">
             <section>
-              <h3>Humores de fundo</h3>
+              <h3>{t('Humores de fundo')}</h3>
               <div className="avatares-botoes">{humores('fundo').map((h) => <Botao key={h} nome={HUMORES[h].nome} ligado={agora.fundo === h} fazer={() => avatar.fundo(h)} />)}</div>
             </section>
             <section>
-              <h3>Reações</h3>
+              <h3>{t('Reações')}</h3>
               <div className="avatares-botoes">{humores('reacao').map((h) => <Botao key={h} nome={HUMORES[h].nome} ligado={agora.atual === h} fazer={() => avatar.reagir(h)} />)}</div>
             </section>
             <section>
-              <h3>Momentos</h3>
+              <h3>{t('Momentos')}</h3>
               <div className="avatares-botoes">{(Object.keys(MOMENTOS) as Momento[]).map((m) => <Botao key={m} nome={MOMENTOS[m]} fazer={() => avatar.momento(m)} />)}</div>
             </section>
             <section>
-              <h3>Manias</h3>
+              <h3>{t('Manias')}</h3>
               <div className="avatares-botoes">{avatar.manias.map((m) => <Botao key={m.id} nome={m.nome} fazer={() => avatar.mania(m.id)} />)}</div>
             </section>
             <section>
-              <h3>Situações</h3>
+              <h3>{t('Situações')}</h3>
               <div className="avatares-botoes">
-                <Botao nome="Música tocando" ligado={ligados.musica} fazer={() => alternar('musica', avatar.musica)} />
-                <Botao nome="Robô limpando" ligado={ligados.robo} fazer={() => alternar('robo', avatar.robo)} />
+                <Botao nome={t('Música tocando')} ligado={ligados.musica} fazer={() => alternar('musica', avatar.musica)} />
+                <Botao nome={t('Robô limpando')} ligado={ligados.robo} fazer={() => alternar('robo', avatar.robo)} />
               </div>
             </section>
             <section>
-              <h3>Fantasia</h3>
+              <h3>{t('Fantasia')}</h3>
               <div className="avatares-botoes">
-                <Botao nome="Nenhuma" ligado={!fantasia} fazer={() => vestir(null)} />
+                <Botao nome={t('Nenhuma')} ligado={!fantasia} fazer={() => vestir(null)} />
                 {(Object.keys(FANTASIAS) as Fantasia[]).map((f) => <Botao key={f} nome={FANTASIAS[f]} ligado={fantasia === f} fazer={() => vestir(f)} />)}
               </div>
-              <p className="sub">{daData ? `Pela data de hoje: ${FANTASIAS[daData]}.` : 'Pela data de hoje, nenhuma.'}</p>
+              <p className="sub">{daData ? t('Pela data de hoje: {v}.', { v: FANTASIAS[daData] }) : t('Pela data de hoje, nenhuma.')}</p>
             </section>
             <section>
-              <h3>Ver</h3>
+              <h3>{t('Ver')}</h3>
               <div className="avatares-botoes">
                 {avatar.opcoes.map((o) => <Botao key={o.id} nome={o.nome} ligado={ligados[`o:${o.id}`]} fazer={() => alternar(`o:${o.id}`, (sim) => avatar.opcao(o.id, sim))} />)}
-                <Botao nome="Câmera lenta" ligado={ligados.lento} fazer={() => alternar('lento', avatar.lento)} />
+                <Botao nome={t('Câmera lenta')} ligado={ligados.lento} fazer={() => alternar('lento', avatar.lento)} />
                 {ZOOMS.map((z) => <Botao key={z} nome={`${z}×`} ligado={zoom === z} fazer={() => setZoom(z)} />)}
               </div>
             </section>

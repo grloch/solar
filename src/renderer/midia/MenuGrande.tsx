@@ -7,6 +7,7 @@ import { Dialogo, Icone, type NomeIcone } from '../comum';
 import { AJUSTE_PADRAO, ehPainel, gravarAjusteDaParede, lerAjusteDaParede, type AjusteDaParede } from './Parede';
 import { PAGINAS } from '../mordomo/paginas';
 import { useAcoesDoApp } from './MenuDoApp';
+import { t } from '../idioma';
 
 export interface BlocoDoMenu {
   id: string;
@@ -35,9 +36,9 @@ export const ICONE_DA_PAGINA: Record<string, NomeIcone> = {
 
 // As páginas do menu do celular na ordem padrão: a Casa, as do mordomo e Dispositivos junto do Computador.
 export const PAGINAS_DO_CELULAR: { id: string; nome: string; soAdmin?: boolean }[] = (() => {
-  const lista = [{ id: 'casa', nome: 'Casa' }, ...PAGINAS.filter((p) => p.pc || p.celular).map((p) => ({ id: `m:${p.id}`, nome: p.nome, soAdmin: p.soAdmin }))];
+  const lista = [{ id: 'casa', nome: t('Casa') }, ...PAGINAS.filter((p) => p.pc || p.celular).map((p) => ({ id: `m:${p.id}`, nome: p.nome, soAdmin: p.soAdmin }))];
   const depois = lista.findIndex((p) => p.id === 'm:computador');
-  lista.splice(depois < 0 ? lista.length : depois + 1, 0, { id: 'dispositivos', nome: 'Dispositivos' });
+  lista.splice(depois < 0 ? lista.length : depois + 1, 0, { id: 'dispositivos', nome: t('Dispositivos') });
   return lista;
 })();
 
@@ -72,29 +73,29 @@ function ProtetorENoite({ fechar }: { fechar: () => void }) {
     gravarAjusteDaParede(novo);
   };
   return (
-    <Dialogo id="protetor-e-noite" titulo="Protetor e noite" fechar={fechar}>
+    <Dialogo id="protetor-e-noite" titulo={t('Protetor e noite')} fechar={fechar}>
       <div className="parede-ajuste">
         <label>
-          Protetor de tela
+          {t('Protetor de tela')}
           <select value={a.protetorMin ?? 'nunca'} onChange={(e) => mudar({ protetorMin: e.target.value === 'nunca' ? null : Number(e.target.value) })}>
-            {MINUTOS.map((m) => <option key={m} value={m}>Depois de {m} min sem toque</option>)}
-            <option value="nunca">Nunca</option>
+            {MINUTOS.map((m) => <option key={m} value={m}>{t('Depois de {m} min sem toque', { m })}</option>)}
+            <option value="nunca">{t('Nunca')}</option>
           </select>
         </label>
         <label>
-          Modo noturno (só o relógio, bem apagado)
+          {t('Modo noturno (só o relógio, bem apagado)')}
           <select value={a.noiteDe ?? 'nunca'} onChange={(e) => mudar({ noiteDe: e.target.value === 'nunca' ? null : Number(e.target.value) })}>
-            {HORAS.map((h) => <option key={h} value={h}>Das {hh(h)}</option>)}
-            <option value="nunca">Desligado</option>
+            {HORAS.map((h) => <option key={h} value={h}>{t('Das {hh}', { hh: hh(h) })}</option>)}
+            <option value="nunca">{t('Desligado')}</option>
           </select>
           {a.noiteDe !== null && (
-            <select aria-label="Até que horas" value={a.noiteAte} onChange={(e) => mudar({ noiteAte: Number(e.target.value) })}>
-              {HORAS.map((h) => <option key={h} value={h}>Até as {hh(h)}</option>)}
+            <select aria-label={t('Até que horas')} value={a.noiteAte} onChange={(e) => mudar({ noiteAte: Number(e.target.value) })}>
+              {HORAS.map((h) => <option key={h} value={h}>{t('Até as {hh}', { hh: hh(h) })}</option>)}
             </select>
           )}
         </label>
-        <p className="sub">Vale só para este aparelho. Um toque sempre acorda o painel.</p>
-        <div className="acoes esquerda"><button onClick={() => (setA(AJUSTE_PADRAO), gravarAjusteDaParede(AJUSTE_PADRAO))}>Voltar ao padrão (10 min, 23:00 às 07:00)</button></div>
+        <p className="sub">{t('Vale só para este aparelho. Um toque sempre acorda o painel.')}</p>
+        <div className="acoes esquerda"><button onClick={() => (setA(AJUSTE_PADRAO), gravarAjusteDaParede(AJUSTE_PADRAO))}>{t('Voltar ao padrão (10 min, 23:00 às 07:00)')}</button></div>
       </div>
     </Dialogo>
   );
@@ -114,15 +115,15 @@ export default function MenuGrande({ blocos, fechar, sair, nome, versao }: {
     return (
       <div className="menu-grande-corpo">
         <div className="menu-grande-topo">
-          <button className="link" onClick={() => setConfig(false)}><Icone nome="voltar" /> Menu</button>
-          <h3>Configurações</h3>
+          <button className="link" onClick={() => setConfig(false)}><Icone nome="voltar" />{' '}{t('Menu')}</button>
+          <h3>{t('Configurações')}</h3>
         </div>
         {acoes.length > 0 && (
           <section>
-            <h3>Este aparelho</h3>
+            <h3>{t('Este aparelho')}</h3>
             <div className="menu-blocos">
               {acoes.map((a) => <Bloco key={a.id} b={{ id: a.id, nome: a.nome, icone: a.icone, abrir: a.fazer }} />)}
-              {ehPainel() && <Bloco b={{ id: 'protetor-e-noite', nome: 'Protetor e noite', icone: 'lua', abrir: () => setTempos(true) }} />}
+              {ehPainel() && <Bloco b={{ id: 'protetor-e-noite', nome: t('Protetor e noite'), icone: 'lua', abrir: () => setTempos(true) }} />}
             </div>
             {tempos && <ProtetorENoite fechar={() => setTempos(false)} />}
           </section>
@@ -130,7 +131,7 @@ export default function MenuGrande({ blocos, fechar, sair, nome, versao }: {
         <section>
           <h3>{nome}</h3>
           <div className="menu-blocos">
-            <Bloco b={{ id: 'sair', nome: 'Trocar de usuário', icone: 'sair', abrir: sair }} />
+            <Bloco b={{ id: 'sair', nome: t('Trocar de usuário'), icone: 'sair', abrir: sair }} />
           </div>
         </section>
         <small className="menu-grande-versao">{versao}</small>
@@ -140,7 +141,7 @@ export default function MenuGrande({ blocos, fechar, sair, nome, versao }: {
     <div className="menu-grande-corpo">
       <div className="menu-blocos">
         {blocos.map((b) => <Bloco key={b.id} b={b} />)}
-        <Bloco b={{ id: 'configuracoes', nome: 'Configurações', icone: 'ajustes', abrir: () => setConfig(true) }} />
+        <Bloco b={{ id: 'configuracoes', nome: t('Configurações'), icone: 'ajustes', abrir: () => setConfig(true) }} />
       </div>
     </div>
   );

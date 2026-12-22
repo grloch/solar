@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialogo, Icone } from '../comum';
 import { chamar, limparErro, useEvento, type Resposta } from '../solar';
 import { usaAvatar } from './MenuDoApp';
+import { t, LINGUA } from '../idioma';
 
-interface Item { chave: string; id: string; tipo: 'aviso' | 'pergunta'; titulo: string; texto: string; opcoes: { rotulo: string; valor: string }[]; em: number; ate: number }
+interface Item { chave: string; id: string; tipo: 'aviso' | 'pergunta'; titulo: string; texto: string; modelo?: string; valores?: Record<string, string>; opcoes: { rotulo: string; valor: string }[]; em: number; ate: number }
 interface Fim { chave: string; resposta: string; quem: string; origem: string; semResposta: boolean }
 // Quem respondeu: o nome (do celular de um morador ou do Telegram) ou o painel de onde veio.
-const quemRespondeu = (f: Fim) => (f.quem ? `${f.quem} respondeu` : /^no painel /.test(f.origem) ? `Respondido ${f.origem}` : 'Alguém respondeu');
+const quemRespondeu = (f: Fim) => (f.quem ? t('{quem} respondeu', { quem: f.quem }) : f.origem && f.origem !== 'telegram' ? t('Respondido {origem}', { origem: f.origem }) : t('Alguém respondeu'));
 
 const DISPENSADOS = 'avisos.dispensados'; // os avisos que a pessoa tirou daqui (somem também depois de recarregar)
 const lerDispensados = (): string[] => {
@@ -26,13 +27,15 @@ function falar(texto: string) {
   if (typeof app?.falar === 'function') return app.falar(texto);
   try {
     const f = new SpeechSynthesisUtterance(texto);
-    f.lang = 'pt-BR';
+    f.lang = LINGUA;
     speechSynthesis.speak(f);
   } catch {
     // sem voz no navegador: só aparece
   }
 }
-const comoFala = (i: Item) => `${i.titulo ? `${i.titulo}. ` : ''}${i.texto}`;
+// O texto no idioma desta tela: as rotinas da casa mandam também o modelo e os valores.
+const textoDe = (i: Item) => (i.modelo ? t(i.modelo, Object.fromEntries(Object.entries(i.valores || {}).map(([k, v]) => [k, t(String(v).trim())]))) : i.texto);
+const comoFala = (i: Item) => `${i.titulo ? `${i.titulo}. ` : ''}${textoDe(i)}`;
 
 export default function Avisos({ fala }: { fala: boolean }) {
   const [itens, setItens] = useState<Item[]>([]);
@@ -47,12 +50,12 @@ export default function Avisos({ fala }: { fala: boolean }) {
   useEffect(() => {
     ler();
     // O que venceu sai, e de tempos em tempos confere com o Solar (a conexão pode ter caído no meio).
-    const t = setInterval(() => {
+    const relogio = setInterval(() => {
       setItens((l) => l.filter((i) => i.ate > Date.now()));
     }, 30e3);
     const r = setInterval(ler, 5 * 60e3);
     return () => {
-      clearInterval(t);
+      clearInterval(relogio);
       clearInterval(r);
     };
   }, []);
@@ -65,12 +68,12 @@ export default function Avisos({ fala }: { fala: boolean }) {
   });
   useEvento<Fim>('aviso:fim', (f) => {
     setItens((l) => l.filter((x) => x.chave !== f.chave));
-    if (aberta.current === f.chave && !enviando) setNota(f.semResposta ? 'A pergunta ficou sem resposta.' : `${quemRespondeu(f)}: ${f.resposta}.`);
+    if (aberta.current === f.chave && !enviando) setNota(f.semResposta ? t('A pergunta ficou sem resposta.') : `${quemRespondeu(f)}: ${f.resposta}.`);
   });
   useEffect(() => {
     if (!nota) return;
-    const t = setTimeout(() => setNota(''), 5000);
-    return () => clearTimeout(t);
+    const relogio = setTimeout(() => setNota(''), 5000);
+    return () => clearTimeout(relogio);
   }, [nota]);
 
   const dispensar = (chave: string) => {
@@ -87,7 +90,7 @@ export default function Avisos({ fala }: { fala: boolean }) {
       return;
     }
     if (r.ja) setItens((l) => l.filter((x) => x.chave !== p.chave));
-    setNota(r.mensagem || 'Não deu certo.');
+    setNota(r.mensagem || t('Não deu certo.'));
   };
 
   const faixas = itens.filter((i) => i.tipo === 'aviso' && !dispensados.includes(i.chave));
@@ -105,15 +108,15 @@ export default function Avisos({ fala }: { fala: boolean }) {
               <Icone nome="sino" />
               <div className="aviso-texto">
                 {a.titulo && <b>{a.titulo}</b>}
-                <span>{a.texto}</span>
+                <span>{textoDe(a)}</span>
               </div>
-              <button className="aviso-fechar" aria-label="Dispensar o aviso" onClick={() => dispensar(a.chave)}><Icone nome="fechar" /></button>
+              <button className="aviso-fechar" aria-label={t('Dispensar o aviso')} onClick={() => dispensar(a.chave)}><Icone nome="fechar" /></button>
             </div>
           ))}
         </div>
       )}
       {pergunta && (
-        <Dialogo key={pergunta.chave} id="pergunta-da-casa" titulo={pergunta.titulo || 'Pergunta da casa'} fechar={() => dispensar(pergunta.chave)}>
+        <Dialogo key={pergunta.chave} id="pergunta-da-casa" titulo={pergunta.titulo || t('Pergunta da casa')} fechar={() => dispensar(pergunta.chave)}>
           <p className="pergunta-texto">{pergunta.texto}</p>
           <div className="pergunta-opcoes">
             {pergunta.opcoes.map((o, n) => (

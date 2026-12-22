@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solar: la casa en un solo programa</title>
+  <style>
+    :root { --sol: #c97d00; --texto: #1d1d1d; --apagado: #666; --borda: #e4e4e4; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; color: var(--texto); background: #fff; line-height: 1.6; }
+    header { background: #141414; color: #f2f2f2; padding: 44px 24px 36px; }
+    header .caixa { max-width: 860px; margin: 0 auto; display: flex; gap: 18px; align-items: center; }
+    header h1 { margin: 0; font-size: 30px; }
+    header p { margin: 4px 0 0; color: #bdbdbd; }
+    header .idiomas { margin-left: auto; font-size: 14px; align-self: flex-start; }
+    header .idiomas a { color: #f5a524; }
+    .sol { width: 56px; height: 56px; flex: none; }
+    main { max-width: 860px; margin: 0 auto; padding: 8px 24px 80px; }
+    nav { margin: 24px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; }
+    nav a, a { color: var(--sol); }
+    h2 { margin-top: 44px; padding-top: 12px; border-top: 1px solid var(--borda); font-size: 22px; }
+    h3 { margin-top: 24px; font-size: 17px; }
+    code { background: #f4f4f4; padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 14px; }
+    th, td { text-align: left; border-bottom: 1px solid var(--borda); padding: 8px 6px; vertical-align: top; }
+    th { color: var(--apagado); font-weight: 500; }
+    .nota { border-left: 3px solid var(--sol); padding: 6px 14px; background: #fbf6ec; margin: 14px 0; }
+    ol li, ul li { margin: 4px 0; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="caixa">
+    <svg class="sol" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f5a524" stroke-width="4" stroke-linecap="round"><line x1="32" y1="4" x2="32" y2="11"/><line x1="32" y1="53" x2="32" y2="60"/><line x1="4" y1="32" x2="11" y2="32"/><line x1="53" y1="32" x2="60" y2="32"/><line x1="12" y1="12" x2="17" y2="17"/><line x1="47" y1="47" x2="52" y2="52"/><line x1="12" y1="52" x2="17" y2="47"/><line x1="47" y1="17" x2="52" y2="12"/></g><circle cx="32" cy="32" r="13" fill="#f5a524"/></svg>
+    <div>
+      <h1>Solar</h1>
+      <p>La casa en un solo programa: instala y cuida Home Assistant y el asistente de la casa.</p>
+    </div>
+    <p class="idiomas"><a href="index.html" hreflang="en">English</a> · <a href="pt.html" hreflang="pt-BR">Português</a> · <b>Español</b></p>
+  </div>
+</header>
+<main>
+  <nav>
+    <a href="#o-que-e">Qué es</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
+    <a href="#moradores">Residentes</a><a href="#permissoes">Permisos</a><a href="#chaves">Claves</a><a href="#integracoes">Integraciones</a><a href="#assistente">Asistente</a><a href="#rotinas">Rutinas</a>
+    <a href="#raspberry">Raspberry</a><a href="#atualizacao">Actualización</a>
+    <a href="#problemas">Problemas</a><a href="#roadmap">Roadmap</a>
+  </nav>
+
+  <h2 id="o-que-e">Qué es</h2>
+  <p>Solar es el único programa que la casa necesita. Instala <b>Home Assistant</b> (la central que habla con lámparas,
+    cerradura, aspiradora, cámaras...) y el <b>asistente de la casa</b> (el mayordomo: avisos, bot de Telegram, panel),
+    todo en contenedores. Después muestra la casa en una ventana propia y cuida las actualizaciones y las claves de los
+    servicios.</p>
+  <p>Quien instala elige el nombre de la casa y el del asistente. Cada residente tiene su mayordomo, con agendas,
+    tareas y avisos propios.</p>
+  <div class="nota"><b>Estado (versión 0.1):</b> Solar instala y cuida Home Assistant, los residentes, las claves y las
+    rutinas (blueprints). El asistente (bot de Telegram, panel, avisos, presencia por el celular) entra en el paquete en
+    las próximas versiones, que llegan por la actualización automática.</div>
+  <div class="nota"><b>La casa vive dentro de Solar.</b> Abrir Solar enciende la casa; cerrar la ventana (o Salir)
+    detiene todos los contenedores antes de terminar. Nada queda funcionando por fuera, ni vuelve solo cuando la
+    computadora se reinicia: la casa funciona mientras Solar esté abierto.</div>
+
+  <h2 id="outro-computador">Usar la casa en otra computadora</h2>
+  <p>Instale Solar en la otra computadora, en la misma red. Encuentra la casa solo (en una computadora o en una
+    Raspberry): haga clic en <b>Conectar</b> y entre con su usuario de residente. No pide clave ni instala la casa de
+    nuevo.</p>
+  <ul>
+    <li>El Solar que cuida la casa tiene que estar abierto y actualizado. Si la casa no aparece, escriba la dirección del aparato.</li>
+    <li>Cada uno ve y controla lo que su perfil permite. El administrador también maneja las rutinas; residentes,
+      perfiles, integraciones y claves quedan en el Solar que cuida la casa.</li>
+    <li>Cerrar Solar en la otra computadora no apaga la casa.</li>
+    <li>En Windows, el firewall puede preguntar si el Solar que cuida la casa puede usar la red: permítalo en redes privadas.</li>
+    <li>El comedero y el arenero, por ahora, solo aparecen en el Solar que cuida la casa.</li>
+  </ul>
+
+  <h2 id="celular">Panel en el celular</h2>
+  <p>El Solar que cuida la casa también muestra la casa en un celular, en la pared o en la mano. El panel viene
+    encendido (un administrador puede apagarlo en <i>Mi perfil</i>, <i>Panel en el celular</i>, donde también aparecen
+    la dirección y un código QR). En Android, la app de Solar encuentra la casa sola; en otro celular, lea el código (o
+    abra la dirección en el navegador). Después, entre con su usuario y su contraseña de la casa.</p>
+  <ul>
+    <li>Cada uno ve y controla lo que su perfil permite, como en la computadora. Residentes, perfiles, integraciones,
+      estado, avanzado y las cámaras en vivo quedan en la computadora.</li>
+    <li>Funciona con Solar abierto en la computadora de la casa y el celular en el Wi-Fi de casa. Sin él, el celular
+      muestra "Buscando el Solar de la casa" y no avanza hasta que vuelva.</li>
+    <li>Para instalar la app de Android: en la computadora, <i>Mi perfil</i>, <i>Panel en el celular</i>, lea el código
+      QR de la app con la cámara del celular, en el Wi-Fi de casa, y abra el archivo descargado (Android pide, una vez,
+      permitir la instalación desde el navegador).</li>
+    <li>En Android, la app de Solar (de Android 5 en adelante) encuentra Solar en la red sola y pregunta cómo se va a
+      usar el aparato: <i>Mi celular</i> (como una app común) o <i>Panel de la casa</i> (pantalla completa, siempre
+      encendida, abre al encender). El ☰ abre un menú de bloques con íconos (las páginas, en el orden que cada uno elige
+      en <i>Mi perfil</i>, <i>Menú del celular</i>, en la computadora, arrastrando los bloques o con las flechas, con
+      <i>Volver al predeterminado</i>), y el último, <i>Configuración</i>, reúne lo que es del aparato (recargar,
+      pantalla de inicio, panel o mi celular, cambiar de casa) y Cambiar de usuario (antes de entrar, un botón en una
+      esquina hace eso). Mi perfil queda solo en la computadora: en el celular, las páginas dicen dónde se enciende lo
+      que falta. La barra de arriba muestra un mensaje a la vez (lo que pide atención, el compromiso de ahora o de la
+      próxima hora, la impresión y el robot en curso) y, en una página, el alfiler que la fija en la pantalla, sin
+      volver sola a Casa. También sirve una app de quiosco (como Fully Kiosk) con la dirección. El fondo del celular se
+      elige en Mi perfil, separado del de la computadora.</li>
+    <li>La primera vez, Windows pide permiso de administrador para habilitar el panel en el firewall, solo para los
+      aparatos de la red de casa: sin él, el celular no encuentra Solar (si lo rechaza, <i>Mi perfil</i> muestra el botón
+      para pedirlo de nuevo). Apagar saca a todos los celulares; quien sale de la casa pierde el acceso del celular en
+      el acto.</li>
+    <li>Solo en el celular, como en el panel del mayordomo: el <i>Spotify</i> de quien está usando (canción, portada,
+      controles, dónde reproducir, volumen y la letra acompañando), la <i>Computadora</i> de la casa (procesador,
+      memoria, disco, batería, los programas que más consumen y lo que suena en ella, con los botones de medios; solo
+      administradores) y el <i>Bluetooth</i> (la batería de auriculares, teclados y controles conectados a la
+      computadora). En Ocio, tocar un streaming lo abre en la computadora de la casa, si es usted quien la está usando
+      en ese momento; si no, abre en el celular. Quedan en el menú y, en Casa, en una franja a la derecha: la
+      computadora arriba y el logo de Spotify abajo, que se enciende cuando está sonando.</li>
+    <li>En el modo <i>Panel de la casa</i>: después de 10 minutos sin toque, un protector de pantalla pasa, cada 20
+      segundos, por la hora, el tiempo (ahora, las próximas horas y los próximos días), la agenda y las tareas con lo que
+      pide atención, y una pantalla para cada impresora 3D imprimiendo, en pausa o que falló (con la cámara) y cada robot
+      limpiando, volviendo o con error, cambiando un poco de lugar; de 23:00 a 07:00 queda solo el reloj, bien tenue. Un
+      toque vuelve al panel (de noche, por un minuto). Con Spotify abierto, ninguno de los dos se enciende. Un aviso
+      nuevo quita el protector. Los minutos del protector (o nunca) y las horas de la noche (o apagado) se ajustan en
+      cada panel: menú, Configuración, <i>Protector y noche</i>.</li>
+    <li><b>Panel de la casa</b> (el celular en la pared, que no es de nadie): en la computadora, un administrador abre
+      <i>Mi perfil</i>, <i>Panel en el celular</i>, <i>Paneles de la casa</i>, le da un nombre (Sala, Cocina) y elige el
+      perfil, que dice lo que el panel ve y controla. Solar muestra un código de 8 letras, válido una vez, por 15
+      minutos: en el celular, toque <i>Panel de la casa: entrar con código</i> y escríbalo. El panel no muestra lo que es
+      de una persona (Hoy, Ocio, Spotify); su agenda junta la de quien encienda <i>Mostrar mi agenda en el panel de la
+      casa</i> en <i>Mi perfil</i>, con los feriados. <i>Quitar</i> apaga el panel en el acto.</li>
+    <li><b>Avisos y preguntas</b>: lo que la casa avisa (las rutinas, la central) aparece arriba en la pantalla del
+      celular de quien lo recibe, y las preguntas abren una ventana con los botones; la misma pregunta va a Telegram, y
+      vale la primera respuesta, venga de donde venga (las otras desaparecen y Telegram muestra quién respondió). El
+      panel de la casa muestra y dice en voz alta los avisos de quien está en casa. Con la app de Android en el modo
+      <i>Mi celular</i>, los avisos llegan como notificación, con los botones de las preguntas, incluso con la app
+      cerrada, mientras el celular está en el Wi-Fi de casa (Android muestra la notificación fija "Conectado a la casa",
+      que se puede ocultar en su configuración); fuera de casa, quedan en Telegram. La misma conexión avisa que usted
+      está en casa: sin ella por 10 minutos, la casa entiende que salió. Las dos cosas se apagan en el menú,
+      <i>Configuración</i>. La primera vez, la app pide quedar fuera del ahorro de batería de Android (con él, los avisos
+      se atrasan con el celular dormido); si usted lo rechaza, la opción queda en el menú. Si Android bloquea las
+      notificaciones de Solar, el menú lo avisa y lleva al ajuste.</li>
+    <li>También en el modo <i>Panel de la casa</i>, como en el mayordomo, el panel vuelve solo a Casa: 30 segundos sin
+      toque en una página común, 2 minutos en Tiempo, Agenda, Ocio e Historial, 5 minutos en Computadora y, en Spotify, 5
+      minutos después de que la música para (sonando, queda). Una ventana abierta y el menú se cierran con 90 segundos
+      sin toque, y la agenda desplazada en Casa vuelve arriba en 2 minutos.</li>
+  </ul>
+  <h3 id="spotify">Spotify en el celular</h3>
+  <p>Cada residente conecta su propia cuenta, y el celular de la casa muestra la música de quien entró en él: lo que
+    está sonando, la portada, la letra y los botones para pausar, cambiar de canción y cambiar el volumen (los botones
+    requieren Spotify Premium). Tarda unos 5 minutos, una sola vez, y Solar guía cada clic: en la computadora, abra
+    <i>Mi perfil</i>, <i>Spotify</i>, <i>Conectar mi Spotify</i>.</p>
+  <ol>
+    <li><b>Antes de empezar:</b> tenga a mano el correo y la contraseña de su Spotify. El sitio de Spotify está en
+      inglés; el paso a paso muestra lo que aparece allí y qué hacer.</li>
+    <li><b>Entrar al sitio:</b> Solar abre el <a href="https://developer.spotify.com/dashboard">sitio de Spotify para
+      quien crea apps</a>. Entre con su cuenta. La primera vez, pide aceptar los términos (marque la casilla y haga clic
+      en <i>Accept the terms</i>) y, a veces, confirmar el correo (abra el correo de Spotify y haga clic en el enlace).</li>
+    <li><b>Crear la app:</b> haga clic en <i>Create app</i> y complete con los valores que Solar muestra (cada uno tiene
+      el botón <i>Copiar</i>): el nombre, la descripción y el <i>Redirect URI</i> <code>http://127.0.0.1:8135/spotify</code>
+      (péguelo y haga clic en <i>Add</i>). Marque <i>Web API</i>, acepte los términos y haga clic en <i>Save</i>.</li>
+    <li><b>Copiar el código:</b> en la página de la app, haga clic en <i>Settings</i>, copie el <i>Client ID</i> (32
+      letras y números) y péguelo en Solar. El <i>Client secret</i> no hace falta.</li>
+    <li><b>Autorizar:</b> haga clic en <i>Conectar mi Spotify</i>; el navegador pregunta si Solar puede ver y controlar
+      lo que usted escucha. Haga clic en <i>Acepto</i>. Listo: en el celular, el logo de Spotify en Casa se enciende
+      cuando usted está escuchando.</li>
+  </ol>
+  <p>Cada persona crea su propia app: quien la crea es el dueño y entra sin invitación. Si la casa ya tiene una app (el
+    <i>Client ID de Spotify</i> en <i>Avanzado</i>, <i>Claves</i>, <i>Ocio</i>), el paso a paso ofrece <i>Usar la app de
+    la casa</i>, que solo funciona para quien un administrador agregó en <i>User Management</i>, en el sitio de
+    Spotify.</p>
+  <p>Sin nada sonando, el play del celular empieza la última canción que usted escuchó, desde donde estaba (la playlist
+    o el álbum).</p>
+  <p>Gráficos del sonido: con la música sonando en la computadora de la casa, el celular dibuja el sonido detrás de la
+    portada o de la letra (el botón del disco muestra solo los gráficos). En Mi perfil, Spotify, usted los enciende o
+    apaga, elige el estilo (barras, LED, espejo, espiral, túnel, explosión o anillo) y puede usar los gráficos como
+    protector de pantalla del celular de la pared, con la música y los dos próximos compromisos. El estilo también
+    cambia con el ecualizador, en la propia página.</p>
+  <p>Errores en el navegador: <i>Invalid client</i> es el Client ID equivocado (cópielo de nuevo); <i>Invalid redirect
+    URI</i> es la dirección del <i>Redirect URI</i> distinta en la app (en el sitio, <i>Settings</i>, <i>Edit</i>, y
+    verifique).</p>
+
+  <h2 id="requisitos">Requisitos</h2>
+  <table>
+    <tr><th>Dónde</th><th>Necesita</th><th>Observación</th></tr>
+    <tr><td>Windows 10/11</td><td>WSL con Ubuntu y Docker dentro</td><td>Solar abre la instalación de WSL (pide administrador y reinicio) y la de Docker.</td></tr>
+    <tr><td>Linux</td><td>Docker y el plugin Compose</td><td>Solar abre una terminal con el instalador oficial de Docker.</td></tr>
+    <tr><td>Mac</td><td>Docker Desktop o Colima</td><td>Funciona, pero el descubrimiento automático de aparatos queda limitado (Docker corre en una máquina virtual). Bueno para probar; para la casa de verdad, prefiera Linux o Raspberry.</td></tr>
+    <tr><td>Raspberry Pi 4 o 5</td><td>Linux de 64 bits, Docker y SSH</td><td>La casa corre en la Raspberry; Solar queda en su computadora y la cuida por la red.</td></tr>
+  </table>
+
+  <h2 id="instalar">Instalar</h2>
+  <ol>
+    <li>Descargue el instalador de su plataforma en los <a href="https://github.com/grloch/solar/releases/latest">Releases</a>:
+      <code>.exe</code> (Windows), <code>.dmg</code> (Mac), <code>.AppImage</code> o <code>.deb</code> (Linux).</li>
+    <li><b>Red:</b> Solar busca una casa que ya exista en su red. La encontró: basta conectar, y los pasos de abajo no
+      hacen falta. No la encontró: siga en <i>Instalar una casa nueva</i>.</li>
+    <li><b>Dónde:</b> esta computadora u otro aparato en la red (SSH). Solar verifica Docker y ayuda a instalar lo que
+      falte. Si el puerto 8123 ya está en uso (otro Home Assistant), elija otro en <i>Avanzado</i>.</li>
+    <li><b>Casa:</b> nombre de la casa, nombre del asistente y su usuario de Home Assistant (Solar lo crea; usted es el primer residente).</li>
+    <li><b>Servicios:</b> opcional. Pegue el <code>.env</code> de otra instalación o complete solo lo que quiera; el resto queda para después.</li>
+    <li><b>Instalar:</b> Solar descarga las imágenes, levanta los contenedores, hace la configuración inicial de Home
+      Assistant (sin pasar por sus pantallas) y crea las Personas de los residentes.</li>
+  </ol>
+  <div class="nota">En Mac, Solar todavía no está firmado por Apple: la primera vez, ábralo con clic derecho &gt; Abrir.
+    En Windows, SmartScreen puede pedir "Más información &gt; Ejecutar de todas formas".</div>
+
+  <h2 id="moradores">Residentes</h2>
+  <p>Cada residente tiene su mayordomo. En la pestaña <b>Residentes</b>:</p>
+  <table>
+    <tr><th>Campo</th><th>Para qué</th></tr>
+    <tr><td>Nombre</td><td>Se vuelve una Persona en Home Assistant (<code>person.&lt;nombre&gt;</code>).</td></tr>
+    <tr><td>Perfil</td><td><b>Administrador</b>: todo, incluso Solar. <b>Residente</b>: usa toda la casa, sin tocar las
+      claves ni la configuración. <b>Niño</b>: luces y escenas, sin puerta, cámaras ni rutinas; los administradores
+      reciben aviso cuando llega o sale. La casa necesita al menos un administrador.</td></tr>
+    <tr><td>Usuario de Home Assistant</td><td>Opcional: Solar crea el usuario en el grupo correcto para el perfil (el
+      niño solo entra por la red de casa). La contraseña no se guarda en Solar.</td></tr>
+    <tr><td>Nombre de su mayordomo</td><td>En blanco, usa el nombre del asistente de la casa.</td></tr>
+    <tr><td>Telegram / bot propio</td><td>Adónde van sus avisos; se conecta por el enlace de uso único (vea abajo). Puede tener un bot propio.</td></tr>
+    <tr><td>Agendas (.ics), Todoist, Gmail, Duolingo</td><td>Cada uno con los suyos: el panel y los avisos muestran la agenda de cada residente.</td></tr>
+    <tr><td>MAC del celular</td><td>Presencia: dice si está en casa. Android usa una MAC aleatoria por red: vea en Wi-Fi &gt; la red de la casa &gt; Detalles.</td></tr>
+  </table>
+  <p><b>Quitar de la casa</b> (en la tarjeta del residente) vale en el acto, después de confirmar: borra el usuario y la
+    Persona en la central, sus secretos y sus permisos propios, y el bot borra el menú de ese Telegram y deja de
+    responderle (ni siquiera abre un pedido a los administradores). Para volver, regístrelo de nuevo y conecte Telegram
+    por el enlace. Nadie se quita a sí mismo, y quien instaló la casa no sale.</p>
+  <h3>Mi perfil</h3>
+  <p>Al final de la barra lateral, en <i>Mi perfil</i>, cada uno tiene su página: cambia su propio nombre y la
+    contraseña (pide la contraseña actual; vale en Solar y en la app de la casa), conecta Telegram, completa sus claves
+    (agendas, Todoist, Gmail, TMDB, el nombre de su mayordomo, la MAC del celular) y ve el perfil y lo que los permisos
+    dejan: lo que controla y lo que solo ve, por ambiente. El perfil y el usuario solo los cambia el administrador, en
+    Residentes.</p>
+  <p><i>Idioma</i>, en Mi perfil: inglés, portugués o español, para usted, en la computadora y en el celular (las
+    pantallas, los avisos y el bot de Telegram). En <i>Automático</i>, vale el idioma del aparato (si no es uno de esos
+    tres, inglés).</p>
+  <p><i>Fondo de pantalla</i>, en Mi perfil: cada uno elige el suyo, animado (las manchas de color que se mueven
+    despacio), negro o blanco (las pantallas quedan claras). Uno vale en la computadora y el otro en el celular (vea <a
+    href="#celular">Panel en el celular</a>).</p>
+  <p><i>Mi ubicación</i>, también en Mi perfil, es el lugar de cada uno: el tiempo (en Casa y en la página Tiempo) y los
+    cines cercanos la siguen. Busque la ciudad, el barrio, la calle o la dirección, o haga clic en el mapa (con el
+    teclado: las flechas mueven el mapa, + y − acercan, y <i>Marcar el centro del mapa</i> marca el punto); después,
+    <i>Usar esta ubicación</i>. Sin elegir, vale la de la casa. El mapa viene de Esri, y el nombre del punto, de
+    OpenStreetMap: Solar manda solo las coordenadas del punto marcado (con precisión de unos 10 m) o lo que usted
+    buscó.</p>
+  <h3>Secretos de cada residente</h3>
+  <p>Las contraseñas y los tokens de cada residente (contraseña del correo, Todoist, agendas, bot propio) son <b>solo
+    suyos</b>: quedan en un archivo propio, fuera del registro de la casa, y ni el administrador los ve ni los cambia.
+    Solar muestra solo si están completos. Quien los completa es el propio residente, por el enlace personal que manda
+    el asistente.</p>
+  <div class="nota">Límite honesto: el asistente necesita usar esos secretos (por ejemplo, para leer el correo), así que
+    quedan en la computadora o en la Raspberry de la casa. Solar no los muestra ni deja tocarlos, pero quien tiene acceso
+    de administrador al propio aparato (la contraseña del sistema) técnicamente puede llegar a los archivos. Por eso,
+    prefiera siempre <b>contraseñas de aplicación</b> (que se pueden revocar en cualquier momento) en lugar de la
+    contraseña principal.</div>
+  <p>La casa queda <b>vacía</b> cuando ningún residente está en casa (sensor <code>binary_sensor.casa_vazia</code>); las
+    rutinas de "salí de casa" usan eso.</p>
+
+  <h2 id="permissoes">Entrar y permisos</h2>
+  <p>Cada residente entra en Solar con su usuario y su contraseña (los mismos de la central de la casa). Solar verifica
+    la contraseña sin mostrar la central y muestra solo lo que ese residente puede. <i>Cambiar de usuario</i> está al pie
+    de la barra lateral.</p>
+  <p>En <b>Dispositivos</b>, el interruptor o el botón del bloque controla el aparato, y hacer clic en el bloque abre su
+    página. Para el administrador, muestra qué perfiles, conjuntos de permisos y residentes tienen acceso al aparato, y
+    de dónde viene cada uno. Allí mismo se puede cambiar el acceso de un perfil solo en ese aparato. En el comedero y el
+    arenero, la página muestra los comandos, y el acceso queda en <i>Configurar acceso</i>.</p>
+  <p>En las luces, el botón del bloque abre el brillo, los <b>tonos de blanco</b> (cálido, neutro y frío) y los colores.
+    <b>Todas las luces</b>, arriba en Dispositivos, enciende o apaga todas las que usted controla y lleva el mismo
+    brillo, tono o color a las encendidas. Cambiar el color no toca el brillo, y cambiar el brillo no toca el color.</p>
+  <p>En <b>Dispositivos</b>, el administrador puede <i>Ocultar elementos</i> que no quiere ver en pantalla (por ejemplo,
+    una escena repetida). El elemento desaparece para todos, las rutinas siguen usándolo, y el mismo botón lo muestra de
+    nuevo.</p>
+  <p>En la pestaña <b>Dispositivos</b>, cada residente ve y controla sus aparatos; el administrador, todos. Lo que cada
+    uno puede se decide en la pestaña <b>Perfiles</b>, que abre en la barra lateral <b>Perfiles</b> y <b>Permisos</b>
+    (los conjuntos), en tres piezas:</p>
+  <ul>
+    <li><b>Conjunto de permisos</b>: reglas con un nombre (por ejemplo, "Baño del gato": ve el ambiente y controla el
+      arenero). El mismo conjunto sirve para varios perfiles.</li>
+    <li><b>Perfil</b>: recibe uno o más conjuntos. Ya vienen Residente, Niño y Visita, y el administrador crea otros (por
+      ejemplo, Limpieza). Un perfil creado empieza sin ningún permiso.</li>
+    <li><b>Residente</b>: tiene un perfil, elegido en Residentes.</li>
+  </ul>
+  <p>El <b>Administrador</b> tiene siempre acceso total: su perfil no se puede editar ni borrar.</p>
+  <table>
+    <tr><th>Nivel</th><th>Lo que hace el residente</th></tr>
+    <tr><td>Controla</td><td>Ve el aparato y lo controla (enciende, apaga, abre, cierra con llave).</td></tr>
+    <tr><td>Solo ve</td><td>Sigue el estado (encendida, abierta, funcionando), sin controlar.</td></tr>
+    <tr><td>No ve</td><td>El aparato no le aparece.</td></tr>
+  </table>
+  <p>La lista aparece por tipo (cerraduras, puertas, enchufes, sensores, escenas... y las luces al final) o por ambiente.
+    La regla puede valer para un aparato, para un ambiente entero, para un tipo (por ejemplo, todas las luces) o para
+    toda la casa; vale la más específica. Entre conjuntos, en la misma especificidad, vale el nivel más alto.</p>
+  <p>Si cambia el perfil, cambia para todos los que lo siguen. Si hace falta, un perfil puede tener <i>excepciones</i>
+    propias, y un residente distinto de los demás se puede personalizar: haga clic en su nombre en la tarjeta del perfil
+    (<i>Volver a seguir el perfil</i> lo deshace). Un perfil en uso no se puede borrar. De fábrica, <i>Residente</i>
+    controla toda la casa, <i>Niño</i> solo ve y <i>Visita</i> controla luces y escenas. Quien bloquea es el programa, no
+    solo la pantalla: un pedido de comando sin permiso se rechaza.</p>
+  <p>El perfil <b>Visita</b> es para el huésped o la visita que se queda un tiempo: entra solo por la red de casa y cuenta
+    como alguien en casa.</p>
+  <div class="nota">Límite honesto: el usuario del residente es el de la central. Quien sepa abrir la central directo en
+    el navegador (en la dirección de la casa) entra en ella sin las reglas de Solar. Para el niño, el usuario solo
+    funciona en la red de casa; cerrar esto del todo está en el roadmap.</div>
+
+  <h2 id="chaves">Claves de la casa</h2>
+  <p>Lo que es de toda la casa (bot de Telegram de la casa, Tuya, impresora 3D, router, Wi-Fi de visitas) queda en
+    <b>Avanzado › Claves</b>, en el archivo <code>.env</code> de la casa (solo el dueño lo lee). Lo que es de cada persona
+    queda en Residentes.</p>
+  <p>Todo es opcional: la regla de Solar es <b>usar solo lo que está configurado</b>. Sin el token de Telegram, no se
+    manda ningún mensaje; sin Tuya, nada de Tuya aparece.</p>
+  <p>¿Ya tiene un <code>.env</code> de otra casa? Péguelo entero: Solar reconoce las claves, manda las personales al
+    primer residente y guarda el resto.</p>
+
+  <h2 id="integracoes">Integraciones</h2>
+  <p>En la pestaña <b>Integraciones</b> el administrador conecta los aparatos de cada marca a la casa, sin abrir la
+    central. Después de conectados, aparecen en Dispositivos.</p>
+  <p><b>Tuya (Smart Life)</b>: haga clic en <i>Conectar</i>. La primera vez la central se reinicia para cargar Tuya
+    (cerca de 1 minuto). Pegue el <i>código de usuario</i> de la app (Yo › Configuración › Cuenta y seguridad › Código de
+    usuario), lea el código QR con la app y confirme: Solar se da cuenta solo (le pregunta a Tuya cada 5 segundos) (la
+    app pide autorizar "Home Assistant": es la central que Solar usa por dentro; el nombre viene de Tuya). El código
+    queda guardado en Claves: la próxima vez, Conectar va directo al código QR. Solo eso ya trae los aparatos. Con el
+    proyecto en la nube completado en Avanzado › Claves (Access ID, Secret y, opcional, correo y contraseña de la app)
+    antes de conectar, vienen funciones extra; si las claves no funcionan, Solar conecta solo con la app y lo avisa.</p>
+  <p><b>Comedero y arenero de Tuya</b>: aparecen en Dispositivos cuando el Access ID y el Access Secret están en
+    Avanzado › Claves (sin correo ni contraseña de la app, y sin reconectar). Haga clic en el bloque: el comedero muestra
+    la última comida y sirve 1, 2 o 3 porciones; el arenero muestra el estado y las alarmas (papelera llena, tapa
+    abierta...), limpia y pesa de nuevo. Con un gato adentro, la limpieza pide confirmación, y el arenero solo limpia si,
+    al pesar de nuevo, no hay nada adentro. Un comedero con cámara muestra el video en vivo en la misma página (el botón
+    <i>Pausar</i> detiene el video), para quien puede ver el comedero.</p>
+  <p>La página del arenero muestra también el <b>uso</b>: las visitas de 7 días a 2 años, el promedio comparado con el
+    período anterior y, al hacer clic en un día reciente, los horarios. El registro empieza cuando Solar reconoce el
+    arenero. En <i>Avisar cuando quede sin uso</i>, elija el tiempo (de 4 a 48 horas) y quién lo recibe: el asistente
+    manda un mensaje si el gato no usa el arenero en ese tiempo. Es la misma rutina que aparece en Rutinas. El uso y el
+    aviso dependen del asistente, y no reemplazan al veterinario.</p>
+  <p>La página del comedero muestra la última y la próxima comida programada, las comidas y porciones de hoy y los
+    problemas en la entrega de los últimos 7 días, y el gráfico de las comidas de 7 días a 2 años (al hacer clic en un
+    día reciente, los horarios, las porciones y si fue a mano o por la programación). Dos avisos, con quién los recibe:
+    <i>Avisar cuando no suelte la comida</i> (20 minutos después de cada horario encendido en la programación de la app
+    del comedero, Solar verifica si la soltó) y <i>Avisar cuando deje de servir</i> (de 2 a 48 horas sin ninguna comida).
+    Son las mismas rutinas que aparecen en Rutinas.</p>
+  <p>Los identificadores de los aparatos (los que aparecen en las rutinas) siguen el nombre de cada uno en la app:
+    <code>light.pia</code>, <code>lock.porta_operate_lock</code>. Un aparato que llegó sin nombre (lámpara apagada en el
+    interruptor) se corrige cuando la casa se enciende de nuevo o al abrir Integraciones.</p>
+  <p><i>Buscar cambios</i>, en la tarjeta de la marca, vuelve a leer los aparatos y las escenas en la app y muestra lo
+    que se agregó, cambió de nombre o se eliminó desde la última búsqueda.</p>
+  <p><i>Desconectar</i>, en la tarjeta de la marca, saca la cuenta de la central: sus aparatos desaparecen de Solar (nada
+    cambia en la app). Se puede conectar de nuevo después.</p>
+  <h3>Impresoras 3D Bambu Lab</h3>
+  <p>En Integraciones, <i>Conectar una impresora</i> busca las Bambu Lab en la red y trae la IP y el número de serie de
+    cada una; elija la impresora y escriba el <b>código de acceso</b>, que solo aparece en su pantalla (Configuración ›
+    WLAN). La conexión es por la red local, sin cuenta de Bambu. Si la búsqueda no la encuentra (impresora apagada, otra
+    red), los tres datos están en la pantalla: la IP y el código en WLAN, el número de serie en Dispositivo. En los
+    firmwares más nuevos, puede hacer falta encender el modo LAN y el modo desarrollador en la pantalla para que la
+    central acepte la conexión y los comandos.</p>
+  <p>Se pueden conectar cuantas impresoras quiera. Cada una se vuelve un aparato en Dispositivos (tipo <i>Impresoras
+    3D</i> en los permisos); quien puede ver el aparato ve su página Impresora 3D (cámara, progreso, temperaturas y
+    AMS), y quien puede controlarlo tiene la luz, pausar, continuar y detener. En el AMS, cada bandeja muestra el número
+    de la pantalla (A1 a A4, B1...); quien controla puede cambiarlos en <i>Editar números</i>. El elemento Impresora 3D,
+    en Casa, solo aparece para quien ve alguna impresora. Si el router cambia la IP de la impresora, conecte de nuevo
+    con la IP nueva.</p>
+
+  <h3>Xiaomi (Mi Home)</h3>
+  <p>En Integraciones, <i>Conectar</i> en la tarjeta de Xiaomi. La primera vez la central se reinicia para cargar Xiaomi
+    (cerca de 1 minuto). Acepte el aviso de Xiaomi y elija la <b>región</b>: la misma de la app Xiaomi Home (en la app:
+    Perfil › Configuración › Región). Brasil no está en la lista; las cuentas de allí suelen estar en Singapur o en
+    Estados Unidos. Después, <i>Abrir en el navegador</i> y entre con la cuenta de la app. Al final, Xiaomi manda el
+    navegador a una dirección <code>homeassistant.local</code>: si la página no abre, copie su dirección y péguela en el
+    campo que Solar muestra. Para no copiar nada, use <i>Abrir en una ventana de Solar</i>, que hace todo sola y se
+    cierra al final. Elija las casas de la app y listo: los aparatos aparecen en Dispositivos, con el nombre que tienen
+    en la app (un bloque por aparato: el robot aspirador muestra el estado y la batería; sus ajustes siguen en la app de
+    Xiaomi). Si la lista de aparatos viene vacía, desconecte y conecte de nuevo con la otra región. Xiaomi funciona por
+    la nube: sin internet, sus aparatos no responden. La conexión con la nube de Xiaomi se cae unos segundos de vez en
+    cuando; Solar solo muestra "Sin respuesta" si el aparato sigue así por un minuto.</p>
+  <p>El robot aspirador gana la página <i>Robot aspirador</i>, en Casa (y un resumen en su página en Dispositivos): el
+    estado y la batería, lo que pide (bolsa de polvo, cepillos, filtro, trapo, detergente, tanques de la base y fallas),
+    limpiar toda la casa en cada modo o solo los ambientes elegidos (los del mapa de la app), pausar, volver a la base y
+    <i>¿Dónde está?</i>, y los ajustes de la próxima limpieza: modo, succión, agua del trapo, pasadas y ruta. Quien solo
+    puede ver el robot ve el estado y las piezas. Un robot de otra marca aparece con lo básico (limpiar, pausar, volver a
+    la base).</p>
+  <h3>Otras integraciones</h3>
+  <p>Cualquier marca o servicio que la central conozca (Shelly, Philips Hue, MQTT, Sonos y cientos de otros) entra por
+    <i>Agregar otra integración</i>: busque por el nombre y siga los pasos, que son los de la propia marca. Si un paso
+    pide entrar en la cuenta de la marca, Solar abre el sitio en el navegador y sigue solo cuando usted termina. Los
+    aparatos que la central encontró en la red aparecen en <i>Encontrada en la red</i>, con el botón <i>Configurar</i>.
+    Las conexiones hechas quedan listadas en la misma tarjeta, con <i>Desconectar</i>. Algunas integraciones que entran
+    por la cuenta de la marca (como Spotify y las de Google) piden una credencial de aplicación que Solar todavía no
+    registra.</p>
+
+  <h2 id="assistente">Asistente</h2>
+  <p>El asistente es la parte de la casa que habla con las personas. Se enciende junto con la casa y usa lo que esté
+    configurado:</p>
+  <table>
+    <tr><th>Qué</th><th>Cómo</th></tr>
+    <tr><td>Presencia</td><td>Encuentra el celular de cada residente en la red de casa (la <i>MAC del celular</i>, en
+      Residentes) y le dice a la central quién está en casa. Sin noticias del celular por 10 minutos, el residente queda
+      "fuera".</td></tr>
+    <tr><td>Bot de Telegram</td><td>Con el token del bot en Claves, cada residente conecta su propio Telegram en Solar,
+      en <i>Mi perfil</i>, Telegram: Solar muestra un enlace, con el código QR para el celular, válido por 10 minutos y
+      una sola vez. Al abrirlo en Telegram y tocar <i>Iniciar</i>, ese Telegram queda vinculado a quien generó el
+      enlace. El administrador también genera el enlace de otro residente, en Residentes. Nadie escribe un código de
+      chat. Si alguien de fuera le escribe al bot, los administradores reciben un aviso con <i>Permitir</i> e
+      <i>Ignorar por 30 días</i> (ignorado, el bot no responde más hasta que pase el plazo). Al permitir, el
+      administrador elige el perfil: <i>Visita</i> entra solo con Telegram; en los otros, el bot le pide a la persona un
+      usuario y una contraseña (puede saltarlo) y borra el mensaje con la contraseña, y Solar crea el residente y el
+      usuario. <code>/status</code> cuenta cómo está la casa (quién está, luces encendidas, puerta, ventanas abiertas,
+      mascotas y lo que no responde); <code>/luzes</code> y <code>/cenas</code> muestran botones para encender, apagar y
+      usar una escena. <code>/compras</code> muestra la lista de compras de la casa, con un botón para cada elemento ya
+      comprado, y <code>/compras leche, pan, café</code> anota (separado por comas). La puerta no se controla por el bot.
+      Cada residente solo ve y controla lo que sus permisos dejan, como en las pantallas de Solar, y el menú del bot
+      muestra solo los comandos que puede usar. <code>/casa</code> dice quién está en casa; <code>/help</code> lista
+      todo. El bot responde en el idioma de cada uno (el de Mi perfil o, si no hay, el de Telegram).</td></tr>
+    <tr><td>Visitas por el bot</td><td>Administradores y residentes registran a quien está de paso: <code>/visita
+      Ana</code> (hasta el final del día) o <code>/visita Ana até 18h</code>, y <code>/hospede Ana até 22/12</code> (o "3
+      dias", "amanhã"). El bot devuelve un enlace para mandarle a la persona: al abrirlo, usa el bot hasta el final del
+      plazo, con lo que el perfil Visita puede (luces y escenas), el Wi-Fi de las visitas (<i>Wi-Fi de las visitas</i>
+      en Claves, en el formato <code>red|contraseña</code>; en blanco, queda fuera) y recados para quien la registró
+      (cualquier mensaje suyo se vuelve recado). No ve quién está en casa. <code>/visitas</code> lista quién está
+      registrado, con el enlace de nuevo y el botón de terminar. Mientras haya una visita en el plazo, la central
+      enciende <i>Visita en casa</i> (<code>binary_sensor.visita_em_casa</code>) y las rutinas de casa vacía cuentan con
+      alguien en casa. Al final del plazo, la persona y quien la registró reciben aviso.</td></tr>
+    <tr><td>Avisos</td><td>Las rutinas de la central avisan por el script <i>Avisar por el asistente</i>
+      (<code>script.solar_avisar</code>: texto y para quién, que puede ser <code>admins</code>, <code>todos</code> o un
+      residente). El niño que llega o sale avisa a los administradores.</td></tr>
+    <tr><td>Bot propio</td><td>Quien quiera un asistente solo suyo crea un bot en @BotFather, pega el token en <i>Mi
+      perfil</i>, <i>Bot propio</i>, y le manda /start. Ese bot atiende solo a su dueño, con el nombre de su mayordomo,
+      y sabe lo mismo que el bot de la casa (dentro de los permisos). Después de la primera conversación, los avisos de
+      ese residente salen por él; si el bot falla, vuelven por el bot de la casa. Telegram tiene que estar conectado
+      antes, por el enlace del bot de la casa.</td></tr>
+  </table>
+  <div class="nota">Un bot de Telegram solo puede usarlo un programa a la vez. Si el token ya lo usa otro sistema, cree
+    un bot nuevo para Solar en @BotFather. En Mac, quien encuentra los celulares es el propio Solar (el Docker de Mac no
+    ve la red de casa): la primera vez, macOS pregunta si Solar puede acceder a la red local; permítalo.</div>
+
+  <h2 id="rotinas">Rutinas</h2>
+  <p>Lo que la casa hace sola. La pestaña <b>Rutinas</b> (administradores) muestra la lista de rutinas; haga clic en una
+    para verla y cambiarla. Cada una tiene un formulario con los aparatos y los residentes de su casa, cuantos quiera.
+    Cada cambio se guarda solo. Una rutina nueva nace apagada: cuando termine, enciéndala con el interruptor al lado del
+    nombre. Las rutinas que usted activa (como Dormir) aparecen en Dispositivos; en ellas, el interruptor pone o saca la
+    rutina de allí.</p>
+  <p><b>Rutina nueva</b> arma una desde cero con los aparatos de su casa, separados por ambiente: <i>cuándo</i> empieza
+    (horario, sol, un aparato que cambia, alguien que llega o sale), <i>solo si</i> (días, horario, quién está en casa)
+    y <i>qué hacer</i> (controlar aparatos, avisar, preguntar, esperar). En <i>Avisar</i> y en toda rutina que manda
+    mensajes, elija quién los recibe: residentes, perfiles o todos (sin elegir, van los administradores). El mensaje
+    llega por el Telegram de cada uno y al celular, por la app. <i>Preguntar antes de seguir</i> hace que la casa
+    pregunte (por ejemplo, "La puerta quedó sin llave. ¿Cerrar?"), con Sí y No en los celulares y en el Telegram de quien
+    responde; vale la primera respuesta, y los pasos de abajo solo suceden con el Sí. Sin respuesta en el tiempo elegido,
+    la rutina se detiene allí. Por seguridad, una rutina cierra con llave, pero nunca abre una puerta ni un portón. Con
+    un arenero en la casa, aparece también la rutina que avisa cuando queda demasiado tiempo sin uso; con un comedero,
+    las que avisan cuando no suelta la comida de un horario o pasa demasiado tiempo sin servir.</p>
+  <p><b>Quién está en casa</b> puede ser por <b>perfil</b>, por <b>residente</b> o los dos juntos: nadie del perfil
+    Residente en casa; alguien del perfil en casa, pero Ana salió; nadie del perfil y Rui en casa. Cuando la rutina junta
+    a quien salió con quien se quedó, empieza en la salida y verifica a los demás en ese momento. El perfil sigue a los
+    residentes: quien cambia de perfil en Residentes cambia también en las rutinas. En las rutinas listas, el campo
+    Residentes también acepta perfiles, y el interruptor <b>Todos</b> marca a todo el mundo, incluso a quien se registre
+    después. Quien no tiene celular registrado no cuenta como fuera.</p>
+  <p>Cada casa elige sus aparatos: nada viene elegido en la instalación. Si un aparato sale de la casa, la rutina que lo
+    usaba aparece como <i>Revisar</i>, y dentro de ella Solar muestra cuál fue.</p>
+  <p>Las rutinas de presencia dependen del celular de cada residente registrado en Residentes. En <i>Señal de vida del
+    escaneo</i>, elija <b>Escaneo de la red</b>: si el escaneo se detiene, la casa no se apaga creyendo que todos
+    salieron.</p>
+  <p>En las rutinas listas, los aparatos quedan en tres columnas: <i>Mantener como está</i>, <i>Apagar</i> y
+    <i>Encender</i> (en Salí de casa, solo si ya es de noche). Arrastre la tarjeta o use sus botones. Un aparato nuevo en
+    la casa empieza siempre en Mantener como está. En sus rutinas, el mismo tablero es el paso <i>Apagar y encender
+    varios</i>.</p>
+  <p>Horarios y tiempos son barras. La del horario tiene dos puntas: si la segunda queda antes de la primera, cruza la
+    medianoche (de 22:00 a 06:00). El <i>Tiempo fuera antes de actuar</i> no baja de 2 minutos, porque el celular que
+    dormita en el Wi-Fi parece alguien saliendo.</p>
+  <p><b>Visita</b> es un perfil como los demás: enciéndalo en el campo Residentes para que una visita en casa cuente como
+    alguien en casa (por ejemplo, para no apagar las luces con ella allí). Vale también para la visita registrada por el
+    bot (<code>/visita</code>), mientras esté en el plazo. Apagado, la rutina no mira las visitas.</p>
+  <table>
+    <tr><th>Rutina</th><th>Qué hace</th></tr>
+    <tr><td>Salí de casa: apagar las luces</td><td>Salió el último residente: apaga las luces; de noche, deja las de "casa habitada" al mínimo.</td></tr>
+    <tr><td>Llegué a casa de noche: encender</td><td>Llegó el primer residente: enciende las luces elegidas.</td></tr>
+    <tr><td>Casa vacía: luces encendidas de noche</td><td>Nadie en casa: enciende al atardecer y apaga al amanecer.</td></tr>
+    <tr><td>Anochecer: encender</td><td>Al atardecer, con alguien en casa.</td></tr>
+    <tr><td>Apagar las luces en un horario</td><td>Ej.: 1 de la mañana, menos las excepciones.</td></tr>
+    <tr><td>Dormir (script)</td><td>Apaga todo, apaga la TV y deja la lámpara de noche encendida unos minutos.</td></tr>
+  </table>
+  <p>Las rutinas listas se crean en la central de la casa con nombres en portugués; se pueden renombrar.</p>
+
+  <h2 id="raspberry">Raspberry Pi</h2>
+  <ol>
+    <li>Instale Raspberry Pi OS (64 bits) con SSH encendido.</li>
+    <li>En su computadora, autorice la clave SSH: <code>ssh-copy-id pi@&lt;ip-de-la-raspberry&gt;</code> (Solar no pide contraseña).</li>
+    <li>En la Raspberry, instale Docker: <code>curl -fsSL https://get.docker.com | sudo sh &amp;&amp; sudo usermod -aG docker $USER</code>.</li>
+    <li>En Solar, elija <i>Otro aparato en la red</i> con la IP y el usuario.</li>
+  </ol>
+  <div class="nota">Como la casa vive dentro de Solar, cerrar Solar en su computadora también apaga la casa en la
+    Raspberry. Para que la casa quede encendida todo el día, Solar va a correr en la propia Raspberry (en el roadmap).</div>
+  <div class="nota">Reserve en el router una IP fija para la Raspberry. Las cámaras con video H.265 pesan en la Raspberry 4; la 5 puede con ellas.</div>
+
+  <h2 id="atualizacao">Actualización</h2>
+  <p>Solar se actualiza solo por los Releases: descarga la versión nueva, avisa e instala al reiniciar. Al volver,
+    actualiza la casa (contenedores y el paquete de Solar en Home Assistant). Las automatizaciones, los scripts y el
+    <code>configuration.yaml</code> de la casa no se tocan.</p>
+  <h3>Reparar, instalar desde cero o desinstalar (Windows)</h3>
+  <p>Si Solar está abierto, el instalador pregunta: <b>Reintentar</b> (después de cerrarlo), <b>Cerrar y continuar</b>
+    (el instalador le pide a Solar que cierre, para que la casa se apague bien, y lo fuerza si no cierra en 30 segundos)
+    o <b>Cancelar</b>. Con Solar ya instalado, ofrece:</p>
+  <ul>
+    <li><b>Reparar</b>: reinstala el programa y vuelve a aplicar la casa, manteniendo Home Assistant, los residentes y las claves.</li>
+    <li><b>Instalar desde cero</b>: borra toda la casa (Home Assistant, residentes, secretos y claves) y vuelve al primer
+      paso. Pide confirmación, porque no se puede deshacer.</li>
+    <li><b>Desinstalar todo</b>: saca Solar de la computadora y borra la casa y todos los datos. También pide confirmación.</li>
+  </ul>
+  <p>Desinstalar por Windows (Configuración &gt; Aplicaciones) pregunta si borra la casa también o si saca solo el
+    programa, dejando la casa y los datos para una instalación futura.</p>
+
+  <h2 id="problemas">Problemas comunes</h2>
+  <table>
+    <tr><th>Síntoma</th><th>Qué hacer</th></tr>
+    <tr><td>"Docker detenido"</td><td>Linux: salga y vuelva a entrar al sistema (grupo docker). Mac: abra Docker Desktop.</td></tr>
+    <tr><td>Puerto 8123 ocupado</td><td>Ya existe un Home Assistant en el aparato: elija otro puerto en <i>Avanzado</i>.</td></tr>
+    <tr><td>Home Assistant no responde</td><td>Pestaña Estado &gt; homeassistant &gt; Registro. El primer arranque tarda unos minutos.</td></tr>
+    <tr><td>La Raspberry no conecta</td><td>Verifique la IP y ejecute <code>ssh-copy-id</code> de nuevo.</td></tr>
+  </table>
+
+  <h2 id="roadmap">Roadmap</h2>
+  <p>El roadmap completo, con lo hecho y lo que viene, se mantiene en portugués: vea <a href="pt.html#roadmap">el
+    Roadmap en la documentación en portugués</a>.</p>
+</main>
+</body>
+</html>

@@ -8,6 +8,7 @@
 // O cadastro fica em /dados/visitas.json (só a assistente lê: tem os códigos dos links).
 import crypto from 'node:crypto';
 import { lerDados, gravarDados, ha, registrar } from './casa.mjs';
+import { t } from './traduzir.mjs';
 
 const ARQUIVO = 'visitas.json';
 const DIA_MS = 864e5;
@@ -44,7 +45,7 @@ export function lerCadastro(tipo, texto, agora = Date.now()) {
       const hoje = new Date(agora);
       const [dia, mes] = [Number(data[1]), Number(data[2])];
       let d = new Date(hoje.getFullYear(), mes - 1, dia, 23, 59);
-      if (d.getMonth() !== mes - 1 || d.getDate() !== dia) return { erro: 'Essa data não existe.' };
+      if (d.getMonth() !== mes - 1 || d.getDate() !== dia) return { erro: t('Essa data não existe.') };
       if (d.getTime() < noDia(agora, 0, 0, 0)) d = new Date(hoje.getFullYear() + 1, mes - 1, dia, 23, 59); // 05/01 em dezembro
       resto = resto.slice(0, data.index).trim();
       ate = d.getTime();
@@ -55,7 +56,7 @@ export function lerCadastro(tipo, texto, agora = Date.now()) {
       resto = resto.slice(0, amanha.index).trim();
       ate = noDia(agora, 1);
     } else return { erro: 'Até quando? Por exemplo: /hospede Ana até 22/12 (ou "3 dias", "amanhã").' };
-    if (ate - agora > 61 * DIA_MS) return { erro: 'Hóspede fica no máximo 60 dias.' };
+    if (ate - agora > 61 * DIA_MS) return { erro: t('Hóspede fica no máximo 60 dias.') };
   }
   const nome = resto.replace(/^at[ée]$/i, '').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (!nome) return { erro: tipo === 'visita' ? 'Quem? Por exemplo: /visita Ana (ou /visita Ana até 18h).' : 'Quem? Por exemplo: /hospede Ana até 22/12.' };
@@ -66,8 +67,8 @@ export function lerCadastro(tipo, texto, agora = Date.now()) {
 export function prazo(ate, agora = Date.now()) {
   const d = new Date(ate);
   const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}`;
-  if (ate <= noDia(agora, 0)) return `hoje às ${hora}`;
-  if (ate <= noDia(agora, 1)) return d.getHours() === 23 && d.getMinutes() === 59 ? 'amanhã' : `amanhã às ${hora}`;
+  if (ate <= noDia(agora, 0)) return t('hoje às {hora}', { hora });
+  if (ate <= noDia(agora, 1)) return d.getHours() === 23 && d.getMinutes() === 59 ? t('amanhã') : t('amanhã às {hora}', { hora });
   return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}`;
 }
 

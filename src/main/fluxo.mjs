@@ -7,6 +7,7 @@ import * as pilha from './pilha.mjs';
 import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } from './ha.mjs';
 import { lerMoradores, salvarMoradores, primeiroMorador, mesclar, moradoresParaTela, sincronizarPessoas, conferir, tirarDoHa, cortarTelegram, CHAVES_PESSOAIS, CAMPOS_PESSOAIS } from './moradores.mjs';
 import { lerPermissoes, salvarPermissoes, perfisDaCasa } from './permissoes.mjs';
+import { t } from './traduzir.mjs';
 
 // Os grupos e os rastreadores dos moradores mudaram: a central relê sem reiniciar.
 async function relerPessoas(url, token) {
@@ -47,7 +48,7 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
   etapa('esperar', 'andando');
   log('Esperando o Home Assistant ficar pronto');
   const url = await acharUrl(dados.destino, { minutos: 10, log });
-  if (!url) throw new Error('O Home Assistant não respondeu em 10 minutos. Veja em Status > Registro.');
+  if (!url) throw new Error(t('O Home Assistant não respondeu em 10 minutos. Veja em Status > Registro.'));
   log(`\nHome Assistant no ar em ${url}.\n`);
   salvarConfig({ haUrl: url });
   etapa('esperar', 'feito');
@@ -85,56 +86,56 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
 // "limpar": segredos que a pessoa esvaziou de propósito (como apagar a última agenda).
 export async function salvarMeuPerfil(eu, valores, { limpar = [] } = {}) {
   const permitidas = ['nome', ...CAMPOS_PESSOAIS.map((c) => c.chave)];
-  const t = { id: eu.id, ...Object.fromEntries(Object.entries(valores || {}).filter(([k]) => permitidas.includes(k)).map(([k, v]) => [k, String(v ?? '')])) };
-  t.limpar = limpar.filter((k) => permitidas.includes(k));
-  if (!('nome' in t)) t.nome = eu.nome;
-  const r = await salvarMoradoresCasa([t], { eu: eu.id, euUserId: eu.ha_user_id || 'sem-login' });
-  return r.ok ? { ok: true, mensagem: r.mensagem.replace(/^Moradores salvos/, 'Perfil salvo') } : r;
+  const item = { id: eu.id, ...Object.fromEntries(Object.entries(valores || {}).filter(([k]) => permitidas.includes(k)).map(([k, v]) => [k, String(v ?? '')])) };
+  item.limpar = limpar.filter((k) => permitidas.includes(k));
+  if (!('nome' in item)) item.nome = eu.nome;
+  const r = await salvarMoradoresCasa([item], { eu: eu.id, euUserId: eu.ha_user_id || 'sem-login' });
+  return r.ok ? { ok: true, mensagem: t('Perfil salvo{aviso}.', { aviso: r.aviso || '' }) } : r;
 }
 
 export async function salvarMoradoresCasa(daTela, { eu = '', remover = [], euUserId } = {}) {
   const c = lerConfig();
-  if (daTela.some((m) => !String(m.nome || '').trim())) return { ok: false, mensagem: 'Todo morador precisa de um nome.' };
+  if (daTela.some((m) => !String(m.nome || '').trim())) return { ok: false, mensagem: t('Todo morador precisa de um nome.') };
   const permissoes = await lerPermissoes(c.destino);
   const perfis = perfisDaCasa(permissoes);
   const antigos = await lerMoradores(c.destino);
   const saem = antigos.filter((a) => remover.includes(a.id));
-  let moradores = mesclar(antigos, daTela.filter((t) => !remover.includes(t.id)), euUserId ?? c.haDonoId, perfis);
+  let moradores = mesclar(antigos, daTela.filter((item) => !remover.includes(item.id)), euUserId ?? c.haDonoId, perfis);
   moradores = [...moradores, ...antigos.filter((a) => !saem.includes(a) && !moradores.some((m) => m.id === a.id))];
-  if (saem.some((m) => c.haDonoId && m.ha_user_id === c.haDonoId)) return { ok: false, mensagem: 'Quem instalou a casa não sai da lista.' };
-  if (eu && saem.some((m) => m.id === eu)) return { ok: false, mensagem: 'Você não pode tirar a si mesmo da casa: peça a outro administrador.' };
+  if (saem.some((m) => c.haDonoId && m.ha_user_id === c.haDonoId)) return { ok: false, mensagem: t('Quem instalou a casa não sai da lista.') };
+  if (eu && saem.some((m) => m.id === eu)) return { ok: false, mensagem: t('Você não pode tirar a si mesmo da casa: peça a outro administrador.') };
   const problema = conferir(moradores);
   if (problema) return { ok: false, mensagem: problema };
   let aviso = '';
-  let t = null;
+  let item = null;
   const { refresh_token } = lerSegredos();
   if (refresh_token && c.haUrl) {
     try {
       const r = await renovarCasa(c, refresh_token);
       if (r.clientId !== c.haClientId) salvarConfig({ haClientId: r.clientId });
-      t = r.tokens;
-      moradores = await comWebSocket(c.haUrl, t.access_token, async (ws) => {
+      item = r.tokens;
+      moradores = await comWebSocket(c.haUrl, item.access_token, async (ws) => {
         const lista = await sincronizarPessoas(ws, moradores, { donoUserId: c.haDonoId, perfis });
         const falhas = await tirarDoHa(ws, saem, c.haDonoId);
-        if (falhas.length) aviso = ` (não deu para apagar o login de ${falhas.join('; ')})`;
+        if (falhas.length) aviso = t(' (não deu para apagar o login de {nomes})', { nomes: falhas.join('; ') });
         return lista;
       });
     } catch (e) {
-      aviso = ` (não deu para ${saem.length ? 'tirar da central quem saiu nem ' : ''}criar as Pessoas no HA: ${e.message})`;
+      aviso = saem.length ? t(' (não deu para tirar da central quem saiu nem criar as Pessoas no HA: {erro})', { erro: e.message }) : t(' (não deu para criar as Pessoas no HA: {erro})', { erro: e.message });
     }
   } else {
-    aviso = ' (crie as Pessoas no HA em Configurações > Pessoas)';
+    aviso = t(' (crie as Pessoas no HA em Configurações > Pessoas)');
   }
   await salvarMoradores(c.destino, moradores);
   if (saem.length) {
-    await cortarTelegram(c.destino, saem, moradores).catch((e) => (aviso += ` (Telegram: ${e.message})`));
+    await cortarTelegram(c.destino, saem, moradores).catch((e) => (aviso += t(' (Telegram: {erro})', { erro: e.message })));
     if (saem.some((m) => permissoes.moradores?.[m.id])) {
       const p = { ...permissoes, moradores: { ...permissoes.moradores } };
       for (const m of saem) delete p.moradores[m.id];
       await salvarPermissoes(c.destino, p, moradores).catch(() => {});
     }
   }
-  if (t) await relerPessoas(c.haUrl, t.access_token);
+  if (item) await relerPessoas(c.haUrl, item.access_token);
   await pilha.reiniciarMordomo(c.destino).catch(() => {});
-  return { ok: true, mensagem: `Moradores salvos${aviso}.`, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfis) };
+  return { ok: true, mensagem: t('Moradores salvos{aviso}.', { aviso }), aviso, ...moradoresParaTela(await lerMoradores(c.destino), c.haDonoId, perfis) };
 }

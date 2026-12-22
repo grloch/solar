@@ -106,10 +106,10 @@ export function criarFeriados({ pasta, buscar = fetch }) {
   return {
     // A busca de Meu perfil: as cidades que começam com o texto primeiro, depois as que o contêm.
     async buscar(texto) {
-      const t = semAcento(texto).trim();
-      if (t.length < 2) return [];
+      const texto2 = semAcento(texto).trim();
+      if (texto2.length < 2) return [];
       const lista = (await municipios()) || [];
-      const [busca, uf] = t.split(/\s*[,-]\s*|\s+(?=[a-z]{2}$)/);
+      const [busca, uf] = texto2.split(/\s*[,-]\s*|\s+(?=[a-z]{2}$)/);
       const casa = lista.filter(([, nome, sigla]) => semAcento(nome).includes(busca) && (!uf || sigla.toLowerCase() === uf));
       const comeca = (n) => (semAcento(n).startsWith(busca) ? 0 : 1);
       return casa

@@ -4,15 +4,16 @@ import { useEffect, useState } from 'react';
 import { Carregando } from '../comum';
 import { chamar, limparErro, type Resposta } from '../solar';
 import { PERIODOS, barras, barrasPote, numero, plural, rotuloDaBarra, tituloDaBarra, type Barra, type DadosPote, type DadosUso, type Unidade } from './uso';
+import { t, LOCAL } from '../idioma';
 
-const POR: Record<Unidade, string> = { day: 'dia', week: 'semana', month: 'mês' };
-const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const POR: Record<Unidade, string> = { day: 'dia', week: 'semana', month: t('mês') };
+const hora = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 
 type Dados = DadosUso | DadosPote;
 const ehPote = (d: Dados): d is DadosPote => 'somas' in d;
 const NOMES = {
-  banheiro: { valor: ['visita', 'visitas'], extra: ['limpeza', 'limpezas'], titulo: 'Visitas', aparelho: 'deste banheiro' },
-  pote: { valor: ['refeição', 'refeições'], extra: ['porção', 'porções'], titulo: 'Refeições', aparelho: 'deste pote' },
+  banheiro: { valor: [t('visita'), t('visitas')], extra: [t('limpeza'), t('limpezas')], titulo: t('Visitas'), aparelho: t('deste banheiro') },
+  pote: { valor: [t('refeição'), t('refeições')], extra: [t('porção'), t('porções')], titulo: t('Refeições'), aparelho: t('deste pote') },
 };
 
 // estado: mudou, lê de novo. aoLer: o que a central contou, para o resumo da página.
@@ -28,7 +29,7 @@ export default function UsoPet<T extends Dados>({ id, estado, aoLer }: { id: str
       chamar<Resposta & T>('casa:pet-uso', id).then(
         (r) => {
           if (saiu) return;
-          setErro(r.ok ? '' : r.mensagem || 'Sem resposta da casa.');
+          setErro(r.ok ? '' : r.mensagem || t('Sem resposta da casa.'));
           if (!r.ok) return;
           setLido(r);
           aoLer(r);
@@ -36,25 +37,25 @@ export default function UsoPet<T extends Dados>({ id, estado, aoLer }: { id: str
         (e) => void (saiu || setErro(limparErro(e))),
       );
     buscar();
-    const t = setInterval(buscar, 60e3);
+    const relogio = setInterval(buscar, 60e3);
     return () => {
       saiu = true;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, [id, estado, aoLer]);
 
   const topo = (
     <div className="uso-topo">
-      <h3>Uso</h3>
-      <div className="agrupar" role="group" aria-label="Período">{PERIODOS.map((p) => <button key={p.id} data-periodo={p.id} aria-pressed={p === periodo} className={p === periodo ? 'ativo' : ''} onClick={() => { setPeriodo(p); escolher(null); }}>{p.nome}</button>)}</div>
+      <h3>{t('Uso')}</h3>
+      <div className="agrupar" role="group" aria-label={t('Período')}>{PERIODOS.map((p) => <button key={p.id} data-periodo={p.id} aria-pressed={p === periodo} className={p === periodo ? 'ativo' : ''} onClick={() => { setPeriodo(p); escolher(null); }}>{p.nome}</button>)}</div>
     </div>
   );
-  const cartao = (miolo: React.ReactNode, comTopo = true) => <section id="pet-uso" className="perfil-cartao">{comTopo ? topo : <h3>Uso</h3>}{miolo}</section>;
-  if (erro) return cartao(<p className="sub">Não deu para ler o uso: {erro}</p>);
+  const cartao = (miolo: React.ReactNode, comTopo = true) => <section id="pet-uso" className="perfil-cartao">{comTopo ? topo : <h3>{t('Uso')}</h3>}{miolo}</section>;
+  if (erro) return cartao(<p className="sub">{t('Não deu para ler o uso: {erro}', { erro })}</p>);
   if (!lido) return cartao(<Carregando />);
   const pote = ehPote(lido);
   const nomes = NOMES[pote ? 'pote' : 'banheiro'];
-  if (!lido.registrando) return cartao(<p className="sub">A casa ainda não registra o uso {nomes.aparelho}. O registro começa alguns minutos depois de a casa ser atualizada, e o gráfico aparece aqui.</p>, false);
+  if (!lido.registrando) return cartao(<p className="sub">{t('A casa ainda não registra o uso {aparelho}. O registro começa alguns minutos depois de a casa ser atualizada, e o gráfico aparece aqui.', { aparelho: nomes.aparelho })}</p>, false);
 
   const r = pote ? barrasPote(lido, unidade, n) : barras(lido, unidade, n);
   const atual = r.barras[n - 1];
@@ -65,15 +66,23 @@ export default function UsoPet<T extends Dados>({ id, estado, aoLer }: { id: str
   const variacao = r.mediaAntes ? Math.round(((r.media - r.mediaAntes) / r.mediaAntes) * 100) : null;
   const visitas = (x: number) => plural(x, nomes.valor[0], nomes.valor[1]);
   // Refeições trazidas de antes do Solar não têm as porções.
-  const segundo = (x: Barra) => (pote && x.valor && !x.extra ? 'porções sem registro' : plural(x.extra, nomes.extra[0], nomes.extra[1]));
-  const problemas = (x: Barra) => (x.alarmes ? `, ${plural(x.alarmes, 'problema', 'problemas')}` : '');
+  const segundo = (x: Barra) => (pote && x.valor && !x.extra ? t('porções sem registro') : plural(x.extra, nomes.extra[0], nomes.extra[1]));
+  const problemas = (x: Barra) => (x.alarmes ? `, ${plural(x.alarmes, t('problema'), t('problemas'))}` : '');
   return cartao(
     <>
       <p>
-        {tituloDaBarra(atual, unidade, true)}: {visitas(atual.valor)}. Média de {numero(r.media)} por {POR[unidade]}
-        {r.mediaAntes === null ? '.' : `, ${variacao === null ? `contra ${numero(r.mediaAntes)} no` : variacao === 0 ? 'igual à do' : `${Math.abs(variacao)}% ${variacao > 0 ? 'a mais' : 'a menos'} que no`} período anterior (linha tracejada).`}
+        {tituloDaBarra(atual, unidade, true)}: {visitas(atual.valor)}. {t('Média de {media} por {unidade}', { media: numero(r.media), unidade: POR[unidade] })}
+        {r.mediaAntes === null
+          ? '.'
+          : variacao === null
+            ? t(', contra {numero} no período anterior (linha tracejada).', { numero: numero(r.mediaAntes) })
+            : variacao === 0
+              ? t(', igual à do período anterior (linha tracejada).')
+              : variacao > 0
+                ? t(', {p}% a mais que no período anterior (linha tracejada).', { p: Math.abs(variacao) })
+                : t(', {p}% a menos que no período anterior (linha tracejada).', { p: Math.abs(variacao) })}
       </p>
-      <div className="uso-grafico" role="group" aria-label={`${nomes.titulo} por ${POR[unidade]}, ${periodo.nome}`}>
+      <div className="uso-grafico" role="group" aria-label={t('{titulo} por {v}, {nome}', { titulo: nomes.titulo, v: POR[unidade], nome: periodo.nome })}>
         <div className="uso-eixo" aria-hidden="true">{marcas.map((m) => <span key={m} style={{ bottom: `${(m / max) * 100}%` }}>{m}</span>)}</div>
         <div className="uso-area">
           {marcas.map((m) => <div key={m} className="uso-linha" style={{ bottom: `${(m / max) * 100}%` }} />)}
@@ -93,13 +102,13 @@ export default function UsoPet<T extends Dados>({ id, estado, aoLer }: { id: str
         <div className="uso-rotulos" aria-hidden="true">{r.barras.map((x, k) => <span key={x.inicio.getTime()}>{rotuloDaBarra(x, k, n, unidade)}</span>)}</div>
       </div>
       <div className="uso-detalhe">
-        <b>{tituloDaBarra(b, unidade, b === atual)}</b> · {visitas(b.valor)} · {segundo(b)}{b.alarmes > 0 && <> · <span className="aviso">{plural(b.alarmes, 'problema na entrega', 'problemas na entrega')}</span></>}
+        <b>{tituloDaBarra(b, unidade, b === atual)}</b> · {visitas(b.valor)} · {segundo(b)}{b.alarmes > 0 && <> · <span className="aviso">{plural(b.alarmes, t('problema na entrega'), t('problemas na entrega'))}</span></>}
         {b.eventos?.length ? <ul className="uso-eventos">{b.eventos.map((e) => <li key={`${e.em}${e.texto}`} className={e.alarme ? 'aviso' : ''}><time>{hora(e.em)}</time><span>{e.texto}</span></li>)}</ul>
-          : <p className="sub">{b.eventos ? 'Nada registrado.' : unidade === 'day' ? 'Os horários ficam guardados por 10 dias; depois, só os totais.' : 'Para ver os horários, escolha 7 ou 30 dias.'}</p>}
+          : <p className="sub">{b.eventos ? t('Nada registrado.') : unidade === 'day' ? t('Os horários ficam guardados por 10 dias; depois, só os totais.') : t('Para ver os horários, escolha 7 ou 30 dias.')}</p>}
       </div>
       <details>
-        <summary>Ver em tabela</summary>
-        <table className="tabela"><thead><tr><th>Período</th><th>{nomes.titulo}</th><th>{pote ? 'Porções' : 'Limpezas'}</th>{pote && <th>Problemas</th>}</tr></thead><tbody>{[...r.barras].reverse().map((x) => <tr key={x.inicio.getTime()}><td>{tituloDaBarra(x, unidade, x === atual)}</td><td>{x.valor}</td><td>{x.extra}</td>{pote && <td>{x.alarmes}</td>}</tr>)}</tbody></table>
+        <summary>{t('Ver em tabela')}</summary>
+        <table className="tabela"><thead><tr><th>{t('Período')}</th><th>{nomes.titulo}</th><th>{pote ? t('Porções') : t('Limpezas')}</th>{pote && <th>{t('Problemas')}</th>}</tr></thead><tbody>{[...r.barras].reverse().map((x) => <tr key={x.inicio.getTime()}><td>{tituloDaBarra(x, unidade, x === atual)}</td><td>{x.valor}</td><td>{x.extra}</td>{pote && <td>{x.alarmes}</td>}</tr>)}</tbody></table>
       </details>
     </>,
   );

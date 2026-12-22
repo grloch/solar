@@ -93,8 +93,9 @@ public class Vigia extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        T.iniciar(this);
         criarCanais(this);
-        Notification fixa = fixa("Procurando a casa...");
+        Notification fixa = fixa(T.t("Procurando a casa..."));
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_FIXA, fixa, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
         else startForeground(ID_FIXA, fixa);
     }
@@ -236,7 +237,7 @@ public class Vigia extends Service {
             int codigo = con.getResponseCode();
             if (codigo != 200) return codigo;
             conectado = true;
-            atualizarFixa("Conectado à casa");
+            atualizarFixa(T.t("Conectado à casa"));
             BufferedReader ler = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
             String evento = "";
             StringBuilder dados = new StringBuilder();
@@ -259,7 +260,7 @@ public class Vigia extends Service {
             if (con != null) con.disconnect();
             if (conectado) {
                 conectado = false;
-                if (vivo) atualizarFixa("Procurando a casa...");
+                if (vivo) atualizarFixa(T.t("Procurando a casa..."));
             }
         }
     }
@@ -318,11 +319,11 @@ public class Vigia extends Service {
 
     static void criarCanais(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
-        NotificationChannel fixo = new NotificationChannel(CANAL_FIXO, "Conexão com a casa", NotificationManager.IMPORTANCE_MIN);
-        fixo.setDescription("Fica enquanto o app ouve os avisos da casa. Pode esconder nas configurações do Android.");
+        NotificationChannel fixo = new NotificationChannel(CANAL_FIXO, T.t("Conexão com a casa"), NotificationManager.IMPORTANCE_MIN);
+        fixo.setDescription(T.t("Fica enquanto o app ouve os avisos da casa. Pode esconder nas configurações do Android."));
         fixo.setShowBadge(false);
-        NotificationChannel avisos = new NotificationChannel(CANAL_AVISOS, "Avisos e perguntas da casa", NotificationManager.IMPORTANCE_HIGH);
-        avisos.setDescription("Os avisos e as perguntas da casa, com os botões para responder.");
+        NotificationChannel avisos = new NotificationChannel(CANAL_AVISOS, T.t("Avisos e perguntas da casa"), NotificationManager.IMPORTANCE_HIGH);
+        avisos.setDescription(T.t("Os avisos e as perguntas da casa, com os botões para responder."));
         gerente(c).createNotificationChannel(fixo);
         gerente(c).createNotificationChannel(avisos);
     }
@@ -364,16 +365,34 @@ public class Vigia extends Service {
         return id == ID_FIXA ? id + 1 : id;
     }
 
+    // O texto do aviso no idioma do app: as rotinas da casa mandam também o modelo e os valores; sem eles, o texto
+    // como veio (traduzido se for uma frase do dicionário).
+    static String textoDe(JSONObject d) {
+        String modelo = d.optString("modelo");
+        if (modelo.isEmpty()) return T.pronto(d.optString("texto"));
+        JSONObject valores = d.optJSONObject("valores");
+        String s = T.t(modelo);
+        if (valores != null) {
+            java.util.Iterator<String> chaves = valores.keys();
+            while (chaves.hasNext()) {
+                String k = chaves.next();
+                s = s.replace("{" + k + "}", T.pronto(valores.optString(k).trim()));
+            }
+        }
+        return s;
+    }
+
     // O aviso (ou a pergunta, com um botão para cada opção) numa notificação.
     @SuppressWarnings("deprecation")
     static void mostrarAviso(Context c, JSONObject d) {
         String chave = d.optString("chave");
-        String titulo = d.optString("titulo");
-        String texto = d.optString("texto");
+        T.iniciar(c);
+        String titulo = T.pronto(d.optString("titulo"));
+        String texto = textoDe(d);
         if (chave.isEmpty() || texto.isEmpty()) return;
         Notification.Builder n = construtor(c, CANAL_AVISOS)
                 .setSmallIcon(R.drawable.notificacao)
-                .setContentTitle(titulo.isEmpty() ? (d.optString("tipo").equals("pergunta") ? "Pergunta da casa" : "Aviso da casa") : titulo)
+                .setContentTitle(titulo.isEmpty() ? (d.optString("tipo").equals("pergunta") ? T.t("Pergunta da casa") : T.t("Aviso da casa")) : titulo)
                 .setContentText(texto)
                 .setStyle(new Notification.BigTextStyle().bigText(texto))
                 .setContentIntent(abrirApp(c))
@@ -392,10 +411,10 @@ public class Vigia extends Service {
                 r.putExtra("chave", chave);
                 r.putExtra("id", d.optString("id"));
                 r.putExtra("valor", o.optString("valor"));
-                r.putExtra("rotulo", o.optString("rotulo"));
+                r.putExtra("rotulo", T.pronto(o.optString("rotulo")));
                 r.putExtra("titulo", titulo);
                 PendingIntent p = PendingIntent.getBroadcast(c, (chave + ":" + i).hashCode(), r, PendingIntent.FLAG_UPDATE_CURRENT | imutavel());
-                n.addAction(new Notification.Action.Builder(0, o.optString("rotulo"), p).build());
+                n.addAction(new Notification.Action.Builder(0, T.pronto(o.optString("rotulo")), p).build());
             }
         }
         gerente(c).notify(idDe(chave), n.build());
@@ -406,7 +425,7 @@ public class Vigia extends Service {
     static void mostrarResultado(Context c, String chave, String titulo, String texto) {
         Notification.Builder n = construtor(c, CANAL_AVISOS)
                 .setSmallIcon(R.drawable.notificacao)
-                .setContentTitle(titulo.isEmpty() ? "Pergunta da casa" : titulo)
+                .setContentTitle(titulo.isEmpty() ? T.t("Pergunta da casa") : titulo)
                 .setContentText(texto)
                 .setContentIntent(abrirApp(c))
                 .setAutoCancel(true)

@@ -2,6 +2,7 @@
 // Raspberry Pi na rede). Tudo vira um comando de bash no destino, para o resto do programa não
 // precisar saber qual é.
 import { spawn } from 'node:child_process';
+import { t } from './traduzir.mjs';
 
 // Aspas simples seguras para o bash.
 export const aspas = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -23,7 +24,7 @@ function comando(destino, script) {
 // Roda um script no destino. aoSair(linha) recebe a saída aos poucos (para o registro da instalação).
 export function rodar(destino, script, { entrada, aoSair, tempo = 0 } = {}) {
   // Casa de outro aparelho da rede (rede.mjs): este Solar só a usa, nunca mexe nos contêineres nem nos arquivos.
-  if (destino?.tipo === 'rede') return Promise.resolve({ codigo: -1, saida: '', erro: 'A casa roda em outro aparelho. Isso se faz no Solar que cuida dela.' });
+  if (destino?.tipo === 'rede') return Promise.resolve({ codigo: -1, saida: '', erro: t('A casa roda em outro aparelho. Isso se faz no Solar que cuida dela.') });
   const [cmd, args] = comando(destino, script);
   return new Promise((resolve) => {
     let saida = '';
@@ -37,8 +38,8 @@ export function rodar(destino, script, { entrada, aoSair, tempo = 0 } = {}) {
     const timer = tempo ? setTimeout(() => proc.kill(), tempo) : null;
     // O wsl.exe escreve em UTF-16 quando ele mesmo dá erro; o bash do outro lado, em UTF-8.
     const texto = (b) => (b.length > 1 && b[1] === 0 ? b.toString('utf16le') : b.toString('utf8'));
-    proc.stdout.on('data', (b) => { const t = texto(b); saida += t; aoSair?.(t); });
-    proc.stderr.on('data', (b) => { const t = texto(b); erro += t; aoSair?.(t); });
+    proc.stdout.on('data', (b) => { const item = texto(b); saida += item; aoSair?.(item); });
+    proc.stderr.on('data', (b) => { const item = texto(b); erro += item; aoSair?.(item); });
     proc.on('error', (e) => { erro += String(e.message || e); });
     proc.on('close', (codigo) => {
       if (timer) clearTimeout(timer);
@@ -54,7 +55,7 @@ export async function escrever(destino, caminho, conteudo, { privado = false } =
   const p = `$HOME/solar/${caminho}`;
   const script = `set -e; mkdir -p "$(dirname ${p.replace(/'/g, '')})"; cat > "${p}"${privado ? `; chmod 600 "${p}"` : ''}`;
   const r = await rodar(destino, script, { entrada: conteudo });
-  if (r.codigo !== 0) throw new Error(`Não consegui gravar ${caminho}: ${r.erro || r.saida}`);
+  if (r.codigo !== 0) throw new Error(t('Não consegui gravar {caminho}: {v}', { caminho, v: r.erro || r.saida }));
 }
 
 export async function ler(destino, caminho) {

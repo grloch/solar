@@ -2,6 +2,7 @@
 // de 64 × 36, desenhada num canvas e ampliada sem suavizar. Só transições curtas disparadas por acontecimentos: entre
 // elas, nada roda (o celular fraco e o Android 5 agradecem).
 import { duracao, type Avatar, type Fantasia, type Humor, type Momento } from './humores';
+import { t } from '../idioma';
 
 const W = 64;
 const H = 36;
@@ -10,7 +11,7 @@ type Tom = 'hi' | 'claro' | 'base' | 'sombra' | 'g1' | 'g2' | 'pupila';
 type Paleta = Record<Tom, Cor>;
 const rgb = (h: string): Cor => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const paletaDe = (o: Record<Tom, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, rgb(v)])) as Paleta;
-const mix = (a: Cor, b: Cor, t: number): Cor => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const mix = (a: Cor, b: Cor, instante: number): Cor => [a[0] + (b[0] - a[0]) * instante, a[1] + (b[1] - a[1]) * instante, a[2] + (b[2] - a[2]) * instante];
 
 // A paleta, feita à mão: quatro tons por cor, dois para o brilho e a pupila. Ciano no dia a dia; âmbar (a cor do Solar)
 // só para "pede atenção"; apagado sem a casa.
@@ -143,12 +144,12 @@ const POSES: Record<Humor, Pose> = {
   pigarro: { e: { topo: 0.35 } },
 };
 
-const CURVAS: Record<string, (t: number) => number> = {
-  linear: (t) => t,
-  sai: (t) => 1 - Math.pow(1 - t, 3),
-  entra: (t) => t * t * t,
-  suave: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
-  passa: (t) => 1 + 3 * Math.pow(t - 1, 3) + 2 * Math.pow(t - 1, 2), // passa um pouco do ponto e assenta
+const CURVAS: Record<string, (instante: number) => number> = {
+  linear: (instante) => instante,
+  sai: (instante) => 1 - Math.pow(1 - instante, 3),
+  entra: (instante) => instante * instante * instante,
+  suave: (instante) => (instante < 0.5 ? 4 * instante * instante * instante : 1 - Math.pow(-2 * instante + 2, 3) / 2),
+  passa: (instante) => 1 + 3 * Math.pow(instante - 1, 3) + 2 * Math.pow(instante - 1, 2), // passa um pouco do ponto e assenta
 };
 type Curva = keyof typeof CURVAS;
 const sorteio = (a: number, b: number) => a + Math.random() * (b - a);
@@ -178,7 +179,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
   const notas: { x: number; y: number; lado: number; tipo: string }[] = [{ x: 0, y: 0, lado: 1, tipo: 'colcheia' }, { x: 0, y: 0, lado: 1, tipo: 'colcheia' }, { x: 0, y: 0, lado: 1, tipo: 'colcheia' }];
 
   // ---------- Transições (só rodam enquanto algo muda) ----------
-  type Tw = { de: number; para: number; t0: number; ms: number; curva: (t: number) => number; fim: () => void };
+  type Tw = { de: number; para: number; t0: number; ms: number; curva: (instante: number) => number; fim: () => void };
   const tweens = new Map<string, Tw>();
   let quadroPedido = 0;
   function anim(alvos: Record<string, number>, ms: number, curva: Curva = 'suave') {
@@ -206,9 +207,9 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     quadroPedido = 0;
     if (!vivo) return;
     for (const [k, tw] of [...tweens]) {
-      const t = Math.min(1, Math.max(0, (agora - tw.t0) / tw.ms));
-      P[k] = tw.de + (tw.para - tw.de) * tw.curva(t);
-      if (t >= 1) {
+      const instante = Math.min(1, Math.max(0, (agora - tw.t0) / tw.ms));
+      P[k] = tw.de + (tw.para - tw.de) * tw.curva(instante);
+      if (instante >= 1) {
         tweens.delete(k);
         tw.fim();
       }
@@ -332,9 +333,9 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     vestir();
     if (P.interrog > 0.5) glifo('?', CENTRO.d + (fantasia ? 14 : 10) + Math.round(P.ox), CENTRO.y - 15 + Math.round(P.fy + P.oy + P.pulo), AMBAR.claro);
     notas.forEach((n, s) => {
-      const t = P[`n${s}`];
-      if (!(t >= 0 && t < 1)) return;
-      glifo(n.tipo, n.x + Math.round(Math.sin(t * Math.PI * 2) * 1.5 * n.lado), n.y - Math.round(t * 10), mix(FUNDO, pal.claro, t < 0.6 ? 0.9 : 0.9 * (1 - (t - 0.6) / 0.4)));
+      const instante = P[`n${s}`];
+      if (!(instante >= 0 && instante < 1)) return;
+      glifo(n.tipo, n.x + Math.round(Math.sin(instante * Math.PI * 2) * 1.5 * n.lado), n.y - Math.round(instante * 10), mix(FUNDO, pal.claro, instante < 0.6 ? 0.9 : 0.9 * (1 - (instante - 0.6) / 0.4)));
     });
     if (P.z >= 0 && P.z < 1) glifo('z', CENTRO.d + 9 + Math.round(P.z * 3), CENTRO.y - 6 + Math.round(P.fy) - Math.round(P.z * 7), mix(FUNDO, pal.claro, 0.75 - P.z * 0.5));
     ctx.putImageData(img, 0, 0);
@@ -597,11 +598,11 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
 
   // ---------- Manias (só com ele tranquilo) ----------
   const MANIAS: { id: string; nome: string; fazer: () => Promise<unknown> }[] = [
-    { id: 'piscadela', nome: 'Piscadela', fazer: () => piscar(['d'], true) },
-    { id: 'tres', nome: 'Três piscadas', fazer: () => piscar().then(() => esperar(90)).then(() => piscar()).then(() => esperar(90)).then(() => piscar()) },
+    { id: 'piscadela', nome: t('Piscadela'), fazer: () => piscar(['d'], true) },
+    { id: 'tres', nome: t('Três piscadas'), fazer: () => piscar().then(() => esperar(90)).then(() => piscar()).then(() => esperar(90)).then(() => piscar()) },
     {
       id: 'desconfiado',
-      nome: 'Olhar desconfiado',
+      nome: t('Olhar desconfiado'),
       fazer: () =>
         anim(alvosDe('indignado'), 200, 'sai')
           .then(() => olhar(-6, 0, 700, 'suave'))
@@ -612,7 +613,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     },
     {
       id: 'revira',
-      nome: 'Revira os olhos',
+      nome: t('Revira os olhos'),
       fazer: () =>
         olhar(-5, -1, 160, 'sai')
           .then(() => olhar(-3, -4, 120, 'linear'))
@@ -623,7 +624,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     },
     {
       id: 'vesgo',
-      nome: 'Vesgo',
+      nome: t('Vesgo'),
       fazer: () =>
         anim({ 'e.dx': 3, 'd.dx': -3 }, 200, 'sai')
           .then(() => esperar(700))
@@ -632,7 +633,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     },
     {
       id: 'persegue',
-      nome: 'Persegue algo invisível',
+      nome: t('Persegue algo invisível'),
       fazer: () =>
         olhar(-8, -2, 160)
           .then(() => esperar(200))
@@ -644,7 +645,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     },
     {
       id: 'mosca',
-      nome: 'Caça uma mosca',
+      nome: t('Caça uma mosca'),
       fazer: () =>
         anim(alvosDe('curioso'), 200)
           .then(() => olhar(-6, -3, 900, 'suave'))
@@ -654,7 +655,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
           .then(() => piscar())
           .then(() => olhar(0, 0, 300, 'suave')),
     },
-    { id: 'boceja', nome: 'Boceja', fazer: () => (comportar('bocejo', geracao), esperar(1700)) },
+    { id: 'boceja', nome: t('Boceja'), fazer: () => (comportar('bocejo', geracao), esperar(1700)) },
   ];
 
   // ---------- Música (a dança, com as notas) e robô (o olhar acompanha) ----------
@@ -801,7 +802,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
       else void olhar(0, 0, 300, 'suave');
     },
     lento: (sim) => void (LENTO = sim ? 4 : 1),
-    opcoes: [{ id: 'pupila', nome: 'Pupila' }],
+    opcoes: [{ id: 'pupila', nome: t('Pupila') }],
     opcao(id, sim) {
       if (id === 'pupila') pupila = sim;
       desenhar();

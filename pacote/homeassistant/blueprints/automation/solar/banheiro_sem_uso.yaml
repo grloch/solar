@@ -65,3 +65,10 @@ actions:
         O gato não usa o banheiro há {{ ((as_timestamp(now()) - ultima) / 3600) | int }} h.
         {{ 'O banheiro está sem conexão, então pode ser só isso. Confira os dois.' if banheiros | select('is_state', 'offline') | list
            else 'Veja se ele está bem. Se tentar e não conseguir fazer xixi, é caso de veterinário com urgência.' }}
+      # O mesmo texto no idioma de cada um (as frases estão no dicionário do Solar).
+      modelo: "O gato não usa o banheiro há {horas} h. {conselho}"
+      valores:
+        horas: "{{ ((as_timestamp(now()) - ultima) / 3600) | int }}"
+        conselho: >-
+          {{ 'O banheiro está sem conexão, então pode ser só isso. Confira os dois.' if banheiros | select('is_state', 'offline') | list
+             else 'Veja se ele está bem. Se tentar e não conseguir fazer xixi, é caso de veterinário com urgência.' }}

@@ -32,6 +32,10 @@ nsis:
   createDesktopShortcut: true
   # Solar aberto, reparar ou instalar do zero (ver o arquivo).
   include: build/instalador.nsh
+  # As telas do instalador no idioma do Windows (sem perguntar): inglês, português ou espanhol.
+  installerLanguages: [en_US, pt_BR, es_ES]
+  multiLanguageInstaller: true
+  displayLanguageSelector: false
 mac:
   target: [dmg, zip]
   category: public.app-category.utilities

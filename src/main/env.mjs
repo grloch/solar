@@ -1,56 +1,57 @@
+import { t, nt } from './traduzir.mjs';
 // O .env da casa (o que é da casa toda; o que é de cada pessoa fica em Moradores, moradores.mjs):
 // o Solar conhece as chaves, explica cada uma e aceita um .env colado inteiro
 // (de outra instalação). O que ele não conhece fica guardado como veio.
 
 export const GRUPOS = [
   {
-    nome: 'Casa',
+    nome: nt('Casa'),
     campos: [
-      { chave: 'SOLAR_CASA', rotulo: 'Nome da casa', ajuda: 'Aparece no Home Assistant e nas mensagens.', auto: true },
-      { chave: 'ASSISTENTE_NOME', rotulo: 'Nome da assistente', ajuda: 'Como a assistente se apresenta (no bot, no painel e na voz).', auto: true },
-      { chave: 'TZ', rotulo: 'Fuso horário', ajuda: 'Ex.: America/Sao_Paulo.', auto: true },
+      { chave: 'SOLAR_CASA', rotulo: nt('Nome da casa'), ajuda: nt('Aparece no Home Assistant e nas mensagens.'), auto: true },
+      { chave: 'ASSISTENTE_NOME', rotulo: nt('Nome da assistente'), ajuda: nt('Como a assistente se apresenta (no bot, no painel e na voz).'), auto: true },
+      { chave: 'TZ', rotulo: nt('Fuso horário'), ajuda: nt('Ex.: America/Sao_Paulo.'), auto: true },
     ],
   },
   {
-    nome: 'Telegram',
-    ajuda: 'O bot da casa (crie com o @BotFather). O chat de cada morador fica em Moradores; quem quiser pode ter um bot só dele.',
+    nome: nt('Telegram'),
+    ajuda: nt('O bot da casa (crie com o @BotFather). O chat de cada morador fica em Moradores; quem quiser pode ter um bot só dele.'),
     campos: [
-      { chave: 'TELEGRAM_TOKEN', rotulo: 'Token do bot da casa', segredo: true },
+      { chave: 'TELEGRAM_TOKEN', rotulo: nt('Token do bot da casa'), segredo: true },
     ],
   },
   {
-    nome: 'Tuya',
-    ajuda: 'Opcional: os aparelhos da Tuya conectam em Integrações só com o app. Com o Access ID e o Access Secret do projeto de nuvem (iot.tuya.com), o pote de ração e a caixa de areia aparecem em Dispositivos.',
+    nome: nt('Tuya'),
+    ajuda: nt('Opcional: os aparelhos da Tuya conectam em Integrações só com o app. Com o Access ID e o Access Secret do projeto de nuvem (iot.tuya.com), o pote de ração e a caixa de areia aparecem em Dispositivos.'),
     campos: [
-      { chave: 'TUYA_ACCESS_ID', rotulo: 'Access ID' },
-      { chave: 'TUYA_ACCESS_SECRET', rotulo: 'Access Secret', segredo: true },
-      { chave: 'TUYA_ENDPOINT', rotulo: 'Endpoint', ajuda: 'Ex.: https://openapi.tuyaus.com' },
-      { chave: 'TUYA_CODIGO_USUARIO', rotulo: 'Código de usuário do app', ajuda: 'No app: Eu › Configurações › Conta e segurança › Código de usuário. Com ele, Integrações vai direto ao QR code.', segredo: true },
-      { chave: 'TUYA_USUARIO', rotulo: 'E-mail do app Smart Life (opcional)', ajuda: 'Com as chaves acima, libera recursos extras dos aparelhos.' },
-      { chave: 'TUYA_SENHA', rotulo: 'Senha do app Smart Life (opcional)', segredo: true },
+      { chave: 'TUYA_ACCESS_ID', rotulo: nt('Access ID') },
+      { chave: 'TUYA_ACCESS_SECRET', rotulo: nt('Access Secret'), segredo: true },
+      { chave: 'TUYA_ENDPOINT', rotulo: nt('Endpoint'), ajuda: nt('Ex.: https://openapi.tuyaus.com') },
+      { chave: 'TUYA_CODIGO_USUARIO', rotulo: nt('Código de usuário do app'), ajuda: nt('No app: Eu › Configurações › Conta e segurança › Código de usuário. Com ele, Integrações vai direto ao QR code.'), segredo: true },
+      { chave: 'TUYA_USUARIO', rotulo: nt('E-mail do app Smart Life (opcional)'), ajuda: nt('Com as chaves acima, libera recursos extras dos aparelhos.') },
+      { chave: 'TUYA_SENHA', rotulo: nt('Senha do app Smart Life (opcional)'), segredo: true },
     ],
   },
   {
-    nome: 'Lazer',
+    nome: nt('Lazer'),
     campos: [
-      { chave: 'TMDB_TOKEN', rotulo: 'Token do TMDB (séries)', segredo: true },
-      { chave: 'SPOTIFY_CLIENT_ID', rotulo: 'Client ID do Spotify', ajuda: 'Opcional: cada morador cria o próprio app pelo passo a passo de Meu perfil, Spotify. Este é um app da casa (developer.spotify.com, Create app, Redirect URI http://127.0.0.1:8135/spotify, Web API) para quem preferir usar o dela; só entra quem estiver em User Management, lá no site.' },
+      { chave: 'TMDB_TOKEN', rotulo: nt('Token do TMDB (séries)'), segredo: true },
+      { chave: 'SPOTIFY_CLIENT_ID', rotulo: nt('Client ID do Spotify'), ajuda: nt('Opcional: cada morador cria o próprio app pelo passo a passo de Meu perfil, Spotify. Este é um app da casa (developer.spotify.com, Create app, Redirect URI http://127.0.0.1:8135/spotify, Web API) para quem preferir usar o dela; só entra quem estiver em User Management, lá no site.') },
     ],
   },
   {
-    nome: 'Impressora 3D (Bambu Lab)',
+    nome: nt('Impressora 3D (Bambu Lab)'),
     campos: [
       { chave: 'BAMBU_IP', rotulo: 'IP' },
-      { chave: 'BAMBU_SERIAL', rotulo: 'Número de série' },
-      { chave: 'BAMBU_ACCESS_CODE', rotulo: 'Código de acesso', segredo: true },
+      { chave: 'BAMBU_SERIAL', rotulo: nt('Número de série') },
+      { chave: 'BAMBU_ACCESS_CODE', rotulo: nt('Código de acesso'), segredo: true },
     ],
   },
   {
-    nome: 'Rede',
+    nome: nt('Rede'),
     campos: [
-      { chave: 'ROUTER_USER', rotulo: 'Usuário do roteador' },
-      { chave: 'ROUTER_PASS', rotulo: 'Senha do roteador', segredo: true },
-      { chave: 'WIFI_VISITA', rotulo: 'Wi-Fi das visitas', ajuda: 'rede|senha', segredo: true },
+      { chave: 'ROUTER_USER', rotulo: nt('Usuário do roteador') },
+      { chave: 'ROUTER_PASS', rotulo: nt('Senha do roteador'), segredo: true },
+      { chave: 'WIFI_VISITA', rotulo: nt('Wi-Fi das visitas'), ajuda: nt('rede|senha'), segredo: true },
     ],
   },
 ];
@@ -96,8 +97,12 @@ export function camposParaTela(valores) {
   return {
     grupos: GRUPOS.map((g) => ({
       ...g,
+      nome: t(g.nome),
+      ...(g.ajuda && { ajuda: t(g.ajuda) }),
       campos: g.campos.map((c) => ({
         ...c,
+        rotulo: t(c.rotulo),
+        ...(c.ajuda && { ajuda: t(c.ajuda) }),
         preenchido: Boolean(valores[c.chave]),
         valor: c.segredo ? '' : valores[c.chave] || '',
       })),

@@ -1,3 +1,4 @@
+import { t } from './traduzir.mjs';
 // Compras: as listas `todo.*` da central (a "Lista de compras" do próprio HA, o Bring ou outra que alguém conectar),
 // iguais para todos da casa. Aqui só o que não fala com a central: arrumar os itens e conferir o texto.
 
@@ -15,9 +16,9 @@ export function arrumarItens(itens) {
 }
 
 // O texto de um item: sem espaços sobrando, até 200 letras. Vazio não vale.
-export function textoDoItem(t) {
-  const texto = String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!texto) throw new Error('Escreva o que comprar.');
+export function textoDoItem(item2) {
+  const texto = String(item2 ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!texto) throw new Error(t('Escreva o que comprar.'));
   return texto;
 }
 
@@ -35,11 +36,11 @@ export function servicoDaAcao(acao, dados = {}) {
     case 'limpar':
       return ['remove_completed_items', {}];
     default:
-      throw new Error('Pedido desconhecido.');
+      throw new Error(t('Pedido desconhecido.'));
   }
 }
 function uidDe(dados) {
   const uid = String(dados?.uid ?? '').trim();
-  if (!uid) throw new Error('Item desconhecido.');
+  if (!uid) throw new Error(t('Item desconhecido.'));
   return uid;
 }

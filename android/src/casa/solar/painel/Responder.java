@@ -16,7 +16,8 @@ public class Responder extends BroadcastReceiver {
         final String chave = String.valueOf(pedido.getStringExtra("chave"));
         final String titulo = pedido.getStringExtra("titulo") == null ? "" : pedido.getStringExtra("titulo");
         final String rotulo = String.valueOf(pedido.getStringExtra("rotulo"));
-        Vigia.mostrarResultado(contexto, chave, titulo, "Respondendo: " + rotulo + "...");
+        T.iniciar(contexto);
+        Vigia.mostrarResultado(contexto, chave, titulo, T.t("Respondendo: {opcao}...", "opcao", rotulo));
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -24,9 +25,9 @@ public class Responder extends BroadcastReceiver {
                     String base = Vigia.preferencias(contexto).getString("endereco", null);
                     JSONObject r = base == null ? null : Vigia.chamar(base, "avisos:responder", new JSONArray().put(pedido.getStringExtra("id")).put(pedido.getStringExtra("valor")));
                     String texto;
-                    if (r == null) texto = "Não deu para responder: o Solar da casa não respondeu (fora de casa? responda pelo Telegram).";
-                    else if (r.optBoolean("ok")) texto = "Respondido: " + rotulo + ".";
-                    else texto = r.optString("mensagem", "Não deu certo.");
+                    if (r == null) texto = T.t("Não deu para responder: o Solar da casa não respondeu (fora de casa? responda pelo Telegram).");
+                    else if (r.optBoolean("ok")) texto = T.t("Respondido: {opcao}.", "opcao", rotulo);
+                    else texto = r.optString("mensagem", T.t("Não deu certo."));
                     Vigia.mostrarResultado(contexto, chave, titulo, texto);
                 } finally {
                     depois.finish();

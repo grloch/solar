@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Icone } from '../comum';
 import { useCasa } from '../casa/loja';
 import { chamar, type Resposta } from '../solar';
+import { t, LOCAL } from '../idioma';
 
 const IMPRESSORA_OLHAR = ['running', 'prepare', 'pause', 'failed'];
 const ROBO_OLHAR = ['cleaning', 'returning', 'paused', 'error'];
@@ -36,8 +37,8 @@ interface Robo {
 }
 export type TelaDeAtencao = { tipo: 'impressora'; i: Impressao } | { tipo: 'robo'; r: Robo };
 
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const hm = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
+const maiuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 // Lê os detalhes de um canal enquanto a chave (os aparelhos que pedem olho) não está vazia.
 function useDetalhes<T>(canal: string, campo: string, chave: string): T[] {
@@ -53,10 +54,10 @@ function useDetalhes<T>(canal: string, campo: string, chave: string): T[] {
         .then((r) => { if (vivo && r.ok) setLista(r[campo] || []); })
         .catch(() => {});
     ler();
-    const t = setInterval(ler, DETALHES_MS);
+    const relogio = setInterval(ler, DETALHES_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, [canal, campo, chave]);
   return lista;
@@ -76,24 +77,24 @@ export function useTelasDeAtencao(): TelaDeAtencao[] {
   ];
 }
 
-export const chaveDaTela = (t: TelaDeAtencao) => (t.tipo === 'impressora' ? `impressora:${t.i.vigia}` : `robo:${t.r.id}`);
+export const chaveDaTela = (item: TelaDeAtencao) => (item.tipo === 'impressora' ? `impressora:${item.i.vigia}` : `robo:${item.r.id}`);
 
 // A câmera da impressora, uma foto a cada 10 s enquanto a tela está à vista.
 function Camera({ id }: { id: string }) {
   const [foto, setFoto] = useState('');
   useEffect(() => {
     let vivo = true;
-    let t: ReturnType<typeof setTimeout>;
+    let relogio: ReturnType<typeof setTimeout>;
     const pegar = async () => {
       const r = await chamar<Resposta & { foto?: string }>('impressora:foto', id).catch(() => null);
       if (!vivo) return;
       if (r?.ok && r.foto) setFoto(r.foto);
-      t = setTimeout(pegar, FOTO_MS);
+      relogio = setTimeout(pegar, FOTO_MS);
     };
     void pegar();
     return () => {
       vivo = false;
-      clearTimeout(t);
+      clearTimeout(relogio);
     };
   }, [id]);
   return <div className="protetor-camera">{foto ? <img src={foto} alt="" /> : <Icone nome="impressora" />}</div>;
@@ -104,8 +105,8 @@ function TelaImpressora({ i }: { i: Impressao }) {
   const pausada = i.status === 'pause';
   const detalhe = [
     i.fase,
-    i.fim && !pausada && !falhou ? `termina às ${hm(i.fim)}` : null,
-    i.camada != null && i.camadas ? `camada ${i.camada} de ${i.camadas}` : null,
+    i.fim && !pausada && !falhou ? t('termina às {hm}', { hm: hm(i.fim) }) : null,
+    i.camada != null && i.camadas ? t('camada {camada} de {camadas}', { camada: i.camada, camadas: i.camadas }) : null,
   ].filter(Boolean);
   return (
     <div className={`protetor-aparelho ${falhou ? 'problema' : pausada ? 'pausado' : ''}`}>
@@ -113,9 +114,9 @@ function TelaImpressora({ i }: { i: Impressao }) {
       <div className="protetor-aparelho-texto">
         <small><Icone nome="impressora" /> {i.nome}</small>
         <h2>{i.peca || maiuscula(i.statusTexto)}</h2>
-        {falhou ? <p className="protetor-aparelho-estado">A impressão falhou</p> : (
+        {falhou ? <p className="protetor-aparelho-estado">{t('A impressão falhou')}</p> : (
           <>
-            <p className="protetor-aparelho-pct">{i.progresso}%{pausada && <span> · pausada</span>}</p>
+            <p className="protetor-aparelho-pct">{i.progresso}%{pausada && <span>{' '}{t('· pausada')}</span>}</p>
             <span className={`impressora-barra ${pausada ? 'pausada' : ''}`}><span style={{ width: `${i.progresso}%` }} /></span>
           </>
         )}
@@ -127,7 +128,7 @@ function TelaImpressora({ i }: { i: Impressao }) {
 
 function TelaRobo({ r }: { r: Robo }) {
   const erro = r.estado === 'error';
-  const avisos = r.tanques.filter((t) => t.baixo).map((t) => `${t.rotulo}: ${t.texto}`);
+  const avisos = r.tanques.filter((item) => item.baixo).map((item2) => `${item2.rotulo}: ${item2.texto}`);
   return (
     <div className={`protetor-aparelho ${erro ? 'problema' : r.estado === 'paused' ? 'pausado' : ''}`}>
       <div className="protetor-camera"><Icone nome="robo" /></div>
@@ -140,13 +141,13 @@ function TelaRobo({ r }: { r: Robo }) {
             <span className="impressora-barra"><span style={{ width: `${r.progresso}%` }} /></span>
           </>
         )}
-        {r.bateria != null && <p className="apagado">Bateria {r.bateria}%{r.carregando ? ', carregando' : ''}</p>}
+        {r.bateria != null && <p className="apagado">{r.carregando ? t('Bateria {n}%, carregando', { n: r.bateria }) : t('Bateria {n}%', { n: r.bateria })}</p>}
         {avisos.map((a) => <p key={a} className="protetor-aparelho-estado">{a}</p>)}
       </div>
     </div>
   );
 }
 
-export function TelaDoAparelho({ t }: { t: TelaDeAtencao }) {
-  return t.tipo === 'impressora' ? <TelaImpressora i={t.i} /> : <TelaRobo r={t.r} />;
+export function TelaDoAparelho({ t: item }: { t: TelaDeAtencao }) {
+  return item.tipo === 'impressora' ? <TelaImpressora i={item.i} /> : <TelaRobo r={item.r} />;
 }

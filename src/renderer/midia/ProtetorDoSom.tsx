@@ -7,16 +7,17 @@ import { useAgenda, useAgora } from '../agenda/dados';
 import { chamar, type Resposta } from '../solar';
 import type { EstadoSpotify } from './PaginaSpotify';
 import Visualizador, { useSomEscolhido, type Estilo } from './Visualizador';
+import { t, LOCAL } from '../idioma';
 
 const LER_MS = 10e3;
 const SEMANA_MS = 7 * 864e5;
 
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const hm = (ms: number) => new Date(ms).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 const quando = (ms: number) => {
   const d = new Date(ms);
   const hoje = new Date();
   const amanha = new Date(hoje.getTime() + 864e5);
-  const dia = d.toDateString() === hoje.toDateString() ? 'Hoje' : d.toDateString() === amanha.toDateString() ? 'Amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }).replace('.', '');
+  const dia = d.toDateString() === hoje.toDateString() ? t('Hoje') : d.toDateString() === amanha.toDateString() ? t('Amanhã') : d.toLocaleDateString(LOCAL, { weekday: 'short', day: 'numeric' }).replace('.', '');
   return `${dia}, ${hm(ms)}`;
 };
 
@@ -30,10 +31,10 @@ export function useSomNoProtetor(): { som: EstadoSpotify; estilo: Estilo } | nul
     let vivo = true;
     const ler = () => void chamar<Resposta & EstadoSpotify>('spotify:ler').then((r) => vivo && setSom(r), () => {});
     ler();
-    const t = setInterval(ler, LER_MS);
+    const relogio = setInterval(ler, LER_MS);
     return () => {
       vivo = false;
-      clearInterval(t);
+      clearInterval(relogio);
     };
   }, [querido]);
   return escolha && som?.ok && som.tocando && som.musica && som.aparelho?.tipo === 'Computer' ? { som, estilo: escolha.estiloDoSom } : null;
@@ -57,7 +58,7 @@ function Proximos() {
     <ul className="protetor-som-agenda">
       {proximos.map((e) => (
         <li key={e.id}>
-          <small>{e.inicio <= agoraMs ? `Agora, até ${hm(e.fim)}` : quando(e.inicio)}</small>
+          <small>{e.inicio <= agoraMs ? t('Agora, até {hm}', { hm: hm(e.fim) }) : quando(e.inicio)}</small>
           <b>{e.titulo}</b>
         </li>
       ))}

@@ -6,6 +6,7 @@ import { aoAbrir, avisoDePresenca, estadoRotina, opcaoDe, rotinaVazia, type Casa
 import MinhaRotina from './MinhaRotina';
 import { TextoRico } from './pecas';
 import RotinaPronta from './RotinaPronta';
+import { t } from '../idioma';
 
 const NOVA = 'nova'; // a rotina aberta que ainda não foi salva
 const SALVAR_MS = 800;
@@ -24,12 +25,12 @@ interface Aberta {
   valoresAoAbrir?: Valores;
 }
 
-function EstadoEChave({ t, nome, esperando, ligar }: { t?: Rotina; nome: string; esperando: boolean; ligar: (sim: boolean) => void }) {
-  const revisar = Boolean(t?.faltam?.length);
+function EstadoEChave({ rotina, nome, esperando, ligar }: { rotina?: Rotina; nome: string; esperando: boolean; ligar: (sim: boolean) => void }) {
+  const revisar = Boolean(rotina?.faltam?.length);
   return (
     <>
-      <span className={`rotina-estado ${revisar ? 'revisar' : t?.ligada ? 'ok' : ''}`}>{estadoRotina(t)}</span>
-      <Chave nome={nome} ligada={Boolean(t?.ligada)} travada={esperando} mudar={ligar} />
+      <span className={`rotina-estado ${revisar ? 'revisar' : rotina?.ligada ? 'ok' : ''}`}>{estadoRotina(rotina)}</span>
+      <Chave nome={nome} ligada={Boolean(rotina?.ligada)} travada={esperando} mudar={ligar} />
     </>
   );
 }
@@ -70,12 +71,12 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
   }, [avisarTela]);
 
   const abrir = (id: string) => {
-    const t = rotinaDe(id);
+    const item = rotinaDe(id);
     avisarTela();
     avisarRotina();
     mexida.current = false;
-    const minha = id === NOVA ? rotinaVazia() : t?.minha;
-    const valores = minha ? undefined : aoAbrir(daCasa.current!, t!.campos, t!.valores);
+    const minha = id === NOVA ? rotinaVazia() : item?.minha;
+    const valores = minha ? undefined : aoAbrir(daCasa.current!, item!.campos, item!.valores);
     guardarAberta({ id, vez: (daAberta.current?.vez || 0) + Date.now(), minha, minhaAoAbrir: minha, valores, valoresAoAbrir: valores });
     focar.current = '#rotina-voltar';
   };
@@ -89,29 +90,29 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
     return naFila(async () => {
       const a = daAberta.current;
       if (!a || (!mexida.current && !ligar)) return true;
-      const t = rotinaDe(a.id);
-      const manual = t?.dominio === 'script'; // a que a pessoa aciona já fica pronta ao salvar
-      const ligada = ligar || (t?.configurada ? t.ligada : manual);
+      const item = rotinaDe(a.id);
+      const manual = item?.dominio === 'script'; // a que a pessoa aciona já fica pronta ao salvar
+      const ligada = ligar || (item?.configurada ? item.ligada : manual);
       mexida.current = false;
-      avisarRotina('Salvando...');
+      avisarRotina(t('Salvando...'));
       // O quadro já avisou: o que saiu da casa sai da rotina.
       const daqui = (ids?: string[]) => ids?.filter((id) => opcaoDe(daCasa.current!, id));
       const definicao = a.minha && { ...a.minha, faz: a.minha.faz.map((f) => (f.tipo === 'quadro' ? { ...f, apagar: daqui(f.apagar), acender: daqui(f.acender) } : f)) };
       const r = definicao
-        ? await pedir<Salva>('rotinas:salvar-minha', { id: t?.id, definicao, ligada })
-        : await pedir<Salva>('rotinas:salvar', { dominio: t!.dominio, caminho: t!.caminho, valores: a.valores, ligada });
+        ? await pedir<Salva>('rotinas:salvar-minha', { id: item?.id, definicao, ligada })
+        : await pedir<Salva>('rotinas:salvar', { dominio: item!.dominio, caminho: item!.caminho, valores: a.valores, ligada });
       if (!r.ok) {
         mexida.current = true;
-        avisarRotina(r.incompleta ? `Ainda não salva. ${r.mensagem}` : `Não salvou: ${r.mensagem}`, r.incompleta ? 'aviso' : 'erro');
+        avisarRotina(r.incompleta ? t('Ainda não salva. {mensagem}', { mensagem: r.mensagem }) : t('Não salvou: {mensagem}', { mensagem: r.mensagem }), r.incompleta ? 'aviso' : 'erro');
         return false;
       }
       const pronta: Partial<Rotina> = { configurada: true, entidade: r.entidade, ligada, faltam: [], ...(definicao ? { minha: definicao, nome: definicao.nome.trim() } : { valores: a.valores }) };
-      if (t) trocar(t.id, pronta);
+      if (item) trocar(item.id, pronta);
       else {
         guardarCasa({ ...daCasa.current!, rotinas: [{ id: r.id, dominio: 'automation', descricao: '', campos: {}, ...pronta } as Rotina, ...daCasa.current!.rotinas] });
         if (daAberta.current?.id === NOVA) guardarAberta({ ...daAberta.current, id: r.id });
       }
-      if (!mexida.current) avisarRotina(!t?.configurada && !ligada ? 'Salva, desligada. Quando terminar, ligue na chave ao lado do nome.' : 'Salvo.', 'ok');
+      if (!mexida.current) avisarRotina(!item?.configurada && !ligada ? t('Salva, desligada. Quando terminar, ligue na chave ao lado do nome.') : t('Salvo.'), 'ok');
       return true;
     });
   };
@@ -125,7 +126,7 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
   const voltar = async () => {
     const a = daAberta.current;
     if (!a) return;
-    if (mexida.current && !(await salvar()) && !confirm('As últimas mudanças desta rotina não foram salvas. Sair mesmo assim?')) return;
+    if (mexida.current && !(await salvar()) && !confirm(t('As últimas mudanças desta rotina não foram salvas. Sair mesmo assim?'))) return;
     mexida.current = false;
     clearTimeout(salvarEm.current);
     focar.current = `[data-rotina="${CSS.escape(daAberta.current?.id || a.id)}"] .rotina-abrir`;
@@ -133,25 +134,25 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
     avisarTela();
   };
   const ligar = async (id: string, sim: boolean) => {
-    const t = rotinaDe(id);
-    if (!t?.configurada) {
+    const item = rotinaDe(id);
+    if (!item?.configurada) {
       if (daAberta.current) return void salvar(true);
       // Na lista, sem nada escolhido, não há o que ligar: abre a rotina.
       abrir(id);
-      return avisarRotina('Escolha os aparelhos e depois ligue na chave ao lado do nome.', 'aviso');
+      return avisarRotina(t('Escolha os aparelhos e depois ligue na chave ao lado do nome.'), 'aviso');
     }
     avisarTela();
     trocar(id, { ligada: sim });
     esperar(id);
-    const r = await naFila(() => pedir('rotinas:ligar', t.entidade, sim));
+    const r = await naFila(() => pedir('rotinas:ligar', item.entidade, sim));
     if (!r.ok) trocar(id, { ligada: !sim });
     esperar('');
-    if (!r.ok) avisarTela(`${t.nome}: ${r.mensagem}`, 'erro');
+    if (!r.ok) avisarTela(`${item.nome}: ${r.mensagem}`, 'erro');
     else if (daAberta.current?.id === id && !mexida.current) avisarRotina();
   };
   const apagar = async () => {
     const { id } = daAberta.current!;
-    if (!confirm(`Apagar a rotina ${rotinaDe(id)!.nome}?`)) return;
+    if (!confirm(t('Apagar a rotina {nome}?', { nome: rotinaDe(id)!.nome }))) return;
     clearTimeout(salvarEm.current);
     mexida.current = false;
     const r = await naFila(() => pedir('rotinas:apagar', id));
@@ -180,8 +181,8 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
     focar.current = '';
   });
 
-  const t = casa?.rotinas.find((x) => x.id === aberta?.id);
-  const nome = t?.nome || 'Nova rotina';
+  const item = casa?.rotinas.find((x) => x.id === aberta?.id);
+  const nome = item?.nome || t('Nova rotina');
   const noMenu = visivel && aberta ? nome : '';
   useEffect(() => abriu(noMenu), [noMenu, abriu]);
   return (
@@ -189,8 +190,8 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
       {!casa && !msgTela.texto && <Carregando />}
       {!aberta && (casa || msgTela.texto) && (
         <Topo>
-          <h2>Rotinas</h2>
-          <p className="sub">O que a casa faz sozinha. Clique numa rotina para ver e alterar, ou crie uma com os aparelhos da sua casa. As que você aciona (como Dormir) aparecem em Dispositivos depois de salvas.</p>
+          <h2>{t('Rotinas')}</h2>
+          <p className="sub">{t('O que a casa faz sozinha. Clique numa rotina para ver e alterar, ou crie uma com os aparelhos da sua casa. As que você aciona (como Dormir) aparecem em Dispositivos depois de salvas.')}</p>
         </Topo>
       )}
       <Msg m={msgTela} />
@@ -200,29 +201,29 @@ export default function Rotinas({ visivel, volta, abriu, irMoradores }: { visive
             <div id="rotinas-sem-celular" className="caixa aviso" role="note">
               {avisoDePresenca(casa.semPresenca)}
               {casa.podeCadastrar
-                ? <div className="acoes esquerda"><button onClick={irMoradores}>Cadastrar em Moradores</button></div>
-                : ' O cadastro se faz no Solar que cuida da casa.'}
+                ? <div className="acoes esquerda"><button onClick={irMoradores}>{t('Cadastrar em Moradores')}</button></div>
+                : t(' O cadastro se faz no Solar que cuida da casa.')}
             </div>
           )}
-          <button id="rotina-nova" onClick={() => abrir(NOVA)}>Nova rotina</button>
+          <button id="rotina-nova" onClick={() => abrir(NOVA)}>{t('Nova rotina')}</button>
           <div id="rotinas-lista" className="pagina">
-            {casa.rotinas.map((x) => <div key={x.id} className="rotina-linha" data-rotina={x.id}><button className="rotina-abrir" onClick={() => abrir(x.id)}>{x.nome}</button><EstadoEChave t={x} nome={x.nome} esperando={esperando === x.id} ligar={(sim) => ligar(x.id, sim)} /></div>)}
-            {!casa.rotinas.length && <p className="vazio">Nenhuma rotina na central. A casa precisa de atualização?</p>}
+            {casa.rotinas.map((x) => <div key={x.id} className="rotina-linha" data-rotina={x.id}><button className="rotina-abrir" onClick={() => abrir(x.id)}>{x.nome}</button><EstadoEChave rotina={x} nome={x.nome} esperando={esperando === x.id} ligar={(sim) => ligar(x.id, sim)} /></div>)}
+            {!casa.rotinas.length && <p className="vazio">{t('Nenhuma rotina na central. A casa precisa de atualização?')}</p>}
           </div>
         </>
       )}
       {aberta && casa && (
         <div id="rotina-aberta" className="subpagina" key={aberta.vez}>
           <Topo>
-            <button id="rotina-voltar" className="link" onClick={voltar}>Voltar para Rotinas</button>
-            <div className="rotina-topo"><h2>{nome}</h2><EstadoEChave t={t} nome={nome} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
+            <button id="rotina-voltar" className="link" onClick={voltar}>{t('Voltar para Rotinas')}</button>
+            <div className="rotina-topo"><h2>{nome}</h2><EstadoEChave rotina={item} nome={nome} esperando={esperando === aberta.id} ligar={(sim) => ligar(aberta.id, sim)} /></div>
             <Msg m={msgRotina} className="rotina-msg" role="status" />
           </Topo>
           <div data-rotina={aberta.id}>
-            {t?.descricao && <div className="rotina-desc">{t.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
+            {item?.descricao && <div className="rotina-desc">{item.descricao.split(/\n\s*\n/).map((p, n) => <p key={n}><TextoRico t={p} /></p>)}</div>}
             {aberta.minha
-              ? <MinhaRotina casa={casa} rotina={aberta.minha} aberta={aberta.minhaAoAbrir!} mudar={(minha) => mudar({ minha })} apagar={t && apagar} />
-              : t && <form className="rotina-form" onSubmit={(e) => { e.preventDefault(); salvar(); }}><RotinaPronta casa={casa} rotina={t} valores={aberta.valores!} aberta={aberta.valoresAoAbrir!} mudar={(valores) => mudar({ valores })} /></form>}
+              ? <MinhaRotina casa={casa} rotina={aberta.minha} aberta={aberta.minhaAoAbrir!} mudar={(minha) => mudar({ minha })} apagar={item && apagar} />
+              : item && <form className="rotina-form" onSubmit={(e) => { e.preventDefault(); salvar(); }}><RotinaPronta casa={casa} rotina={item} valores={aberta.valores!} aberta={aberta.valoresAoAbrir!} mudar={(valores) => mudar({ valores })} /></form>}
           </div>
         </div>
       )}

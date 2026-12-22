@@ -8,8 +8,9 @@ import Camera from './Camera';
 import { useCasa } from './loja';
 import { barras, barrasPote, type DadosPote, type DadosUso } from './uso';
 import UsoPet from './UsoPet';
+import { t } from '../idioma';
 
-const porcoes = (n: number) => `${n} ${n === 1 ? 'porção' : 'porções'}`;
+const porcoes = (n: number) => `${n} ${n === 1 ? t('porção') : t('porções')}`;
 
 export default function ComandosPet({ id }: { id: string }) {
   const casa = useCasa();
@@ -46,25 +47,25 @@ export default function ComandosPet({ id }: { id: string }) {
     const r = await casa.mandarPet(id, acao, valor);
     confirmar(false);
     if (aberto.current) avisar(r.ok ? pronto : r.mensagem, r.ok ? '' : 'erro');
-    else if (!r.ok) casa.avisar(`${casa.itens.get(id)?.nome || 'Aparelho'}: ${r.mensagem}`, 'erro');
+    else if (!r.ok) casa.avisar(`${casa.itens.get(id)?.nome || t('Aparelho')}: ${r.mensagem}`, 'erro');
   };
   const trocarConfirmacao = (sim: boolean) => {
     focar.current = sim ? 'voltar' : 'limpar';
     confirmar(sim);
   };
-  const limpar = () => (i.estado === 'gato' ? trocarConfirmacao(true) : mandar('limpar', false, 'Enviando...', 'Pedido de limpeza enviado.'));
+  const limpar = () => (i.estado === 'gato' ? trocarConfirmacao(true) : mandar('limpar', false, t('Enviando...'), t('Pedido de limpeza enviado.')));
 
   let comandos = null;
-  if (i.nivel === 'ver') comandos = <p className="sub">Você só pode ver este aparelho.</p>;
+  if (i.nivel === 'ver') comandos = <p className="sub">{t('Você só pode ver este aparelho.')}</p>;
   else if (i.disponivel && pote)
-    comandos = <><h3>Alimentar agora</h3><div className="pet-botoes">{[1, 2, 3].map((n) => <button key={n} data-pet={`alimentar:${n}`} disabled={travado} onClick={() => mandar('alimentar', n, 'Enviando...', `Pedido enviado: ${porcoes(n)}.`)}>{porcoes(n)}</button>)}</div></>;
+    comandos = <><h3>{t('Alimentar agora')}</h3><div className="pet-botoes">{[1, 2, 3].map((n) => <button key={n} data-pet={`alimentar:${n}`} disabled={travado} onClick={() => mandar('alimentar', n, t('Enviando...'), t('Pedido enviado: {porcoes}.', { porcoes: porcoes(n) }))}>{porcoes(n)}</button>)}</div></>;
   else if (i.disponivel && pedirCerteza)
     comandos = (
       <>
-        <p className="aviso">A caixa diz que há um gato dentro. Olhe antes: se estiver vazia (areia nova também pesa), ela pesa de novo e só depois limpa. Leva até 1 minuto.</p>
+        <p className="aviso">{t('A caixa diz que há um gato dentro. Olhe antes: se estiver vazia (areia nova também pesa), ela pesa de novo e só depois limpa. Leva até 1 minuto.')}</p>
         <div className="pet-botoes">
-          <button data-pet="voltar" disabled={travado} onClick={() => trocarConfirmacao(false)}>Cancelar</button>
-          <button data-pet="forcar" disabled={travado} onClick={() => mandar('limpar', true, 'Pesando de novo antes de limpar...', 'Pedido de limpeza enviado.')}>Está vazia, limpar</button>
+          <button data-pet="voltar" disabled={travado} onClick={() => trocarConfirmacao(false)}>{t('Cancelar')}</button>
+          <button data-pet="forcar" disabled={travado} onClick={() => mandar('limpar', true, t('Pesando de novo antes de limpar...'), t('Pedido de limpeza enviado.'))}>{t('Está vazia, limpar')}</button>
         </div>
       </>
     );
@@ -72,17 +73,17 @@ export default function ComandosPet({ id }: { id: string }) {
     comandos = (
       <>
         <div className="pet-botoes">
-          <button key="limpar" data-pet="limpar" className="primario" disabled={travado || i.estado === 'limpando'} onClick={limpar}>Limpar agora</button>
-          <button key="pesar" data-pet="pesar" disabled={travado} onClick={() => mandar('pesar', null, 'Enviando...', 'A caixa está pesando de novo.')}>Pesar de novo</button>
+          <button key="limpar" data-pet="limpar" className="primario" disabled={travado || i.estado === 'limpando'} onClick={limpar}>{t('Limpar agora')}</button>
+          <button key="pesar" data-pet="pesar" disabled={travado} onClick={() => mandar('pesar', null, t('Enviando...'), t('A caixa está pesando de novo.'))}>{t('Pesar de novo')}</button>
         </div>
-        <p className="sub">Use "Pesar de novo" se a caixa continuar em "Gato dentro" depois de pôr areia.</p>
+        <p className="sub">{t('Use "Pesar de novo" se a caixa continuar em "Gato dentro" depois de pôr areia.')}</p>
       </>
     );
 
   const cartao = (
     <section id="pet-painel" className="perfil-cartao">
       <div id="pet-corpo" ref={corpo}>
-        {!i.disponivel && <p>Sem resposta. Veja se o aparelho está ligado e no Wi-Fi.</p>}
+        {!i.disponivel && <p>{t('Sem resposta. Veja se o aparelho está ligado e no Wi-Fi.')}</p>}
         {comandos}
       </div>
       <Msg m={msg} role="status" />
@@ -92,41 +93,41 @@ export default function ComandosPet({ id }: { id: string }) {
   if (pote) {
     const d = doPote?.registrando ? doPote : null;
     const hoje = d && barrasPote(d, 'day', 1).barras[0];
-    const semana = d ? barrasPote(d, 'day', 7).barras.reduce((t, b) => t + b.alarmes, 0) : 0;
+    const semana = d ? barrasPote(d, 'day', 7).barras.reduce((soma, b) => soma + b.alarmes, 0) : 0;
     const ultima = d?.ultima || refeicao;
-    const comoFoi = (r: { porcoes: number; naMao?: boolean }) => [r.porcoes ? porcoes(r.porcoes) : '', r.naMao === undefined ? '' : r.naMao ? 'na mão' : 'programada'].filter(Boolean).join(', ');
+    const comoFoi = (r: { porcoes: number; naMao?: boolean }) => [r.porcoes ? porcoes(r.porcoes) : '', r.naMao === undefined ? '' : r.naMao ? t('na mão') : t('programada')].filter(Boolean).join(', ');
     return (
       <>
         <dl className="pet-dados">
-          {dado('Estado', i.disponivel ? 'Pronto' : 'Sem resposta', !i.disponivel)}
-          {dado('Última refeição', ultima ? `${quandoFoi(ultima.em)}${comoFoi(ultima) && ` (${comoFoi(ultima)})`}` : 'Nenhuma ainda')}
-          {d && dado('Próxima programada', d.proxima ? `${quandoFoi(d.proxima.em)}${d.proxima.porcoes ? ` (${porcoes(d.proxima.porcoes)})` : ''}` : 'Nenhuma ligada')}
-          {hoje && dado('Refeições hoje', hoje.valor)}
-          {hoje && dado('Porções hoje', hoje.extra)}
-          {d && dado('Problemas na entrega (7 dias)', semana || 'Nenhum', semana > 0)}
-          {d && d.bateria >= 0 && dado('Bateria', `${d.bateria}%`, d.bateria <= 20)}
+          {dado(t('Estado'), i.disponivel ? t('Pronto') : t('Sem resposta'), !i.disponivel)}
+          {dado(t('Última refeição'), ultima ? `${quandoFoi(ultima.em)}${comoFoi(ultima) && ` (${comoFoi(ultima)})`}` : t('Nenhuma ainda'))}
+          {d && dado(t('Próxima programada'), d.proxima ? `${quandoFoi(d.proxima.em)}${d.proxima.porcoes ? ` (${porcoes(d.proxima.porcoes)})` : ''}` : t('Nenhuma ligada'))}
+          {hoje && dado(t('Refeições hoje'), hoje.valor)}
+          {hoje && dado(t('Porções hoje'), hoje.extra)}
+          {d && dado(t('Problemas na entrega (7 dias)'), semana || t('Nenhum'), semana > 0)}
+          {d && d.bateria >= 0 && dado(t('Bateria'), `${d.bateria}%`, d.bateria <= 20)}
         </dl>
         {cartao}
         {i.temCamera && <Camera id={id} nome={i.nome} />}
         <UsoPet<DadosPote> id={id} estado={String(refeicao?.em || '')} aoLer={lerPote} />
-        {casa.admin && <AvisoPet rotina="solar_pote_problema" titulo="Avisar quando não soltar a ração" texto="20 minutos depois de cada horário ligado na programação do pote, o Solar confere se ele soltou a ração. Se não soltou, a assistente manda uma mensagem." />}
-        {casa.admin && <AvisoPet rotina="solar_pote_sem_servir" titulo="Avisar quando ficar sem servir" texto="A assistente manda uma mensagem se o pote passar este tempo sem soltar ração, na mão ou pela programação." />}
+        {casa.admin && <AvisoPet rotina="solar_pote_problema" titulo={t('Avisar quando não soltar a ração')} texto={t('20 minutos depois de cada horário ligado na programação do pote, o Solar confere se ele soltou a ração. Se não soltou, a assistente manda uma mensagem.')} />}
+        {casa.admin && <AvisoPet rotina="solar_pote_sem_servir" titulo={t('Avisar quando ficar sem servir')} texto={t('A assistente manda uma mensagem se o pote passar este tempo sem soltar ração, na mão ou pela programação.')} />}
       </>
     );
   }
   return (
     <>
       <dl className="pet-dados">
-        {dado('Estado', i.disponivel ? ESTADO_CAIXA[i.estado] || i.estado : 'Sem resposta', !i.disponivel)}
-        {uso?.registrando && dado('Última visita', uso.ultimaVisita ? quandoFoi(uso.ultimaVisita) : 'Nenhuma ainda')}
-        {uso?.registrando && dado('Visitas hoje', barras(uso, 'day', 1).barras[0].valor)}
-        {dado('Limpezas (contador da caixa)', limpezas)}
-        {areia && dado('Areia', areia, ['Baixa', 'Faltando', 'Vazia'].includes(areia))}
-        {dado('Alarmes', alarmes.join(', ') || 'Nenhum', alarmes.length > 0)}
+        {dado(t('Estado'), i.disponivel ? ESTADO_CAIXA[i.estado] || i.estado : t('Sem resposta'), !i.disponivel)}
+        {uso?.registrando && dado(t('Última visita'), uso.ultimaVisita ? quandoFoi(uso.ultimaVisita) : t('Nenhuma ainda'))}
+        {uso?.registrando && dado(t('Visitas hoje'), barras(uso, 'day', 1).barras[0].valor)}
+        {dado(t('Limpezas (contador da caixa)'), limpezas)}
+        {areia && dado(t('Areia'), areia, [t('Baixa'), t('Faltando'), t('Vazia')].includes(areia))}
+        {dado(t('Alarmes'), alarmes.join(', ') || t('Nenhum'), alarmes.length > 0)}
       </dl>
       {cartao}
       <UsoPet<DadosUso> id={id} estado={i.estado} aoLer={lerUso} />
-      {casa.admin && <AvisoPet rotina="solar_banheiro_sem_uso" titulo="Avisar quando ficar sem uso" texto="A assistente manda uma mensagem se o gato passar este tempo sem usar o banheiro." />}
+      {casa.admin && <AvisoPet rotina="solar_banheiro_sem_uso" titulo={t('Avisar quando ficar sem uso')} texto={t('A assistente manda uma mensagem se o gato passar este tempo sem usar o banheiro.')} />}
     </>
   );
 }

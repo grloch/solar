@@ -4,8 +4,9 @@ import { Dialogo, Msg } from '../comum';
 import { chamar, useMensagem } from '../solar';
 import { ligado } from './aparelhos';
 import { ESPERA_MS, useCasa } from './loja';
+import { t } from '../idioma';
 
-export const CORES: [string, number, number][] = [['Vermelho', 0, 90], ['Laranja', 30, 90], ['Amarelo', 52, 90], ['Verde', 120, 80], ['Ciano', 185, 80], ['Azul', 230, 85], ['Roxo', 275, 80], ['Rosa', 320, 70]];
+export const CORES: [string, number, number][] = [[t('Vermelho'), 0, 90], [t('Laranja'), 30, 90], [t('Amarelo'), 52, 90], [t('Verde'), 120, 80], [t('Ciano'), 185, 80], [t('Azul'), 230, 85], [t('Roxo'), 275, 80], [t('Rosa'), 320, 70]];
 
 // Só manda ao soltar (ou ao parar de usar as setas): as marcas não aguentam um comando por passo. O onChange do
 // React vem a cada passo; o "change" do navegador, só ao soltar.
@@ -23,7 +24,7 @@ export function Deslizante({ soltar, ...resto }: { soltar: (v: number) => void }
 }
 
 // Tons de branco (o processo principal escolhe kelvin ou um branco de cor para cada luz). A amostra é só para ver.
-export const TONS: [string, string, string][] = [['quente', 'Quente', '#ffc98a'], ['neutro', 'Neutro', '#fff1dc'], ['frio', 'Frio', '#dbe8ff']];
+export const TONS: [string, string, string][] = [['quente', t('Quente'), '#ffc98a'], ['neutro', t('Neutro'), '#fff1dc'], ['frio', t('Frio'), '#dbe8ff']];
 export function Tons({ ajustar }: { ajustar: (tom: string) => void }) {
   return <div className="tons">{TONS.map(([id, nome, amostra]) => <button key={id} data-tom={id} onClick={() => ajustar(id)}><span className="amostra" style={{ background: amostra }} aria-hidden="true" />{nome}</button>)}</div>;
 }
@@ -69,12 +70,12 @@ export default function PainelLuz({ id, fechar }: { id: string; fechar: () => vo
 
   return (
     <Dialogo id="luz-painel" titulo={i.nome} fechar={fechar}>
-      <button id="luz-ligar" className={on ? '' : 'primario'} onClick={() => casa.comandar(id)}>{on ? 'Desligar' : 'Ligar'}</button>
+      <button id="luz-ligar" className={on ? '' : 'primario'} onClick={() => casa.comandar(id)}>{on ? t('Desligar') : t('Ligar')}</button>
       <div id="luz-controles">
-        {luz?.regula && <label>Brilho <b>{valores.brilho}%</b><Deslizante min={1} max={100} {...campo('brilho')} /></label>}
-        {(luz?.temp || luz?.cor) && <div><span>Tons de branco</span><Tons ajustar={(tom) => ajustar({ tom })} /></div>}
-        {luz?.temp && <label>Tom de branco <b>{valores.temp} K</b><Deslizante className="temp" min={luz.min} max={luz.max} step={100} {...campo('temp')} /><small className="pontas"><span>Quente</span><span>Frio</span></small></label>}
-        {luz?.cor && <div><span>Cor</span><Cores ajustar={(cor) => ajustar({ cor })} /></div>}
+        {luz?.regula && <label>{t('Brilho')}{' '}<b>{valores.brilho}%</b><Deslizante min={1} max={100} {...campo('brilho')} /></label>}
+        {(luz?.temp || luz?.cor) && <div><span>{t('Tons de branco')}</span><Tons ajustar={(tom) => ajustar({ tom })} /></div>}
+        {luz?.temp && <label>{t('Tom de branco')}{' '}<b>{valores.temp} K</b><Deslizante className="temp" min={luz.min} max={luz.max} step={100} {...campo('temp')} /><small className="pontas"><span>{t('Quente')}</span><span>{t('Frio')}</span></small></label>}
+        {luz?.cor && <div><span>{t('Cor')}</span><Cores ajustar={(cor) => ajustar({ cor })} /></div>}
       </div>
       <Msg m={msg} />
     </Dialogo>

@@ -7,6 +7,8 @@ import os from 'node:os';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 let falhas = 0;
+// Os testes conferem as mensagens em português (sem escolha, o Solar fala inglês).
+(await import('../src/main/traduzir.mjs')).usarIdioma(() => 'pt');
 const ok = (cond, nome) => {
   console.log(`${cond ? 'ok  ' : 'ERRO'} ${nome}`);
   if (!cond) falhas++;
@@ -170,10 +172,15 @@ ok(esperaSaudavel({ espera: { seconds: 30 } }).espera.minutes === 2 && esperaSau
 ok(recusaRotina({ nome: ' ' }) && recusaRotina({ quando: [] }) && recusaRotina({ faz: [{ tipo: 'esperar', minutos: 5 }] }) && recusaRotina({ faz: [{ tipo: 'avisar', texto: '{{ x }}' }] }), 'rotinas: incompleta é recusada');
 
 // 10. As regras da tela Rotinas (TypeScript sem React): o que abre é o que fica gravado.
-const { transformWithEsbuild } = await import('vite');
+// As telas importam o idioma (e o dicionário): o esbuild junta tudo num arquivo só. Os testes conferem os textos em português.
+if (typeof globalThis.navigator === 'undefined') globalThis.navigator = { language: 'pt-BR', languages: ['pt-BR'] };
+const { build } = await import('esbuild');
+const carregarTs = async (arq) => {
+  const r = await build({ entryPoints: [arq], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+  return import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);
+};
 const arqLogica = path.join(raiz, 'src', 'renderer', 'rotinas', 'logica.ts');
-const { code } = await transformWithEsbuild(fs.readFileSync(arqLogica, 'utf8'), arqLogica, { sourcemap: false, tsconfigRaw: {} });
-const tela = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const tela = await carregarTs(arqLogica);
 const ligaD = [{ id: 'ligar', nome: 'Ligar' }, { id: 'desligar', nome: 'Desligar' }];
 const op = (id, extra = {}) => ({ id, nome: id, comodo: '', acoes: /^(light|switch)/.test(id) ? ligaD : [], estados: [], ...extra });
 const casaTela = { rotinas: [], todasAsLuzes: 'light.all', grupoTodos: 'group.solar_todos', esperaMinima: 2, opcoes: ['light.a', 'light.b', 'switch.tv', 'person.ana', 'person.rui'].map((x) => op(x)).concat(op('light.oculta', { fora: true }), op('group.solar_todos', { fora: true })) };
@@ -254,8 +261,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(abre.banheiros.join() === 'sensor.banheiro_a_estado' && abre.horas === 16, 'banheiro: o aviso novo começa com todos os banheiros');
 
   const arqUso = path.join(raiz, 'src', 'renderer', 'casa', 'uso.ts');
-  const js = (await transformWithEsbuild(fs.readFileSync(arqUso, 'utf8'), arqUso, { sourcemap: false, tsconfigRaw: {} })).code;
-  const uso = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
+  const uso = await carregarTs(arqUso);
   const em = (dia, h, min = 0) => new Date(2026, 4, dia, h, min).getTime();
   const agora = new Date(2026, 4, 20, 12);
   const dados = {
@@ -363,6 +369,11 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
 // 15. Comandos do bot: cada morador vê e comanda só o que as permissões deixam.
 {
   const ler2 = (...a) => fs.readFileSync(path.join(raiz, ...a), 'utf8').replace(/\r/g, '');
+  ok(ler2('src', 'main', 'idiomas.mjs') === ler2('pacote', 'assistente', 'idiomas.mjs'), 'idiomas: o núcleo da assistente é o mesmo do Solar (copiar src/main/idiomas.mjs)');
+  const { conferir } = await import(new URL('./idiomas.mjs', import.meta.url));
+  const dic = conferir();
+  ok(!dic.faltando.length, `idiomas: todo texto tem inglês e espanhol (falta: ${dic.faltando.slice(0, 3).join(' | ')}; veja node scripts/idiomas.mjs)`);
+  ok(!dic.problemas.length, `idiomas: as variáveis e as marcas batem nas traduções (${dic.problemas.slice(0, 3).join(' | ')})`);
   ok(ler2('src', 'main', 'regras.mjs') === ler2('pacote', 'assistente', 'regras.mjs'), 'bot: as regras de permissão da assistente são as mesmas do Solar (copiar src/main/regras.mjs)');
   const { daCasa, status, luzes, cenas, quando } = await import(new URL('../pacote/assistente/comandos.mjs', import.meta.url));
   const { permissoesDe } = await import(new URL('../src/main/regras.mjs', import.meta.url));

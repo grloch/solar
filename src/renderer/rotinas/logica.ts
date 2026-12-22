@@ -1,3 +1,4 @@
+import { t, LOCAL } from '../idioma';
 // As regras da tela Rotinas, sem tela: horários, o que cada campo do blueprint oferece e o que fica gravado.
 // O scripts/checar.mjs testa este arquivo direto.
 
@@ -94,24 +95,24 @@ export const opcoesPara = (casa: Casa, usados: string[], serve: (o: Opcao) => bo
 export function porComodo(ops: Opcao[]): [string, Opcao[]][] {
   const grupos = new Map<string, Opcao[]>();
   for (const o of ops) {
-    const c = o.perfil ? 'Perfis' : ehPessoa(o) ? 'Moradores' : o.comodo;
+    const c = o.perfil ? t('Perfis') : ehPessoa(o) ? t('Moradores') : o.comodo;
     grupos.set(c, [...(grupos.get(c) || []), o]);
   }
-  const todos = [...grupos].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, 'pt-BR'));
-  return todos.length > 1 ? todos.map(([c, l]) => [c || 'Sem cômodo', l]) : todos;
+  const todos = [...grupos].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b, LOCAL));
+  return todos.length > 1 ? todos.map(([c, l]) => [c || t('Sem cômodo'), l]) : todos;
 }
 export const ligaEDesliga = (o: Opcao) => o.acoes.some((a) => a.id === 'ligar') && o.acoes.some((a) => a.id === 'desligar');
 // Só duas ações, ligar e desligar: vira uma chave em vez de uma lista.
 export const soLigaDesliga = (acoes?: Opcao['acoes']) => acoes?.length === 2 && acoes[0].id === 'ligar' && acoes[1].id === 'desligar';
-export const LUZ_LIGA = [{ id: 'ligar', nome: 'Acender' }, { id: 'desligar', nome: 'Apagar' }];
+export const LUZ_LIGA = [{ id: 'ligar', nome: t('Acender') }, { id: 'desligar', nome: t('Apagar') }];
 
 // Quem não tem celular cadastrado não conta como em casa: as rotinas de saída agem com a pessoa lá dentro.
 export function avisoDePresenca(nomes: string[] = []): string {
   if (!nomes.length) return '';
-  const quem = new Intl.ListFormat('pt-BR').format(nomes);
+  const quem = new Intl.ListFormat(LOCAL).format(nomes);
   return nomes.length === 1
-    ? `A casa não sabe quando ${quem} está em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com ${quem} em casa.`
-    : `A casa não sabe quando ${quem} estão em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com eles em casa.`;
+    ? t('A casa não sabe quando {quem} está em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com {quem2} em casa.', { quem, quem2: quem })
+    : t('A casa não sabe quando {quem} estão em casa, porque falta um celular válido no cadastro. Se os outros saírem, as rotinas podem apagar as luzes com eles em casa.', { quem });
 }
 
 // ---------- Horários ----------
@@ -124,7 +125,7 @@ export const horaDe = (min: number) => `${String(Math.floor(min / 60)).padStart(
 // 24:00 não existe na central: o fim do dia é 23:59:59.
 export const horaGravada = (min: number) => (min >= DIA ? '23:59:59' : `${horaDe(min)}:00`);
 // A segunda ponta antes da primeira atravessa a meia-noite (22:00 até 06:00).
-export const textoJanela = (de: number, ate: number) => (de === 0 && ate === DIA ? 'O dia todo' : `Das ${horaDe(de)} até ${horaDe(ate)}${ate < de ? ' do dia seguinte' : ''}`);
+export const textoJanela = (de: number, ate: number) => (de === 0 && ate === DIA ? t('O dia todo') : ate < de ? t('Das {de} até {ate} do dia seguinte', { de: horaDe(de), ate: horaDe(ate) }) : t('Das {de} até {ate}', { de: horaDe(de), ate: horaDe(ate) }));
 export const MENOR_JANELA = 30; // as duas pontas nunca ficam no mesmo horário
 export function moverPonta(ponta: 'de' | 'ate', v: number, outra: number) {
   const max = ponta === 'de' ? DIA - 5 : DIA;
@@ -232,11 +233,11 @@ export function aoAbrir(casa: Casa, campos: Campos, gravados?: Valores | null): 
 }
 
 // A rotina que a pessoa aciona (script) não roda sozinha: ligada quer dizer que aparece em Dispositivos.
-export const estadoRotina = (t?: Rotina) =>
-  t?.faltam?.length ? 'Revisar: aparelho saiu da casa'
-  : !t?.configurada ? 'Não configurada'
-  : t.dominio === 'script' ? (t.ligada ? 'Em Dispositivos' : 'Fora de Dispositivos')
-  : t.ligada ? 'Ligada' : 'Desligada';
+export const estadoRotina = (item?: Rotina) =>
+  item?.faltam?.length ? t('Revisar: aparelho saiu da casa')
+  : !item?.configurada ? t('Não configurada')
+  : item.dominio === 'script' ? (item.ligada ? t('Em Dispositivos') : t('Fora de Dispositivos'))
+  : item.ligada ? t('Ligada') : t('Desligada');
 
 // ---------- Rotinas montadas na tela ----------
 export const rotinaVazia = (): Definicao => ({ nome: '', quando: [{ tipo: '' }], se: { dias: [], quem: [], noite: false, de: '', ate: '' }, faz: [{ tipo: 'aparelho' }] });

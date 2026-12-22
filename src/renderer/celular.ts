@@ -1,3 +1,4 @@
+import { t, IDIOMA } from './idioma';
 // No celular (o painel, servido pelo Solar da casa: src/main/painel.mjs), não há preload: esta ponte faz o mesmo papel
 // do preload.cjs por HTTP. Os pedidos vão a /api/chamar e os avisos chegam por /api/eventos. Sem o Solar (fechado, ou o
 // celular fora da rede de casa), uma cortina cobre a tela até ele voltar: o celular não avança sem a casa.
@@ -25,7 +26,7 @@ if (!('solar' in window)) {
   const cortina = document.createElement('div');
   cortina.className = 'cortina-celular';
   cortina.setAttribute('role', 'alert');
-  cortina.innerHTML = '<div><b>Procurando o Solar da casa</b><p>O painel só funciona com o Solar aberto no computador da casa e com este celular no Wi-Fi de casa.</p></div>';
+  cortina.innerHTML = t('<div><b>Procurando o Solar da casa</b><p>O painel só funciona com o Solar aberto no computador da casa e com este celular no Wi-Fi de casa.</p></div>');
   const caiu = () => {
     if (fora) return;
     fora = true;
@@ -78,17 +79,17 @@ if (!('solar' in window)) {
     }
     let r: Response;
     try {
-      r = await fetch('/api/chamar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal, args }) });
+      r = await fetch('/api/chamar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal, args, idioma: IDIOMA }) });
     } catch {
       caiu();
-      throw new Error('Sem conexão com o Solar da casa.');
+      throw new Error(t('Sem conexão com o Solar da casa.'));
     }
     if (r.status === 401) {
       location.reload(); // a sessão não vale mais (saiu da casa, o painel foi desligado): volta para a entrada
-      throw new Error('Entre de novo.');
+      throw new Error(t('Entre de novo.'));
     }
-    const resposta = await r.json().catch(() => ({ ok: false, mensagem: 'Resposta estranha do Solar.' }));
-    if (!resposta.ok) throw new Error(resposta.mensagem || 'Não deu certo.');
+    const resposta = await r.json().catch(() => ({ ok: false, mensagem: t('Resposta estranha do Solar.') }));
+    if (!resposta.ok) throw new Error(resposta.mensagem || t('Não deu certo.'));
     if (canal === 'estado' && resposta.valor?.config?.sessao) abrirEventos();
     if ((canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') && resposta.valor?.ok) abrirEventos();
     if (canal === 'sessao:sair') {

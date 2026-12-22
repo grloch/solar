@@ -1132,6 +1132,44 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(outro.bateria === 50 && outro.limpando && !outro.modos.length && !outro.pecas.length && outro.pode.base && !outro.pode.pausar, 'robô: de outra marca, fica o básico');
 }
 
+// 37. Eventos (src/main/eventos.mjs) e as preferências de Séries e filmes (moradores.mjs).
+{
+  const ev = await import(new URL('../src/main/eventos.mjs', import.meta.url));
+  const mo = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  // O turbo-stream: objetos com {"_<i>": <j>} e listas de índices.
+  const plano = [{ _1: 2 }, 'nome', [3, 4], 'a', 'b'];
+  const html = `<script>window.__reactRouterContext.streamController.enqueue(${JSON.stringify(JSON.stringify(plano))});</script>`;
+  ok(JSON.stringify(ev.turbo(html)) === '{"nome":["a","b"]}', 'eventos: o turbo-stream do Sympla vira objeto');
+  const perto = ev.escolherCidade([
+    { city: 'Vila Nova', slug: 'vila-nova-rs', coordinates: { lat: -29, lon: -51 } },
+    { city: 'Vila Nova', slug: 'vila-nova-sp', coordinates: { lat: -10, lon: -40 } },
+  ], { lat: -29.1, lon: -51.1 }, 'sp');
+  ok(perto.slug === 'vila-nova-sp', 'eventos: a cidade do mesmo estado vem antes da mais perto');
+  const e1 = ev.evento({ id: 7, title: ' Show ', path: 'https://www.sympla.com.br/evento/x/7', image: 'javascript:x', location: 'Vila Nova, SP', startsAt: 2000, endsAt: 1000, isFree: false, price: { from: 4990 } }, { nome: 'Vila Nova', km: 3 });
+  const e2 = ev.evento({ id: 8, title: 'Feira', path: 'https://outro.site/x', startsAt: 1, isFree: true }, { nome: 'Vila Nova', km: 3 });
+  ok(e1.titulo === 'Show' && e1.url && !e1.imagem && e1.fim === null && e1.preco === 49.9 && !e2.url && e2.gratis, 'eventos: só links do Sympla, sem fim antes do começo, preço em reais');
+  ok(ev.vivos([{ inicio: 5e6 }, { inicio: 1e6, fim: 2e6 }, { inicio: 3e6 }], 4e6).map((x) => x.inicio).join() === '3000000,5000000', 'eventos: os que já acabaram saem, sem fim vale 3 horas');
+  const viz = ev.vizinhasDe([
+    { lat: -20, lon: -45, tags: { name: 'Centro', population: '500.000' } },
+    { lat: -20.3, lon: -45, tags: { name: 'Perto', population: '20000' } },
+    { lat: -20.2, lon: -45, tags: { name: 'Maior', population: '90000' } },
+    { lat: -20.2, lon: -45.1, tags: { name: 'maior' } },
+    { lat: -21, lon: -45, tags: { name: 'Longe', population: '900000' } },
+    { lat: -20.1, lon: -45, tags: {} },
+  ], { lat: -20, lon: -45 });
+  ok(viz.map((c) => c.nome).join() === 'Centro,Maior,Perto' && viz[2].km > 30 && viz[2].km < 35, 'eventos: as cidades em volta até 50 km, as maiores primeiro, sem repetir nome');
+  const ph = ev.vizinhasDe(ev.doPhoton([
+    { geometry: { coordinates: [-45, -20.1] }, properties: { name: 'Vila', osm_value: 'town' } },
+    { geometry: { coordinates: [-45, -20.3] }, properties: { name: 'Cidade', osm_value: 'city' } },
+    { properties: { name: 'Sem lugar' } },
+  ]), { lat: -20, lon: -45 });
+  ok(ph.map((c) => c.nome).join() === 'Cidade,Vila', 'eventos: pelo Photon, sem população, as cidades antes das vilas');
+  const raio = new Map([['vila nova', 7], ['serra alta', 14]]);
+  const ufs = new Set(['sc']);
+  ok(JSON.stringify(ev.noRaio('Vila Nova, SC', raio, ufs)) === '{"cidade":"Vila Nova","km":7}' && !ev.noRaio('Vila Nova, SP', raio, ufs) && !ev.noRaio('Rio de Janeiro, RJ', raio, ufs) && !ev.noRaio('Evento Online', raio, ufs) && ev.noRaio('Serra Alta, sc', raio, ufs)?.km === 14, 'eventos: só os de cidade no raio, com a distância dela');
+  ok(JSON.stringify(mo.PREFERENCIAS.streamings(['netflix', 'netflix', 'X Y', 'prime'])) === '["netflix","prime"]', 'séries e filmes: as preferências chegam limpas');
+}
+
 if (falhas) {
   console.log(`\n${falhas} falha(s).`);
   process.exit(1);

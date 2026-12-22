@@ -1,13 +1,17 @@
-// Séries e filmes, trazida da tela do mordomo: à esquerda as visões (Séries e Cinema), como na Agenda.
+// Lazer (era Séries e filmes), trazida da tela do mordomo: à esquerda as visões (Séries e Cinema), como na Agenda.
 // Séries: as que a pessoa acompanha (pôster, o contexto, o próximo episódio e onde assistir), os episódios de hoje e
 // as novidades; acompanhar uma nova é procurar pelo nome e escolher (TMDB, com o token de cada um, em Meu perfil).
 // Cinema: os filmes com sessão perto de casa (Ingresso.com, sem chave), dia a dia; clicar no filme mostra os horários
 // de cada cinema, e clicar no horário abre o checkout do Ingresso no navegador. Sem sessões por perto (fora do Brasil,
-// ou o Ingresso fora do ar), os filmes em cartaz no Brasil pelo TMDB. Do mordomo ficaram para depois os streamings
-// tocando no notebook e os eventos.
-import { useEffect, useState, type FormEvent } from 'react';
+// ou o Ingresso fora do ar), os filmes em cartaz no Brasil pelo TMDB.
+// Eventos: os das próximas 2 semanas na cidade de quem usa (Sympla, sem chave), por dia,
+// com filtro de categoria. Streamings: os logos, que abrem o site; os que a pessoa assina vêm primeiro e ficam em
+// destaque no "onde assistir" das séries; no celular, só os da pessoa.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Carregando, Dialogo, Tela, Topo } from '../comum';
-import { chamar, limparErro, type Resposta } from '../solar';
+import { chamar, limparErro, NO_CELULAR, type Resposta } from '../solar';
+import { STREAMINGS, streamingDoTmdb, type Streaming } from './streamings';
 
 const DIA_MS = 86_400_000;
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -93,8 +97,12 @@ function situacao(e: Serie) {
 // Próximas datas primeiro; sem data, depois; terminadas e canceladas no fim.
 const ordem = (e: Serie) => (e.proximo ? e.proximo.data : e.status === 'Ended' || e.status === 'Canceled' ? '9999-99-99' : '9999-00-00');
 
-type Visao = 'series' | 'cinema';
-const VISOES: [Visao, string][] = [['series', 'Séries'], ['cinema', 'Cinema']];
+type Visao = 'series' | 'cinema' | 'eventos' | 'streamings';
+const VISOES: [Visao, string][] = [['series', 'Séries'], ['cinema', 'Cinema'], ['eventos', 'Eventos'], ['streamings', 'Streamings']];
+
+// Os streamings que a pessoa assina: no moradores.json da casa.
+interface Preferencias { streamings: string[]; rede?: boolean }
+type RespPrefs = Resposta & Partial<Preferencias>;
 
 interface Sessao {
   hora: string;
@@ -181,7 +189,14 @@ function Acompanhar({ seguiu }: { seguiu: (d: Dados, msg: string) => void }) {
   );
 }
 
-function VisaoSeries({ d, mudou }: { d: Dados; mudou: (d: Dados, msg?: string) => void }) {
+// "Netflix · Max": os que a pessoa assina em destaque e primeiro.
+function Onde({ onde, assina }: { onde: string[]; assina: string[] }) {
+  const tem = (n: string) => assina.includes(streamingDoTmdb(n) || '');
+  const lista = [...onde].sort((a, b) => Number(tem(b)) - Number(tem(a)));
+  return <span className="series-onde">{lista.map((n, i) => <span key={n}>{i > 0 && ' · '}<span className={tem(n) ? 'assinado' : undefined}>{n}</span></span>)}</span>;
+}
+
+function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: string) => void; assina: string[] }) {
   const [aberta, setAberta] = useState<Serie | null>(null);
   const [largando, setLargando] = useState(false);
   const lista = [...(d.series || [])].sort((a, b) => ordem(a).localeCompare(ordem(b)));
@@ -212,7 +227,7 @@ function VisaoSeries({ d, mudou }: { d: Dados; mudou: (d: Dados, msg?: string) =
                   {e.contexto && <span className={`series-contexto ${e.contexto.tipo}`}>{e.contexto.texto}</span>}
                   {sit && <span className={sit.perto ? 'series-perto' : 'apagado'}>{sit.texto}</span>}
                   {e.proximo?.titulo && e.proximo.episodio !== 1 && <span className="apagado">"{e.proximo.titulo}"</span>}
-                  {(e.onde || []).length > 0 && <span className="series-onde">{e.onde!.join(' · ')}</span>}
+                  {(e.onde || []).length > 0 && <Onde onde={e.onde!} assina={assina} />}
                 </span>
               </button>
             );
@@ -284,7 +299,7 @@ function VisaoCartaz({ filmes }: { filmes: Filme[] }) {
 }
 
 // rodada: sobe a cada "Atualizar" da lateral, que pede as sessões de novo ao Ingresso.
-function VisaoCinema({ cartaz, temToken, rodada }: { cartaz: Filme[]; temToken: boolean; rodada: number }) {
+function VisaoCinema({ cartaz, temToken, rodada, terminou }: { cartaz: Filme[]; temToken: boolean; rodada: number; terminou: () => void }) {
   const [c, setC] = useState<(Resposta & Cinema) | null>(null);
   const [dia, setDia] = useState<string | null>(null);
   const [aberto, setAberto] = useState<FilmeLocal | null>(null);
@@ -293,10 +308,7 @@ function VisaoCinema({ cartaz, temToken, rodada }: { cartaz: Filme[]; temToken: 
     const t = setInterval(() => ler(), 30 * 60e3);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    setC(null);
-    ler(rodada > 0);
-  }, [rodada]);
+  useEffect(() => void ler(rodada > 0).finally(terminou), [rodada]);
   if (!c) return <Carregando />;
 
   const dias = (c.dias || []).filter((d) => diasAte(d.data) >= 0);
@@ -390,41 +402,239 @@ function VisaoCinema({ cartaz, temToken, rodada }: { cartaz: Filme[]; temToken: 
   );
 }
 
-const guardada = (): Visao => (['cinema', 'cartaz'].includes(localStorage.getItem('series.visao') || '') ? 'cinema' : 'series');
+const guardada = (): Visao => {
+  const v = localStorage.getItem('series.visao') || '';
+  return v === 'cartaz' ? 'cinema' : VISOES.some(([x]) => x === v) ? (v as Visao) : 'series';
+};
+
+// Streamings: o logo abre o site no navegador; "Assino" marca os que a pessoa assina (vêm primeiro e em destaque).
+// Streamings. No computador, todos: primeiro os da pessoa, depois os outros, cada grupo em ordem alfabética. No celular,
+// só os da pessoa (com "Escolher os meus" para mudar). Cada um marca os seus; o logo abre o site.
+function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: (m: Partial<Preferencias>) => Promise<RespPrefs> }) {
+  const [erro, setErro] = useState('');
+  const [escolhendo, setEscolhendo] = useState(false);
+  // Os marcados mudam na hora (com a transição) e são salvos por trás; se falhar, voltam.
+  const [meus, setMeus] = useState<string[] | null>(null);
+  const maisNova = useRef<string[]>([]); // a lista do último clique, já antes de a tela redesenhar
+  useEffect(() => {
+    setMeus(prefs?.streamings ?? null);
+    maisNova.current = prefs?.streamings ?? [];
+  }, [prefs?.streamings]);
+  if (!prefs || !meus) return <Carregando />;
+  const alfabetica = (a: Streaming, b: Streaming) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const daPessoa = STREAMINGS.filter((s) => meus.includes(s.id)).sort(alfabetica);
+  const outros = STREAMINGS.filter((s) => !meus.includes(s.id)).sort(alfabetica);
+  const soOsMeus = NO_CELULAR && !escolhendo;
+  // O cartão desliza até o lugar novo e os outros se acomodam (transição de vista do navegador; sem ela, ou com
+  // "reduzir movimento" no sistema, só muda).
+  const mostrar = (lista: string[]) => {
+    maisNova.current = lista;
+    const vt = (document as Document & { startViewTransition?: (f: () => void) => unknown }).startViewTransition;
+    if (!vt || matchMedia('(prefers-reduced-motion: reduce)').matches) return setMeus(lista);
+    vt.call(document, () => flushSync(() => setMeus(lista)));
+  };
+  const trocar = async (id: string) => {
+    const antes = maisNova.current;
+    const novo = antes.includes(id) ? antes.filter((x) => x !== id) : [...antes, id];
+    mostrar(novo);
+    const r = await mudar({ streamings: novo });
+    if (!r.ok) mostrar(antes);
+    setErro(r.ok ? '' : r.mensagem || 'Não deu para salvar.');
+  };
+  const cartao = (s: Streaming) => {
+    const sim = meus.includes(s.id);
+    return (
+      <div key={s.id} className={`streaming ${sim ? 'assinado' : ''}`} style={{ viewTransitionName: `streaming-${s.id}` }}>
+        <button className="streaming-abrir" title={`Abrir ${s.nome}`} onClick={() => chamar('abrir:externo', s.url)}>
+          <img className={[s.largo && 'largo', s.branco && 'branco'].filter(Boolean).join(' ') || undefined} src={s.logo} alt="" />
+          <span>{s.nome}</span>
+        </button>
+        {!soOsMeus && <button className="streaming-assino" aria-pressed={sim} disabled={prefs.rede} onClick={() => trocar(s.id)}>{sim ? 'Assino' : 'Não assino'}</button>}
+      </div>
+    );
+  };
+  return (
+    <>
+      <p className="apagado">
+        {soOsMeus ? (daPessoa.length ? 'Os seus streamings.' : 'Você ainda não marcou nenhum streaming.')
+          : prefs.rede ? 'Os que você assina se marcam no Solar que cuida da casa.'
+          : 'Marque os que você assina: eles vêm primeiro aqui, aparecem no seu celular e ficam em destaque no onde assistir das séries.'}
+      </p>
+      {erro && <p className="erro">{erro}</p>}
+      {daPessoa.length > 0 && <div className="streamings">{daPessoa.map(cartao)}</div>}
+      {!soOsMeus && outros.length > 0 && (
+        <>
+          {daPessoa.length > 0 && <h3 className="streamings-outros" style={{ viewTransitionName: 'streamings-outros' }}>Outros</h3>}
+          <div className="streamings">{outros.map(cartao)}</div>
+        </>
+      )}
+      {NO_CELULAR && !prefs.rede && <button className="link" onClick={() => setEscolhendo(!escolhendo)}>{escolhendo ? 'Pronto' : 'Escolher os meus'}</button>}
+    </>
+  );
+}
+
+interface Evento {
+  id: string;
+  titulo: string;
+  url: string | null;
+  imagem: string | null;
+  lugar: string;
+  cidade: string;
+  km: number | null;
+  inicio: number;
+  fim: number | null;
+  gratis: boolean;
+  esgotado: boolean;
+  preco: number | null;
+  categorias: string[];
+}
+type Eventos = Resposta & { cidades?: { nome: string; km: number | null }[]; eventos?: Evento[]; categorias?: Record<string, string>; dias?: number; raio?: number; lendo?: boolean; erro?: string | null; foraDoBrasil?: boolean; em?: number | null };
+const isoDe = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const horaDe = (ms: number) => {
+  const d = new Date(ms);
+  return d.getHours() || d.getMinutes() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : null; // meia-noite: o dia todo
+};
+function precoEvento(e: Pick<Evento, 'esgotado' | 'gratis' | 'preco'>) {
+  if (e.esgotado) return 'Esgotado';
+  if (e.gratis) return 'Grátis';
+  if (e.preco == null) return null;
+  return `a partir de R$ ${e.preco.toFixed(e.preco % 1 ? 2 : 0).replace('.', ',')}`;
+}
+
+// Eventos: por dia, os em andamento no topo; a categoria escolhida fica guardada neste computador.
+function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => void }) {
+  const [d, setD] = useState<Eventos | null>(null);
+  const [categoria, setCategoria] = useState(() => localStorage.getItem('eventos.categoria') || '');
+  const ler = (forcar = false) => chamar<Eventos>('eventos:ler', { forcar }).then(setD, (e) => setD({ ok: false, mensagem: limparErro(e) }));
+  useEffect(() => void ler(rodada > 0), [rodada]);
+  useEffect(() => {
+    if (d && !d.lendo) terminou();
+  }, [d]);
+  // Lendo: pergunta de novo a cada 20 s até chegar; depois, a cada 30 min.
+  useEffect(() => {
+    const t = setTimeout(() => ler(), d?.lendo ? 20e3 : 30 * 60e3);
+    return () => clearTimeout(t);
+  }, [d]);
+  if (!d) return <Carregando />;
+  if (!d.ok) return <p className="aviso">{d.mensagem}</p>;
+  if (d.foraDoBrasil) return <p className="apagado">Os eventos são do Sympla, só no Brasil.</p>;
+
+  const agora = Date.now();
+  const lista = d.eventos || [];
+  const contagem = new Map<string, number>();
+  for (const e of lista) for (const c of e.categorias) contagem.set(c, (contagem.get(c) || 0) + 1);
+  const categorias = [...contagem.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+  const ativa = categoria && contagem.has(categoria) ? categoria : '';
+  const filtrados = ativa ? lista.filter((e) => e.categorias.includes(ativa)) : lista;
+  const andamento = filtrados.filter((e) => e.inicio <= agora);
+  const porDia = new Map<string, Evento[]>();
+  for (const e of filtrados.filter((x) => x.inicio > agora)) {
+    const dia = isoDe(e.inicio);
+    porDia.set(dia, [...(porDia.get(dia) || []), e]);
+  }
+  const escolherCategoria = (c: string) => (localStorage.setItem('eventos.categoria', c), setCategoria(c));
+  const linha = (e: Evento, jaComecou: boolean) => {
+    const hora = horaDe(e.inicio);
+    const preco = precoEvento(e);
+    return (
+      <button key={e.id} className="evento" disabled={!e.url} title={e.url ? 'Abrir no Sympla' : undefined} onClick={() => e.url && chamar('abrir:externo', e.url)}>
+        {e.imagem ? <img src={e.imagem} alt="" loading="lazy" /> : <span className="evento-sem-imagem" />}
+        <span className="evento-info">
+          <b>{e.titulo}</b>
+          <span className="apagado">{[jaComecou ? (e.fim ? `até ${new Date(e.fim).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}` : 'agora') : hora, e.lugar, e.km != null && e.km >= 5 ? `${e.km} km` : null].filter(Boolean).join(' · ')}</span>
+          {preco && <span className={e.esgotado ? 'aviso' : e.gratis ? 'ok' : 'apagado'}>{preco}</span>}
+        </span>
+      </button>
+    );
+  };
+  // A primeira cidade é a do local; as outras são as maiores em volta, até o raio.
+  const [daqui, ...emVolta] = d.cidades || [];
+  const onde = !daqui ? '' : emVolta.length ? ` até ${d.raio || 50} km de ${daqui.nome} (também ${emVolta.map((c) => c.nome).join(', ')})` : ` em ${daqui.nome}`;
+  return (
+    <>
+      <p className="apagado">Próximos {d.dias || 14} dias{onde}. Clique num evento para abrir no Sympla.</p>
+      {d.erro && <p className="aviso">A última leitura do Sympla falhou: {d.erro}.</p>}
+      {categorias.length > 0 && (
+        <div className="robo-comodos eventos-categorias" role="group" aria-label="Categoria">
+          <button aria-pressed={!ativa} className={!ativa ? 'ativo' : ''} onClick={() => escolherCategoria('')}>Todos ({lista.length})</button>
+          {categorias.map((c) => <button key={c} aria-pressed={ativa === c} className={ativa === c ? 'ativo' : ''} onClick={() => escolherCategoria(c)}>{d.categorias?.[c] || c} ({contagem.get(c)})</button>)}
+        </div>
+      )}
+      {!lista.length && (d.lendo ? <Carregando texto="Lendo os eventos no Sympla. Isso leva alguns minutos na primeira vez." /> : <p className="apagado">Nenhum evento nos próximos dias.</p>)}
+      {andamento.length > 0 && (
+        <section className="eventos-dia">
+          <h3>Acontecendo</h3>
+          <div className="eventos">{andamento.map((e) => linha(e, true))}</div>
+        </section>
+      )}
+      {[...porDia.entries()].map(([dia, evs]) => (
+        <section key={dia} className="eventos-dia">
+          <h3>{rotuloDia(dia)}</h3>
+          <div className="eventos">{evs.map((e) => linha(e, false))}</div>
+        </section>
+      ))}
+      <p className="apagado cinema-fonte">Eventos do Sympla{d.em ? `, lidos às ${new Date(d.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : ''}. A cidade vem do seu local em Meu perfil, ou do da casa.</p>
+    </>
+  );
+}
 
 export default function PaginaSeries({ irPerfil }: { irPerfil: () => void }) {
   const [d, setD] = useState<(Resposta & Dados) | null>(null);
   const [visao, setVisao] = useState<Visao>(guardada);
   const [msg, setMsg] = useState('');
   const [rodada, setRodada] = useState(0);
+  // Atualizar não limpa a tela: o que já está nela fica, com o botão girando até a leitura nova chegar.
+  const [atualizando, setAtualizando] = useState(false);
+  const terminou = useCallback(() => setAtualizando(false), []);
   const ler = (forcar = false) => chamar<Resposta & Dados>('series:ler', { forcar }).then(setD, (e) => setD({ ok: false, mensagem: limparErro(e) }));
+  const atualizar = () => {
+    setAtualizando(true);
+    if (visao === 'series') ler(true).finally(terminou);
+    else setRodada((n) => n + 1);
+  };
   useEffect(() => {
     ler();
     const t = setInterval(() => ler(), 30 * 60e3);
     return () => clearInterval(t);
   }, []);
-  const escolher = (v: Visao) => (localStorage.setItem('series.visao', v), setVisao(v), setMsg(''));
+  const [prefs, setPrefs] = useState<Preferencias | null>(null);
+  useEffect(() => void chamar<RespPrefs>('perfil:preferencias').then((r) => r.ok && setPrefs({ streamings: r.streamings || [], rede: r.rede }), () => {}), []);
+  // Cliques seguidos: só a resposta do último pedido vale (uma resposta atrasada traria a lista de antes de volta).
+  const ultimoPedido = useRef(0);
+  const mudarPrefs = async (mudar: Partial<Preferencias>) => {
+    const n = ++ultimoPedido.current;
+    const r = await chamar<RespPrefs>('perfil:preferencias', mudar).catch((e): RespPrefs => ({ ok: false, mensagem: limparErro(e) }));
+    if (n !== ultimoPedido.current) return { ...r, ok: true }; // veio outro clique depois: a tela já mostra o dele
+    if (r.ok) setPrefs((p) => ({ ...(p || { streamings: [] }), streamings: r.streamings || [] }));
+    return r;
+  };
+  const escolher = (v: Visao) => (localStorage.setItem('series.visao', v), setVisao(v), setMsg(''), setAtualizando(false));
   const mudou = (nova: Dados, m?: string) => (setD((x) => ({ ...(x as Resposta), ...nova, ok: true })), setMsg(m || ''));
 
   return (
     <Tela id="series">
-      <Topo><h2>Séries e filmes</h2></Topo>
+      <Topo><h2>Lazer</h2></Topo>
       <div className="agenda-pagina">
         <nav className="agenda-lado" aria-label="Visões">
           {VISOES.map(([v, n]) => <button key={v} className={`agenda-visao ${visao === v ? 'ativo' : ''}`} aria-pressed={visao === v} onClick={() => escolher(v)}>{n}</button>)}
-          {(visao === 'cinema' || (d?.ok && !d.semToken && !d.rede)) && <div className="agenda-lado-acoes"><button onClick={() => (visao === 'cinema' ? setRodada((n) => n + 1) : (setD(null), ler(true)))}>Atualizar</button></div>}
+          {(visao === 'cinema' || visao === 'eventos' || (visao === 'series' && d?.ok && !d.semToken && !d.rede)) && <div className="agenda-lado-acoes"><button className="botao-atualizar" disabled={atualizando} aria-busy={atualizando} aria-label={atualizando ? 'Atualizando' : undefined} onClick={atualizar}>{atualizando ? <span className="giro" aria-hidden="true" /> : 'Atualizar'}</button></div>}
         </nav>
         <div key={visao} className="series-conteudo troca">
-          {visao === 'cinema' ? <VisaoCinema cartaz={d?.ok && !d.semToken && !d.rede ? d.cartaz || [] : []} temToken={Boolean(d?.ok && !d.semToken && !d.rede)} rodada={rodada} />
+          {visao === 'streamings' ? <VisaoStreamings prefs={prefs} mudar={mudarPrefs} />
+            : visao === 'eventos' ? <VisaoEventos rodada={rodada} terminou={terminou} />
+            : visao === 'cinema' ? <VisaoCinema cartaz={d?.ok && !d.semToken && !d.rede ? d.cartaz || [] : []} temToken={Boolean(d?.ok && !d.semToken && !d.rede)} rodada={rodada} terminou={terminou} />
             : !d ? <Carregando />
             : !d.ok ? <p className="aviso">{d.mensagem}</p>
-            : d.rede ? <p className="apagado">Séries e filmes aparecem no Solar que cuida da casa.</p>
+            : d.rede ? <p className="apagado">As séries aparecem no Solar que cuida da casa.</p>
             : d.semToken ? <p className="apagado">Para ver as séries e os filmes, coloque o token de leitura do TMDB (themoviedb.org, gratuito) em <button className="link" onClick={irPerfil}>Meu perfil</button>.</p>
             : (
               <>
                 {msg && <p className="ok">{msg}</p>}
                 {d.erro && <p className="aviso">A última leitura do TMDB falhou: {d.erro}.</p>}
-                <VisaoSeries d={d} mudou={mudou} />
+                <VisaoSeries d={d} mudou={mudou} assina={prefs?.streamings || []} />
               </>
             )}
         </div>

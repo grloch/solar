@@ -284,6 +284,26 @@ export async function definirLocal(destino, id, local) {
   return m;
 }
 
+// O que cada morador escolhe para a página Lazer (os streamings que assina).
+// Não é segredo: fica no moradores.json, como o local. Lista vazia apaga.
+export const PREFERENCIAS = {
+  streamings: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^[a-z0-9]{2,20}$/.test(s)))].slice(0, 30),
+};
+export async function definirPreferencias(destino, id, mudar) {
+  const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
+  const lista = dados.moradores || [];
+  const m = lista.find((x) => x.id === id);
+  if (!m) throw new Error('Morador não encontrado.');
+  for (const [chave, limpar] of Object.entries(PREFERENCIAS)) {
+    if (!(chave in (mudar || {}))) continue;
+    const v = limpar(mudar[chave]);
+    if (v.length) m[chave] = v;
+    else delete m[chave];
+  }
+  await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });
+  return m;
+}
+
 // Quem saiu da casa sai também da central: a Pessoa e o login (o do dono nunca). Devolve o que não deu para apagar.
 export async function tirarDoHa(chamarWs, saem, donoUserId) {
   const falhas = [];

@@ -1,5 +1,5 @@
 // Meu perfil: Meu local, o lugar de cada um (guardado como local_tempo). Sem escolher, vale o da casa; com um local,
-// o tempo (Casa e página do Tempo) e os cinemas perto (Séries e filmes) seguem ele. Procura cidade, bairro, rua ou endereço, ou marca no mapa (clique, ou o centro do mapa
+// o tempo (Casa e página do Tempo) e os cinemas perto (Lazer) seguem ele. Procura cidade, bairro, rua ou endereço, ou marca no mapa (clique, ou o centro do mapa
 // pelo teclado); o ponto marcado só vale depois de "Usar este local".
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import L from 'leaflet';

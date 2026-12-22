@@ -299,7 +299,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil: () => voi
   const { janelas, abrir } = useJanelasDaAgenda(dados);
   const casa = useCasa();
   const daCasa = useAtencao();
-  // Episódio novo hoje das séries acompanhadas (Séries e filmes), como no mordomo.
+  // Episódio novo hoje das séries acompanhadas (Lazer), como no mordomo.
   const [episodios, setEpisodios] = useState<{ id: number; nome: string; temporada: number; episodio: number; hora?: string; aprox?: boolean }[]>([]);
   useEffect(() => {
     chamar<Resposta & { hoje?: typeof episodios }>('series:ler').then((r) => setEpisodios((r.ok && r.hoje) || []), () => {});

@@ -582,6 +582,9 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .agenda-visao.ativo { background: rgb(var(--tinta) / 0.1); color: var(--texto); font-weight: 600; }
 .agenda-lado-acoes { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; }
 .agenda-lado-acoes > button:first-child { flex: 1; padding: 7px 12px; font-size: 12px; }
+.botao-atualizar { display: inline-flex; align-items: center; justify-content: center; min-height: 31px; }
+.botao-atualizar .giro { width: 12px; height: 12px; border-width: 2px; flex: none; }
+.botao-atualizar:disabled { opacity: 1; cursor: progress; }
 .agenda-lado .agenda-legenda { flex-direction: column; margin: 18px 0 0; padding-left: 4px; }
 .agenda-cabeca { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; position: relative; }
 .agenda-cabeca button { width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; }
@@ -773,7 +776,7 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .hoje-nova .aviso { flex-basis: 100%; margin: 0; }
 @media (max-width: 900px) { .hoje { grid-template-columns: minmax(0, 1fr); } }
 
-/* Séries e filmes (do mordomo): as visões à esquerda (as da Agenda), pôsteres do TMDB. */
+/* Lazer (do mordomo): as visões à esquerda (as da Agenda), pôsteres do TMDB. */
 .series-conteudo { min-width: 0; }
 .series-capa { flex: none; display: block; width: 62px; aspect-ratio: 2 / 3; border-radius: 6px; object-fit: cover; background: var(--painel2); }
 .series-capa.vazia { border: 1px dashed var(--borda); }
@@ -808,6 +811,32 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .cinema-dias { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .cinema-dias .agenda-visao { width: auto; padding: 8px 16px; }
 .cinema-fonte { margin-top: 20px; font-size: 12px; }
+.series-onde .assinado { color: var(--texto); font-weight: 600; }
+
+/* Lazer: streamings e eventos */
+.streamings { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 14px 0; }
+.streaming { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid transparent; border-radius: 12px; background: var(--painel); }
+.streaming.assinado { border-color: var(--sol); }
+.streaming:not(.assinado) .streaming-abrir { opacity: 0.55; }
+.streaming-abrir { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 104px; padding: 14px 10px 8px; border: 0; border-radius: 8px; background: transparent; font-weight: 600; }
+.streaming-abrir:hover, .streaming-abrir:focus-visible { background: var(--painel2); opacity: 1; }
+.streaming-abrir img { height: 40px; max-width: 85%; object-fit: contain; }
+.streaming-abrir img.largo { height: 64px; margin: -12px 0; }
+.streaming-assino { font-size: 13px; }
+/* Marcar um streaming: o cartão desliza até o grupo novo (startViewTransition, PaginaSeries.tsx). */
+::view-transition-group(*) { animation-duration: 0.35s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+.streamings-outros { margin: 22px 0 0; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.streaming-assino[aria-pressed='true'] { border-color: var(--sol); color: var(--sol); }
+.eventos-categorias { margin: 12px 0 4px; }
+.eventos-dia h3 { margin: 22px 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.eventos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.evento { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 0; border-radius: 10px; background: var(--painel); text-align: left; font-weight: 400; }
+.evento:hover:not(:disabled), .evento:focus-visible { background: var(--painel2); }
+.evento img, .evento-sem-imagem { flex: none; width: 96px; aspect-ratio: 16 / 10; border-radius: 6px; object-fit: cover; background: var(--painel2); }
+.evento-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.evento-info b { font-weight: 600; overflow-wrap: anywhere; }
+.evento-info span { font-size: 13px; }
 .cinema-horarios { min-width: 0; }
 .cinema-cine { margin: 0 0 16px; }
 .cinema-cine-nome { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -1034,3 +1063,4 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
   .opcao.ativo, .agrupar button.ativo { color: #fff; }
   .agenda-celula.hoje .agenda-num, .tempo-antigo { color: #fff; }
 }
+:root[data-fundo='branco'] .streaming-abrir img.branco { filter: brightness(0); }

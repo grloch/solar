@@ -28,7 +28,7 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
+import { definirLocal, definirPreferencias, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
@@ -37,6 +37,7 @@ import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
+import { criarEventos } from './eventos.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import dns from 'node:dns/promises';
@@ -640,7 +641,7 @@ for (const [canal, fazer, falhou] of [
     }
   });
 
-// Séries e filmes: a lista de cada morador fica na casa (series/<id>.json), lida no TMDB com o token dele.
+// Lazer (séries): a lista de cada morador fica na casa (series/<id>.json), lida no TMDB com o token dele.
 const seriesGuardadas = new Map(); // morador -> dados (o arquivo, para não reler a casa a cada vez)
 async function seriesDe(m) {
   if (!seriesGuardadas.has(m.id)) {
@@ -1166,6 +1167,41 @@ ipcMain.handle('cinema:ler', async (_e, { forcar = false } = {}) => {
     cinema ??= criarCinema(path.join(app.getPath('userData'), 'cinema.json'));
     const lugar = (await localDeQuemUsa()) || (await central.lugarDaCasa());
     return { ok: true, ...(await cinema(lugar, { forcar: Boolean(forcar) })) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Eventos na cidade de quem usa (o local do tempo, ou o da casa): Sympla, sem chave.
+let eventos = null;
+ipcMain.handle('eventos:ler', async (_e, { forcar = false } = {}) => {
+  try {
+    eventos ??= criarEventos(path.join(app.getPath('userData'), 'eventos.json'));
+    const lugar = (await localDeQuemUsa()) || (await central.lugarDaCasa());
+    return { ok: true, ...eventos(lugar, { forcar: Boolean(forcar) }) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Por trás, a cada hora: os eventos da cidade da casa e do local de cada morador, para a tela abrir já com eles.
+async function lerEventosPorTras() {
+  eventos ??= criarEventos(path.join(app.getPath('userData'), 'eventos.json'));
+  const lugares = [await central.lugarDaCasa().catch(() => null), ...(moradoresCache || []).map((m) => m.local_tempo)].filter((l) => Number.isFinite(l?.latitude));
+  for (const l of lugares) eventos(l);
+}
+// Os streamings que a pessoa assina (Lazer). Ficam no moradores.json, como o
+// local: no Solar conectado pela rede, só se lê.
+let filaDePreferencias = Promise.resolve();
+ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
+  try {
+    const { m } = await euMorador();
+    if (mudar === undefined) return { ok: true, streamings: m.streamings || [], rede: rede.ehRede(lerConfig()) };
+    if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
+    // Em fila: cliques seguidos gravam na ordem em que chegaram (cada um lê e regrava o moradores.json).
+    const gravar = filaDePreferencias.then(() => definirPreferencias(lerConfig().destino, m.id, mudar || {}));
+    filaDePreferencias = gravar.catch(() => {});
+    const novo = await gravar;
+    moradoresCache = null;
+    return { ok: true, streamings: novo.streamings || [] };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1813,6 +1849,9 @@ app.whenReady().then(async () => {
   }
   conferirLicenca().catch(() => {});
   setInterval(() => conferirLicenca().catch(() => {}), 6 * 3600e3);
+  // Os eventos do Lazer: 2 min depois de ligar (para não disputar com a casa subindo) e a cada hora.
+  setTimeout(() => contexto().catch(() => {}).then(lerEventosPorTras).catch(() => {}), 2 * 60e3);
+  setInterval(() => lerEventosPorTras().catch(() => {}), 3600e3);
   ligarPainel().catch((e) => console.log('painel:', e.message));
 });
 

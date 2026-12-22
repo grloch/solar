@@ -1,4 +1,4 @@
-// Séries e filmes (do mordomo, camera-relay/series.mjs): as séries que cada morador acompanha, com o próximo
+// Séries da página Lazer (do mordomo, camera-relay/series.mjs): as séries que cada morador acompanha, com o próximo
 // episódio, o contexto (em exibição, estreia, renovada, terminou...), onde assistir no Brasil e as novidades
 // (temporada nova com data, renovação); e os filmes em cartaz no Brasil. Dados do TMDB, com o token de cada um
 // (Meu perfil); a hora do episódio vem do TVmaze (séries de canal) ou da hora de costume do streaming.

@@ -1,5 +1,5 @@
 // As páginas do mordomo, trazidas do painel do celular na parede (o projeto de origem). Por enquanto são só a prévia:
-// o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo, Séries e filmes, Histórico, Impressora 3D e Robô aspirador já são de verdade: src/renderer/hoje, agenda, tempo, series, historico, impressora e robo). "pc": aparece no Solar do computador; as outras são só do
+// o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo, Lazer, Histórico, Impressora 3D e Robô aspirador já são de verdade: src/renderer/hoje, agenda, tempo, series, historico, impressora e robo). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
 export interface PaginaDoMordomo {
@@ -45,9 +45,9 @@ export const PAGINAS: PaginaDoMordomo[] = [
   },
   {
     id: 'series',
-    nome: 'Séries e filmes',
-    resumo: 'Lançamentos das séries que cada um segue e as sessões dos cinemas perto de casa.',
-    mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões dos cinemas perto de casa, com o horário levando à compra'],
+    nome: 'Lazer',
+    resumo: 'Séries que cada um segue, cinemas e eventos perto de casa e os streamings.',
+    mostra: ['Episódios novos das séries seguidas (com a chave do TMDB, em Meu perfil)', 'Sessões dos cinemas perto de casa, com o horário levando à compra', 'Eventos das próximas 2 semanas', 'Os streamings que cada um assina'],
     pc: true,
   },
   {

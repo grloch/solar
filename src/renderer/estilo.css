@@ -1459,6 +1459,18 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .painel-codigo .codigo { font-size: 2rem; font-weight: 700; letter-spacing: 0.12em; font-family: ui-monospace, Consolas, monospace; margin: 6px 0; }
 .entrar-codigo { font-size: 1.4rem; letter-spacing: 0.1em; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
 
+/* Avisos e perguntas da casa no celular (midia/Avisos.tsx): por cima de tudo, até do protetor da parede */
+.avisos-faixa { position: fixed; left: 12px; right: 12px; top: 64px; z-index: 95; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.aviso-item { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--painel); color: var(--texto); box-shadow: 0 6px 24px rgb(0 0 0 / 0.45); border-left: 4px solid var(--sol); }
+.aviso-item > svg { flex: none; width: 22px; height: 22px; margin-top: 2px; color: var(--sol); }
+.aviso-texto { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 1rem; line-height: 1.35; }
+.aviso-fechar { flex: none; background: none; border: 0; padding: 4px; color: inherit; opacity: 0.7; }
+.aviso-fechar svg { width: 20px; height: 20px; }
+.pergunta-texto { font-size: 1.15rem; line-height: 1.4; margin: 4px 0 18px; white-space: pre-line; }
+.pergunta-opcoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.pergunta-opcoes button { flex: 1; min-width: 120px; padding: 14px 16px; font-size: 1.05rem; }
+.avisos-nota { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 96; padding: 10px 16px; border-radius: 999px; background: var(--painel); border: 1px solid var(--borda); color: var(--texto); box-shadow: 0 4px 18px rgb(0 0 0 / 0.4); max-width: 90vw; text-align: center; }
+
 /* Tema claro (fundo branco): as cores escritas direto acima, que só servem no escuro. */
 :root[data-fundo='branco'] {
   .lateral { background: rgb(0 0 0 / 0.03); }

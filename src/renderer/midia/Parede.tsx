@@ -188,7 +188,15 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
     };
     window.addEventListener('pointerdown', tocou, { capture: true, passive: true });
     window.addEventListener('keydown', tocou, { capture: true });
+    // Um aviso ou uma pergunta da casa (Avisos.tsx) acorda o protetor e a noite, por um minuto.
+    const acordar = () => {
+      toque.current = Date.now();
+      acordado.current = Date.now() + ACORDADO_MS;
+      setAgora(Date.now());
+    };
+    window.addEventListener('solar:acordar', acordar);
     return () => {
+      window.removeEventListener('solar:acordar', acordar);
       clearInterval(t);
       window.removeEventListener('pointerdown', tocou, { capture: true });
       window.removeEventListener('keydown', tocou, { capture: true });

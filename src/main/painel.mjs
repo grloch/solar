@@ -34,9 +34,10 @@ export const CANAIS_DO_CELULAR = new Set([
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
+  'avisos:ler', 'avisos:responder',
 ]);
 // Os avisos que vão ao celular (os da janela que fazem sentido lá).
-export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro']);
+export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro', 'aviso:novo', 'aviso:fim']);
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
@@ -234,6 +235,13 @@ export function criarPainel(o) {
       if (!EVENTOS_DO_CELULAR.has(evento)) return;
       const linha = `event: ${evento}\ndata: ${JSON.stringify(dados ?? {})}\n\n`;
       for (const c of clientes) c.res.write(linha);
+    },
+    // Um aviso só aos celulares cuja sessão passa no filtro (os avisos da casa: cada um vê os seus).
+    avisarSe(evento, dados, filtro) {
+      if (!EVENTOS_DO_CELULAR.has(evento)) return;
+      const valem = sessoesValidas(o.lerSessoes());
+      const linha = `event: ${evento}\ndata: ${JSON.stringify(dados ?? {})}\n\n`;
+      for (const c of clientes) if (valem[c.resumo] && filtro(valem[c.resumo].sessao)) c.res.write(linha);
     },
     // Tira as sessões de um morador (removido da casa) e as que não valem mais.
     esquecer(filtro) {

@@ -4,7 +4,8 @@
 // Importado antes de tudo no main.tsx (o solar.ts lê window.solar ao carregar).
 export {};
 
-const EVENTOS = ['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro'];
+// Os mesmos do EVENTOS_DO_CELULAR do painel.mjs (o scripts/checar.mjs confere).
+const EVENTOS = ['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro', 'aviso:novo', 'aviso:fim'];
 
 // No app do Android: diz se o menu do app está dentro do da página (sem ele, o botão do canto aparece).
 const menuDoApp = (sim: boolean) => {

@@ -28,14 +28,31 @@ template:
           hospede: "{{ trigger.event.data.hospede | default(false) }}"
           ate: "{{ trigger.event.data.ate | default(none) }}"
 
-# Avisos pela assistente (Telegram dos moradores): script.solar_avisar com "texto" e "para" (admins,
-# todos, a Pessoa de um morador, o grupo de um perfil ou uma lista deles). A assistente só escuta no próprio computador.
+# Avisos pela assistente (Telegram dos moradores) e nos celulares da casa (o Solar mostra; o painel da casa também
+# fala): script.solar_avisar com "texto" e "para" (admins, todos, a Pessoa de um morador, o grupo de um perfil ou uma
+# lista deles). Perguntas com botões: script.solar_perguntar, que espera a primeira resposta, de onde vier (o
+# Telegram, um celular ou o painel da casa). A assistente só escuta no próprio computador.
 rest_command:
   solar_avisar:
     url: "http://127.0.0.1:8126/avisar"
     method: post
     content_type: "application/json"
     payload: '{"para": {{ para | default("admins") | tojson }}, "texto": {{ texto | tojson }}}'
+  solar_perguntar:
+    url: "http://127.0.0.1:8126/pergunta"
+    method: post
+    content_type: "application/json"
+    payload: '{"id": {{ id | tojson }}, "texto": {{ texto | tojson }}, "opcoes": {{ opcoes | tojson }}, "para": {{ para | default("admins") | tojson }}}'
+  solar_pergunta_responder:
+    url: "http://127.0.0.1:8126/pergunta/responder"
+    method: post
+    content_type: "application/json"
+    payload: '{"id": {{ id | tojson }}, "resposta": {{ resposta | tojson }}, "origem": {{ origem | default("celular") | tojson }}, "quem": {{ quem | default("") | tojson }}}'
+  solar_pergunta_fechar:
+    url: "http://127.0.0.1:8126/pergunta/fechar"
+    method: post
+    content_type: "application/json"
+    payload: '{"id": {{ id | tojson }}}'
 
 script:
   solar_avisar:
@@ -55,8 +72,176 @@ script:
         default: admins
         selector:
           text:
+      titulo:
+        name: Título
+        selector:
+          text:
+      id:
+        name: Id do aviso
+        description: Um aviso novo com o mesmo id substitui o anterior nos celulares (ex. chuva, porta).
+        selector:
+          text:
+      minutos:
+        name: Minutos nos celulares
+        default: 30
+        selector:
+          number:
+            min: 1
+            max: 720
+            unit_of_measurement: min
     sequence:
-      - action: rest_command.solar_avisar
-        data:
+      # Os celulares da casa (o Solar ouve o evento): o aviso aparece, e o painel da casa fala.
+      - event: solar_aviso
+        event_data:
+          id: "{{ id | default('') }}"
+          titulo: "{{ titulo | default('') }}"
           texto: "{{ texto }}"
           para: "{{ para | default('admins') }}"
+          minutos: "{{ minutos | default(30) | int }}"
+      - action: rest_command.solar_avisar
+        continue_on_error: true
+        data:
+          texto: "{{ (titulo ~ '\n') if titulo | default('') else '' }}{{ texto }}"
+          para: "{{ para | default('admins') }}"
+
+  # Pergunta com botões no Telegram de quem recebe e nos celulares da casa ao mesmo tempo. Vale a primeira resposta,
+  # de onde vier: a pergunta some dos outros lugares, o Telegram mostra quem respondeu. Devolve {resposta, origem,
+  # quem} (resposta = none se passar o tempo):
+  #   - action: script.solar_perguntar
+  #     data: { id: porta, mensagem: "A porta ficou aberta. Fechar?", opcoes: [{rotulo: Fechar, valor: fechar}, {rotulo: Deixar, valor: deixar}] }
+  #     response_variable: r
+  solar_perguntar:
+    alias: Perguntar pela assistente
+    icon: mdi:chat-question-outline
+    mode: parallel
+    max: 10
+    fields:
+      id:
+        name: Id da pergunta
+        description: Letras, números e _. Uma pergunta nova com o mesmo id substitui a antiga.
+        required: true
+        selector:
+          text:
+      titulo:
+        name: Título
+        selector:
+          text:
+      mensagem:
+        name: Mensagem
+        required: true
+        selector:
+          text:
+            multiline: true
+      opcoes:
+        name: Opções
+        description: 'Lista de {rotulo, valor}. Sem opções, um botão "Feito".'
+        selector:
+          object:
+      para:
+        name: Para quem
+        description: Como no solar_avisar.
+        default: admins
+        selector:
+          text:
+      minutos:
+        name: Minutos esperando
+        default: 60
+        selector:
+          number:
+            min: 1
+            max: 900
+            unit_of_measurement: min
+    sequence:
+      - variables:
+          pid: "{{ (id | string | regex_replace('[^A-Za-z0-9_]', ''))[:40] }}"
+          lista: "{{ opcoes if opcoes is defined and opcoes else [{'rotulo': 'Feito', 'valor': 'feito'}] }}"
+          texto: "{{ (titulo ~ '\n') if titulo | default('') else '' }}{{ mensagem }}"
+      - event: solar_pergunta
+        event_data:
+          id: "{{ pid }}"
+          titulo: "{{ titulo | default('') }}"
+          texto: "{{ mensagem }}"
+          opcoes: "{{ lista }}"
+          para: "{{ para | default('admins') }}"
+          minutos: "{{ minutos | default(60) | int }}"
+      - action: rest_command.solar_perguntar
+        continue_on_error: true
+        data:
+          id: "{{ pid }}"
+          texto: "{{ texto }}"
+          opcoes: "{{ lista }}"
+          para: "{{ para | default('admins') }}"
+      - wait_for_trigger:
+          - trigger: event
+            event_type: solar_resposta
+            event_data:
+              pergunta: "{{ pid }}"
+        timeout:
+          minutes: "{{ minutos | default(60) | int }}"
+        continue_on_timeout: true
+      - if: "{{ not wait.trigger }}"
+        then:
+          - event: solar_pergunta_fim
+            event_data:
+              id: "{{ pid }}"
+          - action: rest_command.solar_pergunta_fechar
+            continue_on_error: true
+            data:
+              id: "{{ pid }}"
+      - variables:
+          resultado: >-
+            {{ {'resposta': wait.trigger.event.data.resposta if wait.trigger else none,
+                'origem': wait.trigger.event.data.origem if wait.trigger else none,
+                'quem': wait.trigger.event.data.quem if wait.trigger else none} }}
+      - stop: Respondida ou sem resposta
+        response_variable: resultado
+
+  # A resposta dada num celular (o Solar chama). A assistente decide se foi a primeira; sem a assistente (desligada),
+  # a central conta a resposta direto. Devolve {ok} (falso: já tinha sido respondida).
+  solar_responder:
+    alias: Responder uma pergunta
+    icon: mdi:reply-outline
+    mode: parallel
+    max: 10
+    fields:
+      pergunta:
+        name: Id da pergunta
+        required: true
+        selector:
+          text:
+      resposta:
+        name: Resposta (o valor da opção)
+        required: true
+        selector:
+          text:
+      origem:
+        name: De onde
+        selector:
+          text:
+      quem:
+        name: Quem respondeu
+        selector:
+          text:
+    sequence:
+      - action: rest_command.solar_pergunta_responder
+        continue_on_error: true
+        response_variable: r
+        data:
+          id: "{{ pergunta }}"
+          resposta: "{{ resposta }}"
+          origem: "{{ origem | default('celular') }}"
+          quem: "{{ quem | default('') }}"
+      - variables:
+          status: "{{ r.status if r is defined and r is mapping and r.status is defined else 0 }}"
+      - if: "{{ status | int not in [200, 409] }}"
+        then:
+          - event: solar_resposta
+            event_data:
+              pergunta: "{{ pergunta }}"
+              resposta: "{{ resposta }}"
+              origem: "{{ origem | default('celular') }}"
+              quem: "{{ quem | default('') }}"
+      - variables:
+          resultado: "{{ {'ok': status | int != 409} }}"
+      - stop: Pronto
+        response_variable: resultado

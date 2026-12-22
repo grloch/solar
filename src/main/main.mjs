@@ -37,6 +37,7 @@ import { procurarBambu } from './bambu-rede.mjs';
 import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
+import { criarQuadro, quemVe, paraTela } from './avisos.mjs';
 import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO, gerarCodigo, resumoDoCodigo, MINUTOS_DO_CODIGO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
 import * as spotifyApi from './spotify.mjs';
@@ -1797,6 +1798,49 @@ async function entrarPeloCelular(usuario, senha) {
     fetch(`${c.haUrl}/auth/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokens.refresh_token }) }).catch(() => {});
   }
 }
+// ---------- Avisos e perguntas nos celulares (avisos.mjs) ----------
+// A central manda (script.solar_avisar e solar_perguntar) e o Solar entrega a quem é: o celular de cada morador e o
+// painel da casa, se alguém a quem é está em casa. Responder num lugar fecha a pergunta nos outros (e no Telegram).
+const quadro = criarQuadro();
+async function quemVeAgora() {
+  await contexto().catch(() => {});
+  const lista = moradoresCache || [];
+  const pessoas = central.pessoas();
+  return (item, sessao) => quemVe(item, sessao, lista, pessoas);
+}
+async function avisoDaCasa(tipo, d) {
+  if (tipo === 'solar_aviso' || tipo === 'solar_pergunta') {
+    const i = tipo === 'solar_aviso' ? quadro.aviso(d) : quadro.pergunta(d);
+    if (!i) return;
+    const ve = await quemVeAgora();
+    painel?.avisarSe('aviso:novo', paraTela(i), (s) => ve(i, s));
+    return;
+  }
+  const i = quadro.fechar(String(tipo === 'solar_resposta' ? d.pergunta : d.id));
+  if (!i) return;
+  const rotulo = i.opcoes.find((o) => o.valor === String(d.resposta))?.rotulo || '';
+  const resposta = tipo === 'solar_resposta';
+  painel?.avisar('aviso:fim', { chave: i.chave, resposta: rotulo, quem: resposta ? String(d.quem || '') : '', origem: resposta ? String(d.origem || '') : '', semResposta: !resposta });
+}
+ipcMain.handle('avisos:ler', async () => {
+  const ve = await quemVeAgora();
+  const s = sessaoAtual();
+  return { ok: true, itens: quadro.abertos().filter((i) => ve(i, s)).map(paraTela) };
+});
+ipcMain.handle('avisos:responder', async (_e, id, valor) => {
+  const s = sessaoAtual();
+  const i = quadro.pegar(`pergunta:${id}`);
+  if (!i || !(await quemVeAgora())(i, s)) return { ok: false, ja: true, mensagem: 'Essa pergunta já foi respondida.' };
+  if (!i.opcoes.some((o) => o.valor === valor)) return { ok: false, mensagem: 'Essa resposta não é uma das opções.' };
+  try {
+    const r = await central.chamarScript('solar_responder', { pergunta: i.id, resposta: valor, origem: s?.painelId ? `no painel ${s.nome}` : 'no celular', quem: s?.painelId ? '' : s?.nome || '' });
+    if (r.ok === false) return { ok: false, ja: true, mensagem: 'Essa pergunta já tinha sido respondida (pelo Telegram ou outro celular).' };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: `A central não respondeu: ${e.message}` };
+  }
+});
+
 // Painéis da casa: o celular na parede não é de um morador. Um administrador gera em Meu perfil um código com o nome
 // do painel e o perfil que ele usa (o que ele vê e controla, como um morador daquele perfil; nunca o de administrador),
 // e o celular entra com ele. O código vale uma vez, por alguns minutos; o Solar guarda só o resumo. Tirar o painel
@@ -2110,6 +2154,7 @@ app.whenReady().then(async () => {
     reconectou: () => enviar('casa:recarregar'),
     telegram: (d) => telegramUsado(d).catch(() => {}),
     moradorNovo: moradorPeloBot,
+    daCasa: (tipo, d) => void avisoDaCasa(tipo, d).catch((e) => console.log('avisos:', e.message)),
     // Os moradores ou as permissões da casa mudaram em outro Solar.
     dados: () => {
       if (!rede.ehRede(lerConfig())) return;

@@ -5,6 +5,7 @@ import PaginaSpotify from './midia/PaginaSpotify';
 import PaginaComputador from './midia/PaginaComputador';
 import PaginaBluetooth from './midia/PaginaBluetooth';
 import Parede, { ehPainel } from './midia/Parede';
+import Avisos from './midia/Avisos';
 import { useVoltaParaCasa } from './midia/Volta';
 import { useMenuNoApp } from './midia/MenuDoApp';
 import MenuGrande, { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR, type BlocoDoMenu } from './midia/MenuGrande';
@@ -325,6 +326,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'sobre' && <Sobre />}
       </section>
       {NO_CELULAR && <Parede nome={sessao.nome} aba={aba} />}
+      {NO_CELULAR && <Avisos fala={painelDaCasa || ehPainel()} />}
     </div>
   );
 }

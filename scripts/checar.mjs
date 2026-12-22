@@ -950,6 +950,8 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   });
   const porta = await p.pronto();
   const quem = await (await fetch(`http://127.0.0.1:${porta}/api/casa`)).json();
+  const doCelularTs = fs.readFileSync(path.join(raiz, 'src', 'renderer', 'celular.ts'), 'utf8').match(/const EVENTOS = \[([^\]]*)\]/)?.[1].match(/'[^']+'/g).map((x) => x.slice(1, -1)) || [];
+  ok(doCelularTs.length === pn.EVENTOS_DO_CELULAR.size && doCelularTs.every((e) => pn.EVENTOS_DO_CELULAR.has(e)), 'painel: o celular escuta os mesmos eventos que o Solar manda (celular.ts e painel.mjs)');
   ok(quem.solar === true && quem.casa === 'Casa de Teste' && quem.dev === false && Object.keys(quem).length === 3, 'painel: /api/casa diz só que é um Solar, o nome da casa e se é o do código (o app do Android acha assim)');
   {
     const pedidos = [];
@@ -1272,6 +1274,35 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
       r27.some((e) => /anivers/i.test(e.titulo) && new Date(e.inicio).getMonth() === 4 && new Date(e.inicio).getDate() === 10),
     'feriados: as cidades escolhidas junto aos nacionais, um evento por feriado com o "Onde", e o ano sem arquivo repetido (a Páscoa recalculada)',
   );
+}
+
+// Avisos e perguntas da casa nos celulares (src/main/avisos.mjs): quem vê, o quadro, a troca pelo mesmo id e o prazo.
+{
+  const av = await import(new URL('../src/main/avisos.mjs', import.meta.url));
+  const gente = [
+    { id: 'm1', nome: 'Ana', perfil: 'admin', pessoa: 'ana' },
+    { id: 'm2', nome: 'Bia', perfil: 'morador', pessoa: 'bia' },
+    { id: 'm3', nome: 'Caio', perfil: 'crianca', pessoa: 'caio' },
+  ];
+  const nomes = (para) => av.destinatarios(para, gente).map((m) => m.nome).join();
+  ok(nomes('admins') === 'Ana' && nomes('todos') === 'Ana,Bia,Caio' && nomes('person.bia') === 'Bia' && nomes("['admins', 'caio']") === 'Ana,Caio' && nomes('group.solar_perfil_morador, m1') === 'Bia,Ana' && nomes('') === 'Ana', 'avisos: para quem (admins, todos, a Pessoa, o grupo do perfil, lista em texto)');
+  const pessoas = [{ entidade: 'person.ana', id: 'ana', estado: 'not_home' }, { entidade: 'person.bia', id: 'bia', estado: 'home' }];
+  const doAdmin = { para: 'admins' };
+  const daBia = { para: 'person.bia' };
+  const painel = { painelId: 'p1', moradorId: '', nome: 'Sala', perfil: 'morador' };
+  ok(av.quemVe(doAdmin, { moradorId: 'm1' }, gente, pessoas) && !av.quemVe(doAdmin, { moradorId: 'm2' }, gente, pessoas) && !av.quemVe(doAdmin, null, gente, pessoas), 'avisos: o celular de cada um vê só os dele');
+  ok(!av.quemVe(doAdmin, painel, gente, pessoas) && av.quemVe(daBia, painel, gente, pessoas) && av.quemVe({ para: 'person.caio' }, painel, gente, pessoas), 'avisos: o painel da casa vê os de quem está em casa (ou sem saber), e não os de quem saiu');
+  let agora = 1e6;
+  const q = av.criarQuadro({ agora: () => agora });
+  const a1 = q.aviso({ id: 'chuva', texto: 'Vai chover', minutos: 10 });
+  q.aviso({ id: 'chuva', texto: 'Vai chover forte', minutos: 10 });
+  const semId = q.aviso({ texto: 'Outro' });
+  const p = q.pergunta({ id: 'porta x', texto: 'Fechar a porta?', opcoes: [{ rotulo: 'Fechar', valor: 'fechar' }, { rotulo: 'Deixar', valor: 'deixar' }, { rotulo: 'sem valor' }] });
+  ok(a1.chave === 'aviso:chuva' && q.abertos().filter((i) => i.tipo === 'aviso').length === 2 && q.pegar('aviso:chuva').texto === 'Vai chover forte' && semId.id && p.id === 'portax' && p.opcoes.length === 2, 'avisos: o mesmo id troca o aviso; a pergunta guarda só as opções certas');
+  ok(!q.aviso({ texto: '  ' }) && !q.pergunta({ id: 'x', texto: 'sem opções' }) && !Object.keys(av.paraTela(p)).includes('para'), 'avisos: sem texto ou sem opções não entra; a tela não recebe para quem mais vai');
+  ok(q.fechar('portax')?.id === 'portax' && q.fechar('portax') === null, 'avisos: a pergunta fecha uma vez só (a primeira resposta)');
+  agora += 11 * 60e3;
+  ok(!q.pegar('aviso:chuva') && q.abertos().length === 1, 'avisos: o aviso some quando passa o tempo dele');
 }
 
 if (falhas) {

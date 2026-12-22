@@ -584,8 +584,84 @@ async function tratarConvidado(c, chat, texto, comando) {
   return enviar(chat, n ? 'Recado entregue.' : 'Não consegui entregar: quem te cadastrou está sem Telegram.');
 }
 
+// ---------- Perguntas (script.solar_perguntar, na central) ----------
+// A mesma pergunta aparece no Telegram de cada destinatário e nos celulares da casa (o Solar mostra). Vale a primeira
+// resposta, de onde vier: a assistente decide (responderPergunta), conta para a central (evento solar_resposta) e
+// troca o texto das mensagens daqui, tirando os botões. id -> { id, texto, opcoes, aberta, mensagens: [{ chat, id, token }] }
+const perguntas = new Map();
+const GUARDAR_PERGUNTA_MS = 24 * 3600e3;
+const limparPerguntas = () => {
+  for (const [id, p] of perguntas) if (!p.aberta && Date.now() - p.fechadaEm > GUARDAR_PERGUNTA_MS) perguntas.delete(id);
+};
+async function anotarPergunta(p, nota) {
+  for (const m of p.mensagens) {
+    await chamar('editMessageText', { chat_id: m.chat, message_id: m.id, text: `${p.texto}\n\n${nota}`, reply_markup: { inline_keyboard: [] } }, m.token).catch((e) => !/not modified/.test(e.message) && registrar('pergunta: não consegui editar:', e.message));
+  }
+}
+export async function perguntar({ id, texto, opcoes, para }) {
+  limparPerguntas();
+  const antiga = perguntas.get(id);
+  if (antiga?.aberta) {
+    Object.assign(antiga, { aberta: false, fechadaEm: Date.now() });
+    anotarPergunta(antiga, 'Substituída por uma pergunta nova.');
+  }
+  // Guarda antes de mandar: o celular pode responder enquanto o Telegram demora.
+  const p = { id, texto, opcoes, aberta: true, mensagens: [] };
+  perguntas.set(id, p);
+  if (!TOKEN) return 0;
+  const teclado = { inline_keyboard: [] };
+  for (let i = 0; i < opcoes.length; i += 3) teclado.inline_keyboard.push(opcoes.slice(i, i + 3).map((o) => ({ text: o.rotulo, callback_data: `r:${id}:${o.valor}`.slice(0, 64) })));
+  const com = destinatarios(para).filter(chatDe);
+  for (const m of com) {
+    const chat = chatDe(m);
+    const token = tokenPara(chat);
+    const enviada = await chamar('sendMessage', { chat_id: chat, text: texto, reply_markup: teclado }, token).catch((e) => registrar('pergunta: não foi para', m.nome, e.message));
+    if (enviada) p.mensagens.push({ chat, id: enviada.message_id, token });
+  }
+  // Respondida enquanto mandava: as mensagens já mostram a resposta.
+  if (!p.aberta && p.nota) anotarPergunta(p, p.nota);
+  registrar(`pergunta ${id} para ${com.map((m) => m.nome).join(', ') || 'ninguém com Telegram'}`);
+  return com.length;
+}
+// 'ok' na primeira resposta; 'respondida' depois (ou pergunta que a assistente não conhece).
+export async function responderPergunta(id, valor, origem, quem) {
+  const p = perguntas.get(id);
+  if (!p?.aberta) return 'respondida';
+  p.aberta = false;
+  try {
+    await ha('events/solar_resposta', { metodo: 'POST', corpo: { pergunta: id, resposta: valor, origem, quem } });
+  } catch (e) {
+    p.aberta = true;
+    throw e;
+  }
+  p.fechadaEm = Date.now();
+  const rotuloDela = p.opcoes.find((o) => o.valor === valor)?.rotulo ?? valor;
+  p.nota = `${rotuloDela}: respondido por ${quem || 'alguém'}${origem === 'telegram' ? '' : ` (${origem})`}.`;
+  anotarPergunta(p, p.nota);
+  return 'ok';
+}
+// A central desistiu de esperar: tira os botões.
+export function fecharPergunta(id) {
+  const p = perguntas.get(id);
+  if (!p?.aberta) return;
+  Object.assign(p, { aberta: false, fechadaEm: Date.now() });
+  anotarPergunta(p, 'Ficou sem resposta.');
+}
+async function tocouResposta(q) {
+  const fim = (text, alerta) => chamar('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: Boolean(alerta) }).catch(() => {});
+  const [, id, valor] = q.data.split(':');
+  const m = moradorDoChat(q.message?.chat?.id);
+  const r = await responderPergunta(id, valor, 'telegram', m?.nome || '').catch((e) => (registrar('pergunta:', e.message), 'erro'));
+  if (r === 'ok') return fim('Respondido.');
+  if (r === 'erro') return fim('A central não respondeu. Tente de novo.', true);
+  await fim('Essa pergunta já foi respondida.', true);
+  // Sobrou o botão (a assistente reiniciou e esqueceu a pergunta): tira.
+  if (!perguntas.has(id)) chamar('editMessageReplyMarkup', { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+}
+
 // Um botão tocado: só vale para o chat que recebeu a lista, e o morador de agora (o cadastro pode ter mudado).
 async function tocou(q) {
+  if (/^r:[a-z0-9_]{1,40}:/i.test(q.data || '')) return tocouResposta(q);
   const daCasa = !donoAtual();
   if (daCasa && /^[pif]:-?\d+(:[\w-]+)?$/.test(q.data || '')) return tocouPedido(q, String(q.message?.chat?.id));
   if (daCasa && /^v:[le]:[0-9a-f]{8}$/.test(q.data || '')) return tocouVisita(q, String(q.message?.chat?.id));

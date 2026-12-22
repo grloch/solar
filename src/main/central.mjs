@@ -24,6 +24,7 @@ const assinaturas = new Map(); // id do pedido -> quem recebe os eventos dele (c
 const estados = new Map();
 const comodoDe = new Map(); // entity_id -> área (para as permissões por cômodo)
 let avisos = { mudou: () => {}, precisaEntrar: () => {}, reconectou: () => {}, dados: () => {} };
+export const EVENTOS_DOS_AVISOS = ['solar_aviso', 'solar_pergunta', 'solar_resposta', 'solar_pergunta_fim'];
 let jaConectou = false; // a primeira conexão não é "reconexão"
 let recusado = false; // a central pediu a senha: o vigia espera o morador entrar de novo
 let vigia = null;
@@ -200,6 +201,8 @@ function abrir(url, token) {
         chamar({ type: 'subscribe_events', event_type: 'state_changed' }, 10000).catch(() => s.close());
         chamar({ type: 'subscribe_events', event_type: 'solar_telegram' }, 10000).catch(() => {}); // só admin assina: quem não é fica sem
         chamar({ type: 'subscribe_events', event_type: 'solar_morador_novo' }, 10000).catch(() => {});
+        // Os avisos e as perguntas da casa (script.solar_avisar e solar_perguntar), para os celulares.
+        for (const tipo of EVENTOS_DOS_AVISOS) chamar({ type: 'subscribe_events', event_type: tipo }, 10000).catch(() => {});
         // Aparelho que entrou ou saiu (integração nova, impressora conectada): a tela relê a casa.
         chamar({ type: 'subscribe_events', event_type: 'entity_registry_updated' }, 10000).catch(() => {});
         vigiar();
@@ -210,6 +213,7 @@ function abrir(url, token) {
       if (m.type === 'event' && assinaturas.has(m.id)) return assinaturas.get(m.id)(m.event);
       if (m.type === 'event' && m.event?.event_type === 'solar_telegram') return avisos.telegram?.(m.event.data || {});
       if (m.type === 'event' && m.event?.event_type === 'solar_morador_novo') return avisos.moradorNovo?.(m.event.data || {});
+      if (m.type === 'event' && EVENTOS_DOS_AVISOS.includes(m.event?.event_type)) return avisos.daCasa?.(m.event.event_type, m.event.data || {});
       if (m.type === 'event' && m.event?.event_type === 'entity_registry_updated') {
         if (['create', 'remove'].includes(m.event.data?.action)) registroMudou();
         return;
@@ -643,6 +647,16 @@ export async function naCentral(msg, prazo = 30000) {
 }
 
 // Um evento na central (a presença do Mac manda o solar_presenca, como a assistente).
+// Onde está a Pessoa de cada morador (person.*): o id dela no cadastro e o entity_id levam ao estado ('home', ...).
+export function pessoas() {
+  return [...estados.values()].filter((e) => e.entity_id.startsWith('person.')).map((e) => ({ entidade: e.entity_id, id: e.attributes?.id || '', estado: e.state }));
+}
+// Um script da central que devolve resposta (script.solar_responder): { ok, ... }.
+export async function chamarScript(nome, variaveis) {
+  await conectar();
+  const r = await chamar({ type: 'call_service', domain: 'script', service: nome, service_data: variaveis, return_response: true }, 30000);
+  return r?.response || {};
+}
 export async function dispararEvento(tipo, dados) {
   await conectar();
   await chamar({ type: 'fire_event', event_type: tipo, event_data: dados });

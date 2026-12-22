@@ -758,6 +758,15 @@ soAdmin('computador:ler', async () => {
     return { ok: false, mensagem: e.message };
   }
 });
+// Encerrar um programa da lista (com a confirmação na tela): só administrador, e nunca o que segura o sistema ou a casa.
+soAdmin('computador:encerrar', async (_e, nome) => {
+  try {
+    await computador.encerrar(String(nome || ''));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 ipcMain.handle('computador:midia', async () => {
   try {
     return { ok: true, windows: computador.windows, midia: await computador.midia() };

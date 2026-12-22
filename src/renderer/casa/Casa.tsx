@@ -107,7 +107,7 @@ function Agora({ irImpressora }: { irImpressora: (vigia: string) => void }) {
 }
 
 // A agenda de quem está usando, nos próximos 3 dias (o resto do ajuste vale também para a página da Agenda).
-export function AgendaDaCasa({ irAgenda, irPerfil }: { irAgenda: () => void; irPerfil: () => void }) {
+export function AgendaDaCasa({ irAgenda, irPerfil }: { irAgenda: () => void; irPerfil?: () => void }) {
   const agora = useAgora();
   const hoje = inicioDoDia(agora);
   const { dados, erro } = useAgenda(hoje, maisDias(hoje, 22));
@@ -202,7 +202,7 @@ function FaixaDaCasa({ admin, irSpotify, irComputador, mostrou }: { admin: boole
   );
 }
 
-export default function Casa({ nome, admin, irAgenda, irPerfil, irTempo, irImpressora, irSpotify, irComputador }: { nome: string; admin: boolean; irAgenda: () => void; irPerfil: () => void; irTempo: () => void; irImpressora: (vigia: string) => void; irSpotify: () => void; irComputador: () => void }) {
+export default function Casa({ nome, admin, irAgenda, irPerfil, irTempo, irImpressora, irSpotify, irComputador }: { nome: string; admin: boolean; irAgenda: () => void; irPerfil?: () => void; irTempo: () => void; irImpressora: (vigia: string) => void; irSpotify: () => void; irComputador: () => void }) {
   const casa = useCasa();
   useEffect(() => {
     const t = setInterval(() => casa.ativa && casa.carregarTempo(), 15 * 60e3);

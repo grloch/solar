@@ -1,11 +1,11 @@
 // Computador (só no celular, de administrador), trazido do painel do mordomo: o computador da casa visto de longe.
 // Processador, memória, disco e bateria; o que toca nele, com os botões de mídia; e os programas que mais gastam
-// (os de mesmo nome juntos). Só leitura: encerrar programa ou mexer na casa se faz no próprio computador.
+// (os de mesmo nome juntos), cada um com Encerrar (com confirmação; o que segura o sistema e a casa, não).
 import { useCallback, useEffect, useState } from 'react';
-import { Carregando, Icone, Msg, Tela, Topo } from '../comum';
+import { Carregando, Dialogo, Icone, Msg, Tela, Topo } from '../comum';
 import { chamar, useMensagem, type Resposta } from '../solar';
 
-interface Processo { nome: string; cpu: number; memMB: number; quantos: number }
+interface Processo { nome: string; cpu: number; memMB: number; quantos: number; podeEncerrar?: boolean }
 interface Midia { app: string; titulo: string; artista: string; tocando: boolean; atual: boolean }
 type Dados = Resposta & {
   windows?: boolean;
@@ -72,6 +72,8 @@ export function MidiaDoComputador({ midia, avisar }: { midia: Midia[]; avisar: (
 export default function PaginaComputador() {
   const [d, setD] = useState<Dados | null>(null);
   const [msg, avisar] = useMensagem();
+  const [encerrar, setEncerrar] = useState<Processo | null>(null);
+  const [encerrando, setEncerrando] = useState(false);
   const ler = useCallback(async () => {
     const r = await chamar<Dados>('computador:ler').catch((e) => ({ ok: false, mensagem: String(e?.message || e) }) as Dados);
     setD((antes) => (r.ok || !antes?.ok ? r : antes)); // uma leitura que falha não apaga a tela
@@ -81,6 +83,14 @@ export default function PaginaComputador() {
     const t = setInterval(() => !document.hidden && ler(), LER_MS);
     return () => clearInterval(t);
   }, [ler]);
+  const confirmar = async (p: Processo) => {
+    setEncerrando(true);
+    const r = await chamar('computador:encerrar', p.nome).catch((e) => ({ ok: false, mensagem: String(e?.message || e) }) as Resposta);
+    setEncerrando(false);
+    setEncerrar(null);
+    avisar(r.ok ? `${p.nome} encerrado.` : r.mensagem, r.ok ? 'ok' : 'erro');
+    void ler();
+  };
   let corpo;
   if (!d) corpo = <Carregando texto="Lendo o computador..." />;
   else if (!d.ok) corpo = <p className="erro">{d.mensagem}</p>;
@@ -100,15 +110,24 @@ export default function PaginaComputador() {
         <section className="pc-processos">
           <h3>Programas que mais gastam</h3>
           <table>
-            <thead><tr><th>Programa</th><th>CPU</th><th>Memória</th></tr></thead>
+            <thead><tr><th>Programa</th><th>CPU</th><th>Memória</th><th><span className="oculto">Encerrar</span></th></tr></thead>
             <tbody>
               {(d.processos || []).map((p) => (
-                <tr key={p.nome}><td>{p.nome}{p.quantos > 1 && <small> ({p.quantos})</small>}</td><td>{p.cpu}%</td><td>{p.memMB >= 1024 ? `${gb(p.memMB)} GB` : `${p.memMB} MB`}</td></tr>
+                <tr key={p.nome}><td>{p.nome}{p.quantos > 1 && <small> ({p.quantos})</small>}</td><td>{p.cpu}%</td><td>{p.memMB >= 1024 ? `${gb(p.memMB)} GB` : `${p.memMB} MB`}</td><td>{p.podeEncerrar && <button className="pc-encerrar" aria-label={`Encerrar ${p.nome}`} onClick={() => setEncerrar(p)}>Encerrar</button>}</td></tr>
               ))}
             </tbody>
           </table>
         </section>
         <Msg m={msg} />
+        {encerrar && (
+          <Dialogo id="pc-encerrar" titulo={`Encerrar ${encerrar.nome}?`} fechar={() => setEncerrar(null)}>
+            <p>{encerrar.quantos > 1 ? `Fecha os ${encerrar.quantos} processos dele` : 'Fecha o programa'} no computador, na hora. O que não foi salvo nele se perde.</p>
+            <div className="acoes">
+              <button onClick={() => setEncerrar(null)}>Cancelar</button>
+              <button className="perigo" disabled={encerrando} onClick={() => void confirmar(encerrar)}>{encerrando ? 'Encerrando...' : 'Encerrar'}</button>
+            </div>
+          </Dialogo>
+        )}
       </div>
     );
   }

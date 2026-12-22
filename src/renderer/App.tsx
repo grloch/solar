@@ -185,6 +185,8 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   // Rotinas e Integrações seguem vivas ao trocar de tela: uma mudança por salvar, uma conexão em andamento.
   const viva = (id: string) => aba === id || abertas.includes(id);
   // No celular: o nome da página na barra de cima e os blocos do menu grande.
+  // Meu perfil é do computador: no celular, nenhuma página leva até ele (os textos dizem onde fica).
+  const irPerfil = NO_CELULAR ? undefined : () => abrir('perfil');
   const nomeDaAba = (id: string) => (id.startsWith('m:') ? sublinks.find((p) => `m:${p.id}` === id)?.nome : ABAS.find(([a]) => a === id)?.[1]) || '';
   const bloco = (id: string, nome: string, abrirIsso = () => abrir(id), ativo = aba === id): BlocoDoMenu => ({
     id, nome, ativo, abrir: abrirIsso,
@@ -225,7 +227,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       {NO_CELULAR && menu && <div className="celular-veu" onClick={() => abrirMenu(false)} />}
       {NO_CELULAR ? (
         <nav className="lateral menu-grande" aria-label="Menu" hidden={!menu}>
-          {menu && <MenuGrande blocos={blocosDoMenu} fechar={() => abrirMenu(false)} irPerfil={() => abrir('perfil')} perfilAberto={aba === 'perfil'} sair={sair} nome={sessao.nome} versao={`${config.assistente ? `${config.assistente} · ` : ''}v${versao}`} />}
+          {menu && <MenuGrande blocos={blocosDoMenu} fechar={() => abrirMenu(false)} sair={sair} nome={sessao.nome} versao={`${config.assistente ? `${config.assistente} · ` : ''}v${versao}`} />}
         </nav>
       ) : (
       <nav className="lateral">
@@ -283,21 +285,21 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       )}
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
         {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
-        {aba === 'casa' && <Casa nome={sessao.nome} admin={admin} irSpotify={() => abrir('m:spotify')} irComputador={() => abrir('m:computador')} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} irTempo={() => abrir('m:tempo')} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
+        {aba === 'casa' && <Casa nome={sessao.nome} admin={admin} irSpotify={() => abrir('m:spotify')} irComputador={() => abrir('m:computador')} irAgenda={() => abrir('m:agenda')} irPerfil={irPerfil} irTempo={() => abrir('m:tempo')} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
         {aba === 'm:tempo' && <PaginaTempo />}
-        {aba === 'm:series' && <PaginaSeries irPerfil={() => abrir('perfil')} />}
-        {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
-        {aba === 'm:agenda' && <PaginaAgenda irPerfil={() => abrir('perfil')} />}
+        {aba === 'm:series' && <PaginaSeries irPerfil={irPerfil} />}
+        {aba === 'm:hoje' && <PaginaHoje irPerfil={irPerfil} irAgenda={() => abrir('m:agenda')} />}
+        {aba === 'm:agenda' && <PaginaAgenda irPerfil={irPerfil} />}
         {aba === 'm:historico' && admin && <PaginaHistorico />}
         {aba === 'm:compras' && <PaginaCompras />}
         {aba === 'm:impressora' && <PaginaImpressora vigia={impressoraAberta} />}
         {aba === 'm:robo' && <PaginaRobo id={robo} escolher={setRobo} />}
-        {aba === 'm:spotify' && NO_CELULAR && <PaginaSpotify irPerfil={() => abrir('perfil')} voltar={() => void voltar.current()} />}
+        {aba === 'm:spotify' && NO_CELULAR && <PaginaSpotify irPerfil={irPerfil} voltar={() => void voltar.current()} />}
         {aba === 'm:computador' && NO_CELULAR && admin && <PaginaComputador />}
         {aba === 'm:bluetooth' && NO_CELULAR && <PaginaBluetooth />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} irRobo={(id) => (setRobo(id), abrir('m:robo'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
-        {aba === 'perfil' && <MeuPerfil />}
+        {aba === 'perfil' && !NO_CELULAR && <MeuPerfil />}
         {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:robo', 'm:compras', 'm:spotify', 'm:computador', 'm:bluetooth'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}

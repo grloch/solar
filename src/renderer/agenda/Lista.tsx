@@ -2,7 +2,7 @@
 // "agora · até", o que começa em até 1 hora com "em X min" (pulsando nos 10 minutos antes), o convite sem resposta
 // com "?" e as recusadas e canceladas riscadas, se o ajuste pedir. O ajuste abre num botão à vista, como o da luz.
 import { useState } from 'react';
-import { Dialogo, Icone } from '../comum';
+import { Dialogo, Icone, LinkDoPerfil } from '../comum';
 import { DIAS_MAX, DIAS_MIN, coresDe, diasDaAgenda, doDia, emQuanto, hora, inicioDoDia, nomeDoDia, useAjuste, visiveis, type Agenda, type Dados, type Evento, type Fds } from './dados';
 
 const BREVE_MS = 60 * 60e3;
@@ -115,7 +115,7 @@ export function ListaAgenda({ dados, agora, abrir, dias: fixos }: { dados: Dados
 // Avisos de agenda: sem link, link com problema (sem mostrar o link) e o Solar conectado pela rede.
 export function AvisosDaAgenda({ dados, irPerfil }: { dados: Dados; irPerfil?: () => void }) {
   if (dados.rede) return <p className="sub">A agenda aparece no Solar que cuida da casa.</p>;
-  if (dados.semLinks) return <p className="sub">Sem agenda ainda. Coloque os links .ics das suas agendas em {irPerfil ? <button className="link" onClick={irPerfil}>Meu perfil</button> : 'Meu perfil'}.</p>;
+  if (dados.semLinks) return <p className="sub">Sem agenda ainda. Coloque os links .ics das suas agendas em <LinkDoPerfil ir={irPerfil} />.</p>;
   const ruins = dados.agendas.filter((g) => g.erro);
   return ruins.length ? <p className="sub aviso">{ruins.map((g) => `${g.nome}: ${g.erro}`).join('; ')}.</p> : null;
 }

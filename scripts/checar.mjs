@@ -1232,6 +1232,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const j = pc.juntarProcessos([{ nome: 'Code', cpu: 2, memMB: 100 }, { nome: 'Code', cpu: 3, memMB: 50 }, { nome: 'Outro', cpu: 1, memMB: 900 }, { cpu: 9 }]);
   ok(j.length === 2 && j[0].nome === 'Code' && j[0].cpu === 5 && j[0].quantos === 2, 'computador: os processos de mesmo nome juntos, os que mais gastam primeiro');
   ok(pc.nomeDoApp('Spotify.exe') === 'Spotify' && pc.nomeDoApp('MSEdge') === 'Edge' && pc.limparMidia([{ app: 'Chrome', titulo: 'x', estado: 'Paused' }, { app: 'Spotify.exe', titulo: 'y', estado: 'Playing', atual: true }])[0].app === 'Spotify', 'computador: a mídia do Windows com o nome do app, a atual primeiro');
+  ok(pc.podeEncerrar('chrome') && pc.podeEncerrar('Code.exe') && !pc.podeEncerrar('svchost') && !pc.podeEncerrar('System') && !pc.podeEncerrar('Memory Compression') && !pc.podeEncerrar('vmmemWSL') && !pc.podeEncerrar('Solar') && !pc.podeEncerrar('electron') && !pc.podeEncerrar("x'; Stop-Computer") && !pc.podeEncerrar(''), 'computador: encerrar programa, nunca o que segura o sistema, a casa ou o Solar');
   const mem = { visto: new Map(), bateria: new Map(), subiu: new Map() };
   pc.juntarBluetooth([{ nome: 'Fone', bateria: 40, conectado: true }, { nome: 'Fone', bateria: 40, conectado: false }, { nome: 'Mouse', bateria: {}, conectado: true }], mem, 0);
   const bt = pc.juntarBluetooth([{ nome: 'Fone', bateria: 45, conectado: false }], mem, 60e3);

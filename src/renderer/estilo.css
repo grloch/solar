@@ -1148,8 +1148,9 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
   :root[data-plataforma='celular'] .agenda-mes-nome { font-size: 14px; }
   :root[data-plataforma='celular'] .agenda-dias-cab { padding: 2px 2px 4px; font-size: 11px; }
   /* O nome da página já está na barra de cima: sem o título, a agenda sobe e ganha a altura dele. */
-  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-topo { display: none; }
-  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-corpo { padding-top: 12px; }
+  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-topo, :root[data-plataforma='celular'] [data-tela='meu-perfil'] .tela-topo, :root[data-plataforma='celular'] [data-tela='computador'] .tela-topo { display: none; }
+  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-corpo, :root[data-plataforma='celular'] [data-tela='meu-perfil'] .tela-corpo, :root[data-plataforma='celular'] [data-tela='computador'] .tela-corpo { padding-top: 12px; }
+  :root[data-plataforma='celular'] .indice { max-height: calc(100vh - 80px); }
 }
 /* Faixa da direita da Casa no celular (Casa.tsx): o computador e o Spotify, como no mordomo. */
 .casa-faixa { display: flex; gap: 10px; }
@@ -1259,6 +1260,23 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 /* Onde tocar: uma lista, como no mordomo (o que toca agora em verde). */
 .spotify-aparelhos { display: flex; flex-direction: column; min-width: min(416px, 80vw); }
 .spotify-estilos { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+/* O índice das páginas compridas (Meu perfil): uma coluna parada à esquerda, com a seção à vista marcada. */
+.com-indice { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; align-items: start; }
+.indice { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 140px); overflow-y: auto; padding: 8px 0; }
+.indice button { padding: 7px 12px; border: none; border-left: 2px solid transparent; border-radius: 0 8px 8px 0; background: none; color: var(--apagado); font-size: 14px; text-align: left; }
+.indice button:hover, .indice button:focus-visible { color: var(--texto); background: rgb(var(--tinta) / 0.05); }
+.indice button.atual { border-left-color: var(--sol); color: var(--texto); font-weight: 600; background: rgb(var(--tinta) / 0.06); }
+.com-indice-corpo { min-width: 0; }
+.com-indice-corpo > section.grupo { scroll-margin-top: 12px; }
+.com-indice-corpo h3[tabindex='-1']:focus { outline: none; } /* o foco vai ao título só para o leitor de tela seguir */
+@media (max-width: 760px) { .com-indice { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; } .indice button { font-size: 13px; padding: 6px 8px; } }
+/* Só para leitores de tela. */
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pc-encerrar { padding: 4px 10px; font-size: 13px; }
+.parede-ajuste { display: flex; flex-direction: column; gap: 16px; width: min(420px, 70vw); max-width: 100%; }
+.parede-ajuste select { width: 100%; max-width: 100%; box-sizing: border-box; }
+.parede-ajuste label { display: flex; flex-direction: column; gap: 8px; }
+.parede-ajuste .sub { margin: 0; }
 .feriados-busca { margin-top: 12px; }
 .feriados-busca label { display: flex; flex-direction: column; gap: 6px; }
 .feriados-achadas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }

@@ -90,6 +90,10 @@ export const Carregando = ({ texto }: { texto?: string }) => (
   <div className="carregando" role="status" aria-label={texto || 'Carregando'}><span className="giro" />{texto && <p>{texto}</p>}</div>
 );
 
+// O caminho para Meu perfil num texto: no computador, um link; no celular (onde Meu perfil não abre), só o nome.
+export const LinkDoPerfil = ({ ir }: { ir?: () => void }) =>
+  ir ? <button type="button" className="link" onClick={ir}>Meu perfil</button> : <>Meu perfil, no Solar do computador</>;
+
 // Chave de ligar e desligar.
 export const Chave = ({ ligada, mudar, nome, travada }: { ligada: boolean; mudar: (sim: boolean) => void; nome?: string; travada?: boolean }) => (
   <input type="checkbox" role="switch" className="chave" aria-label={nome} checked={ligada} disabled={travada} onChange={(e) => mudar(e.target.checked)} />

@@ -1,10 +1,10 @@
 // O celular na parede (o app no modo "Painel da casa"), como no mordomo:
-// - Protetor de tela: depois de 10 min sem toque, de dia, cobre o painel e vai trocando de tela a cada 20 s: o horário,
+// - Protetor de tela: depois de 10 min sem toque (ajustável em cada aparelho, no menu), de dia, cobre o painel e vai trocando de tela a cada 20 s: o horário,
 //   o clima, a agenda e o dia de hoje (o que pede atenção e as tarefas), e uma tela para cada impressora ou robô
 //   que pede olho (TelasDeAtencao.tsx). Tela sem nada é pulada. Anda alguns pixels a
 //   cada 2 min para não marcar a tela. Um toque fecha e o painel está onde estava. Com a música tocando num computador
 //   e o "Protetor de tela com a música" ligado, fica só nos gráficos do som (ProtetorDoSom.tsx), sem trocar.
-// - Modo noturno: das 23h às 7h, só o relógio, bem apagado. Um toque acorda o painel por 1 minuto (cada toque dá mais
+// - Modo noturno: das 23h às 7h (ajustável, ou desligado), só o relógio, bem apagado. Um toque acorda o painel por 1 minuto (cada toque dá mais
 //   um). Com o Spotify aberto não há protetor nem noite: a música manda.
 // No app como "Meu celular" e no navegador, nada disso liga.
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
@@ -18,9 +18,27 @@ import { iconeDe, nomeDe } from '../tempo/condicoes';
 import { chaveDaTela, TelaDoAparelho, useTelasDeAtencao } from './TelasDeAtencao';
 import ProtetorDoSom, { useSomNoProtetor } from './ProtetorDoSom';
 
-const PROTETOR_MIN = 10;
-const NOITE_DE = 23;
-const NOITE_ATE = 7;
+// Os tempos de cada aparelho (Configurações, Protetor e noite, no menu): guardados nele, porque o painel é do lugar.
+export interface AjusteDaParede { protetorMin: number | null; noiteDe: number | null; noiteAte: number }
+export const AJUSTE_PADRAO: AjusteDaParede = { protetorMin: 10, noiteDe: 23, noiteAte: 7 };
+const CHAVE_AJUSTE = 'parede.ajuste';
+export function lerAjusteDaParede(): AjusteDaParede {
+  try {
+    const a = JSON.parse(localStorage.getItem(CHAVE_AJUSTE) || '{}');
+    const hora = (v: unknown, padrao: number | null) => (v === null ? null : Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 23 ? (v as number) : padrao);
+    return {
+      protetorMin: a.protetorMin === null ? null : Number.isInteger(a.protetorMin) && a.protetorMin > 0 ? a.protetorMin : AJUSTE_PADRAO.protetorMin,
+      noiteDe: hora(a.noiteDe, AJUSTE_PADRAO.noiteDe),
+      noiteAte: hora(a.noiteAte, AJUSTE_PADRAO.noiteAte) ?? AJUSTE_PADRAO.noiteAte,
+    };
+  } catch {
+    return AJUSTE_PADRAO;
+  }
+}
+export const gravarAjusteDaParede = (a: AjusteDaParede) => localStorage.setItem(CHAVE_AJUSTE, JSON.stringify(a));
+// De noite? Atravessando a meia-noite (23h às 7h) ou não (13h às 15h); noiteDe null: sem modo noturno.
+export const ehNoite = (hora: number, a: AjusteDaParede) =>
+  a.noiteDe !== null && a.noiteDe !== a.noiteAte && (a.noiteDe < a.noiteAte ? hora >= a.noiteDe && hora < a.noiteAte : hora >= a.noiteDe || hora < a.noiteAte);
 const ACORDADO_MS = 60e3;
 const PASSO_MS = 15e3;
 const TROCA_MS = 20e3; // quanto cada tela do protetor fica
@@ -181,8 +199,9 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
   const hora = d.getHours();
   // Para ver sem esperar (teste): localStorage['parede.ver'] = 'noite' ou 'protetor'.
   const ver = localStorage.getItem('parede.ver');
-  const noite = (ver === 'noite' || hora >= NOITE_DE || hora < NOITE_ATE) && agora > acordado.current;
-  const protetor = !noite && (ver === 'protetor' || agora - toque.current > PROTETOR_MIN * 60e3);
+  const ajuste = lerAjusteDaParede();
+  const noite = (ver === 'noite' || ehNoite(hora, ajuste)) && agora > acordado.current;
+  const protetor = !noite && (ver === 'protetor' || (ajuste.protetorMin !== null && agora - toque.current > ajuste.protetorMin * 60e3));
   if (!noite && !protetor) return null;
   const [dx, dy] = DESLOCA[Math.floor(agora / 120e3) % DESLOCA.length];
   // O toque que fecha não chega ao painel embaixo.

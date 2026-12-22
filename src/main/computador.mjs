@@ -92,6 +92,20 @@ async function metricasDoSistema() {
   };
 }
 
+// --- Encerrar um programa (todos os processos de mesmo nome, como a linha da lista) ---
+// O que segura o sistema, a casa (o WSL e o Docker, onde a central roda) e o próprio Solar não se encerram por aqui.
+const PROTEGIDOS = [
+  'system', 'registry', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'svchost', 'fontdrvhost', 'dwm',
+  'explorer', 'sihost', 'ctfmon', 'audiodg', 'spoolsv', 'memory compression', 'secure system', 'msmpeng', 'searchindexer', 'wmiprvse', 'runtimebroker', 'taskhostw', 'startmenuexperiencehost', 'shellexperiencehost', 'searchhost', 'textinputhost', 'idle',
+  'vmmem', 'vmmemwsl', 'vmcompute', 'wsl', 'wslservice', 'wslhost', 'wslrelay', 'docker', 'dockerd', 'com.docker.backend', 'docker desktop',
+  'solar', 'electron', 'node', 'powershell', 'pwsh', 'conhost',
+  'launchd', 'kernel_task', 'windowserver', 'loginwindow', 'systemd', 'init', 'xorg', 'gnome-shell', 'kwin_x11', 'kwin_wayland',
+];
+export const podeEncerrar = (nome) => {
+  const n = String(nome || '').trim().toLowerCase().replace(/\.exe$/, '');
+  return Boolean(n) && n.length <= 80 && !/[\\/'"`$;|&<>]/.test(n) && !PROTEGIDOS.includes(n) && !n.startsWith('com.docker');
+};
+
 // --- Mídia do Windows (a mesma do painel de volume: Spotify, navegador, qualquer app que avisa o sistema) ---
 const MIDIA_PRE = `
 $ErrorActionPreference='Stop'
@@ -276,7 +290,7 @@ export function criarComputador() {
     },
     metricas() {
       if (metricas && Date.now() - metricas.em < METRICAS_MS) return metricas.promessa;
-      const promessa = (NO_WINDOWS ? metricasWindows() : metricasDoSistema()).then((m) => ({ ...m, nome: os.hostname(), ligadoHaS: Math.round(os.uptime()) }));
+      const promessa = (NO_WINDOWS ? metricasWindows() : metricasDoSistema()).then((m) => ({ ...m, processos: m.processos.map((p) => ({ ...p, podeEncerrar: podeEncerrar(p.nome) })), nome: os.hostname(), ligadoHaS: Math.round(os.uptime()) }));
       metricas = { em: Date.now(), promessa };
       promessa.catch(() => (metricas = null));
       return promessa;
@@ -287,6 +301,15 @@ export function criarComputador() {
       const promessa = ps(SCRIPT_MIDIA, 10e3).then((s) => limparMidia(JSON.parse(s || '[]'))).catch(() => []);
       midia = { em: Date.now(), promessa };
       return promessa;
+    },
+    // Só um nome que está na lista agora (a última leitura) e não é protegido.
+    async encerrar(nome) {
+      if (!podeEncerrar(nome)) throw new Error('Esse programa não se encerra pelo celular.');
+      const lista = (await (metricas?.promessa ?? this.metricas()).catch(() => null))?.processos || [];
+      if (!lista.some((p) => p.nome === nome)) throw new Error('Esse programa não está mais aberto.');
+      if (NO_WINDOWS) await ps(`Stop-Process -Name '${String(nome).replace(/'/g, "''")}' -Force -ErrorAction Stop`, 15e3);
+      else await rodar('pkill', ['-x', String(nome)], 15e3);
+      metricas = null;
     },
     async acaoDeMidia(acao) {
       if (!NO_WINDOWS) throw new Error('Os botões de mídia só funcionam no Windows.');

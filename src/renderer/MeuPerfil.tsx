@@ -1,6 +1,7 @@
 // Meu perfil: cada um vê e muda só o próprio. Nome, senha do login, Telegram, o fundo de tela, as chaves pessoais (os segredos só a
 // pessoa vê: a tela só sabe se estão preenchidos) e o que as permissões deixam. Perfil e login, só o administrador muda.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import ComIndice from './Indice';
 import { Carregando, Chave, Icone, Msg, Tela, Topo } from './comum';
 import { LogoDoSpotify } from './casa/Casa';
 import AssistenteSpotify from './midia/AssistenteSpotify';
@@ -329,12 +330,14 @@ export default function MeuPerfil() {
     if (r.ok) setSenha({ atual: '', nova: '', repetir: '' });
   };
 
+  const secoes = useRef<HTMLDivElement>(null);
   if (!dados) return <Tela id="meu-perfil">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   const p = dados.permissoes;
   const mudar = (chave: string, v: string) => setValores((x) => ({ ...x, [chave]: v }));
   return (
     <Tela id="meu-perfil">
       <Topo><h2>Meu perfil</h2></Topo>
+      <ComIndice alvo={secoes} rotulo="Partes de Meu perfil">
 
       <section className="grupo">
         <h3>Quem sou</h3>
@@ -417,6 +420,7 @@ export default function MeuPerfil() {
           </>
         )}
       </section>
+      </ComIndice>
     </Tela>
   );
 }

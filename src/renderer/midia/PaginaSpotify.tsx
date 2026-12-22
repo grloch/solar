@@ -140,7 +140,7 @@ function Aparelhos({ atual, fechar, escolher }: { atual: string | null; fechar: 
   );
 }
 
-export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil: () => void; voltar: () => void }) {
+export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil?: () => void; voltar: () => void }) {
   const [e, setE] = useState<Lido | null>(null);
   const [recebido, setRecebido] = useState(0);
   const [msg, avisar] = useMensagem();
@@ -198,7 +198,7 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil: () => vo
   else if (!e.ok) corpo = <p className="erro">{e.mensagem}</p>;
   else if (e.rede) corpo = <p className="sub">O Spotify aparece no celular ligado ao Solar que cuida da casa.</p>;
   else if (e.semConta)
-    corpo = <div className="spotify-vazio"><p>Ligue a sua conta do Spotify para ver e controlar a música por aqui.</p><p className="sub">No Solar do computador, em Meu perfil, Spotify: um passo a passo guia tudo (uns 5 minutos, uma vez só).</p><button onClick={irPerfil}>Abrir Meu perfil</button></div>;
+    corpo = <div className="spotify-vazio"><p>Ligue a sua conta do Spotify para ver e controlar a música por aqui.</p><p className="sub">No Solar do computador, em Meu perfil, Spotify: um passo a passo guia tudo (uns 5 minutos, uma vez só).</p>{irPerfil && <button onClick={irPerfil}>Abrir Meu perfil</button>}</div>;
   else {
     const parado = !e.ativo || !e.musica;
     const temLetra = !parado;
@@ -291,7 +291,7 @@ export default function PaginaSpotify({ irPerfil, voltar }: { irPerfil: () => vo
                 <Chave nome="Protetor de tela com a música" ligada={Boolean(som?.somNoProtetor)} travada={Boolean(som?.rede)} mudar={(sim) => void mudarSom({ somNoProtetor: sim }).then((erro) => erro && avisar(erro, 'erro'))} />
               </label>
             )}
-            <p className="sub spotify-estilos-nota">Para desligar os gráficos: Meu perfil, Spotify.</p>
+            <p className="sub spotify-estilos-nota">Para desligar os gráficos: Meu perfil, Spotify, no Solar do computador.</p>
           </Dialogo>
         )}
         {escolher && (

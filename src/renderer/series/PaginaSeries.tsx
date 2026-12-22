@@ -9,7 +9,7 @@
 // destaque no "onde assistir" das séries; no celular, só os da pessoa.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Carregando, Dialogo, Tela, Topo } from '../comum';
+import { Carregando, Dialogo, Tela, Topo, LinkDoPerfil } from '../comum';
 import { chamar, limparErro, NO_CELULAR, type Resposta } from '../solar';
 import { STREAMINGS, streamingDoTmdb, type Streaming } from './streamings';
 
@@ -604,7 +604,7 @@ function VisaoEventos({ rodada, terminou }: { rodada: number; terminou: () => vo
   );
 }
 
-export default function PaginaSeries({ irPerfil }: { irPerfil: () => void }) {
+export default function PaginaSeries({ irPerfil }: { irPerfil?: () => void }) {
   const [d, setD] = useState<(Resposta & Dados) | null>(null);
   const [visao, setVisao] = useState<Visao>(guardada);
   const [msg, setMsg] = useState('');
@@ -652,7 +652,7 @@ export default function PaginaSeries({ irPerfil }: { irPerfil: () => void }) {
             : !d ? <Carregando />
             : !d.ok ? <p className="aviso">{d.mensagem}</p>
             : d.rede ? <p className="apagado">As séries aparecem no Solar que cuida da casa.</p>
-            : d.semToken ? <p className="apagado">Para ver as séries e os filmes, coloque o token de leitura do TMDB (themoviedb.org, gratuito) em <button className="link" onClick={irPerfil}>Meu perfil</button>.</p>
+            : d.semToken ? <p className="apagado">Para ver as séries e os filmes, coloque o token de leitura do TMDB (themoviedb.org, gratuito) em <LinkDoPerfil ir={irPerfil} />.</p>
             : (
               <>
                 {msg && <p className="ok">{msg}</p>}

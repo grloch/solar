@@ -1,9 +1,10 @@
 // O menu do celular: o ☰ abre uma tela cheia de blocos com ícone (como os streamings do Lazer), na ordem que a pessoa
 // escolheu no computador (Meu perfil, "Menu do celular"; sem escolha, a ordem padrão). O último bloco, Configurações,
 // abre um submenu: o que é do aparelho (o app do Android: recarregar, tela inicial, painel ou meu celular, trocar de
-// casa), Meu perfil e Trocar de usuário.
+// casa; no painel da casa, os tempos do protetor e da noite) e Trocar de usuário. Meu perfil é só do computador.
 import { useState, type ReactNode } from 'react';
-import { Icone, type NomeIcone } from '../comum';
+import { Dialogo, Icone, type NomeIcone } from '../comum';
+import { AJUSTE_PADRAO, ehPainel, gravarAjusteDaParede, lerAjusteDaParede, type AjusteDaParede } from './Parede';
 import { PAGINAS } from '../mordomo/paginas';
 import { useAcoesDoApp } from './MenuDoApp';
 
@@ -57,16 +58,56 @@ function Bloco({ b }: { b: BlocoDoMenu }) {
   );
 }
 
-export default function MenuGrande({ blocos, fechar, irPerfil, perfilAberto, sair, nome, versao }: {
+const MINUTOS = [2, 5, 10, 15, 30, 60];
+const HORAS = Array.from({ length: 24 }, (_, h) => h);
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+// Os tempos do painel na parede: depois de quantos minutos sem toque vem o protetor, e de que hora a que hora é noite.
+function ProtetorENoite({ fechar }: { fechar: () => void }) {
+  const [a, setA] = useState<AjusteDaParede>(lerAjusteDaParede);
+  const mudar = (parte: Partial<AjusteDaParede>) => {
+    const novo = { ...a, ...parte };
+    setA(novo);
+    gravarAjusteDaParede(novo);
+  };
+  return (
+    <Dialogo id="protetor-e-noite" titulo="Protetor e noite" fechar={fechar}>
+      <div className="parede-ajuste">
+        <label>
+          Protetor de tela
+          <select value={a.protetorMin ?? 'nunca'} onChange={(e) => mudar({ protetorMin: e.target.value === 'nunca' ? null : Number(e.target.value) })}>
+            {MINUTOS.map((m) => <option key={m} value={m}>Depois de {m} min sem toque</option>)}
+            <option value="nunca">Nunca</option>
+          </select>
+        </label>
+        <label>
+          Modo noturno (só o relógio, bem apagado)
+          <select value={a.noiteDe ?? 'nunca'} onChange={(e) => mudar({ noiteDe: e.target.value === 'nunca' ? null : Number(e.target.value) })}>
+            {HORAS.map((h) => <option key={h} value={h}>Das {hh(h)}</option>)}
+            <option value="nunca">Desligado</option>
+          </select>
+          {a.noiteDe !== null && (
+            <select aria-label="Até que horas" value={a.noiteAte} onChange={(e) => mudar({ noiteAte: Number(e.target.value) })}>
+              {HORAS.map((h) => <option key={h} value={h}>Até as {hh(h)}</option>)}
+            </select>
+          )}
+        </label>
+        <p className="sub">Vale só para este aparelho. Um toque sempre acorda o painel.</p>
+        <div className="acoes esquerda"><button onClick={() => (setA(AJUSTE_PADRAO), gravarAjusteDaParede(AJUSTE_PADRAO))}>Voltar ao padrão (10 min, 23:00 às 07:00)</button></div>
+      </div>
+    </Dialogo>
+  );
+}
+
+export default function MenuGrande({ blocos, fechar, sair, nome, versao }: {
   blocos: BlocoDoMenu[];
   fechar: () => void;
-  irPerfil: () => void;
-  perfilAberto: boolean;
   sair: () => void;
   nome: string;
   versao: string;
 }) {
   const [config, setConfig] = useState(false);
+  const [tempos, setTempos] = useState(false);
   const acoes = useAcoesDoApp(fechar);
   if (config)
     return (
@@ -78,13 +119,16 @@ export default function MenuGrande({ blocos, fechar, irPerfil, perfilAberto, sai
         {acoes.length > 0 && (
           <section>
             <h3>Este aparelho</h3>
-            <div className="menu-blocos">{acoes.map((a) => <Bloco key={a.id} b={{ id: a.id, nome: a.nome, icone: a.icone, abrir: a.fazer }} />)}</div>
+            <div className="menu-blocos">
+              {acoes.map((a) => <Bloco key={a.id} b={{ id: a.id, nome: a.nome, icone: a.icone, abrir: a.fazer }} />)}
+              {ehPainel() && <Bloco b={{ id: 'protetor-e-noite', nome: 'Protetor e noite', icone: 'lua', abrir: () => setTempos(true) }} />}
+            </div>
+            {tempos && <ProtetorENoite fechar={() => setTempos(false)} />}
           </section>
         )}
         <section>
           <h3>{nome}</h3>
           <div className="menu-blocos">
-            <Bloco b={{ id: 'perfil', nome: 'Meu perfil', icone: 'pessoa', ativo: perfilAberto, abrir: irPerfil }} />
             <Bloco b={{ id: 'sair', nome: 'Trocar de usuário', icone: 'sair', abrir: sair }} />
           </div>
         </section>

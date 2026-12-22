@@ -5,7 +5,7 @@
 // direita, o que pede atenção (a casa, a chuva das próximas horas e as agendas com problema). Do mordomo ficaram de
 // fora as peças da casa dele (remédio, robô, Duolingo, séries); entram quando o Solar tiver cada uma.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Dialogo, Icone, Tela, Topo, type NomeIcone } from '../comum';
+import { Dialogo, Icone, Tela, Topo, type NomeIcone, LinkDoPerfil } from '../comum';
 import { chamar, type Resposta } from '../solar';
 import { useCasa } from '../casa/loja';
 import { useAtencao, type Atencao } from '../casa/atencao';
@@ -101,7 +101,7 @@ function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onCli
 
 // Uma tarefa nova no Todoist: o texto, o dia (hoje, amanhã, outro dia ou sem data), o prazo (a data-limite), se é
 // urgente e um lembrete pelo Telegram. Enter também adiciona.
-function NovaTarefa({ criada, telegram, irPerfil }: { criada: (t: Tarefa | null) => void; telegram: boolean; irPerfil: () => void }) {
+function NovaTarefa({ criada, telegram, irPerfil }: { criada: (t: Tarefa | null) => void; telegram: boolean; irPerfil?: () => void }) {
   const [texto, setTexto] = useState('');
   const [quando, setQuando] = useState('hoje');
   const [dia, setDia] = useState('');
@@ -144,7 +144,7 @@ function NovaTarefa({ criada, telegram, irPerfil }: { criada: (t: Tarefa | null)
       {erro && <p className="aviso">{erro}</p>}
       <p className="apagado hoje-dica">
         No app do Todoist: a tarefa aparece na Caixa de entrada (e em Hoje, no dia dela); o prazo fica no detalhe da tarefa, como Prazo (Deadline).
-        {' '}{telegram ? 'Os lembretes chegam pelo Telegram, da assistente.' : <>Para receber os lembretes, ligue o Telegram em <button type="button" className="link" onClick={irPerfil}>Meu perfil</button>.</>}
+        {' '}{telegram ? 'Os lembretes chegam pelo Telegram, da assistente.' : <>Para receber os lembretes, ligue o Telegram em <LinkDoPerfil ir={irPerfil} />.</>}
       </p>
     </form>
   );
@@ -216,7 +216,7 @@ function EditarTarefa({ t, fechar, salva }: { t: Tarefa; fechar: () => void; sal
 const emOrdem = (l: Tarefa[]) => [...l].sort((a, b) => (a.vence || '9999').localeCompare(b.vence || '9999') || Number(b.urgente) - Number(a.urgente));
 
 // As tarefas do Todoist: clicar marca, e só depois de 3 s (sem desfazer) vai ao Todoist.
-function Tarefas({ irPerfil }: { irPerfil: () => void }) {
+function Tarefas({ irPerfil }: { irPerfil?: () => void }) {
   const [r, setR] = useState<Lista | null>(null);
   const [editando, setEditando] = useState<Tarefa | null>(null);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -264,7 +264,7 @@ function Tarefas({ irPerfil }: { irPerfil: () => void }) {
       {!r ? <p className="apagado">Lendo as tarefas...</p>
         : !r.ok ? <p className="aviso">{r.mensagem}</p>
         : r.rede ? <p className="apagado">As tarefas aparecem no Solar que cuida da casa.</p>
-        : r.semToken ? <p className="apagado">Para ver as tarefas do Todoist aqui, coloque o seu token em <button className="link" onClick={irPerfil}>Meu perfil</button>.</p>
+        : r.semToken ? <p className="apagado">Para ver as tarefas do Todoist aqui, coloque o seu token em <LinkDoPerfil ir={irPerfil} />.</p>
         : <NovaTarefa telegram={Boolean(r.telegram)} irPerfil={irPerfil} criada={(t) => (t ? setR((x) => x && { ...x, tarefas: emOrdem([...x.tarefas.filter((y) => y.id !== t.id), t]) }) : ler())} />}
       {r?.ok && !r.rede && !r.semToken && (!r.tarefas.length ? <p className="apagado">Nenhuma tarefa aberta.</p>
         : (
@@ -292,7 +292,7 @@ function Tarefas({ irPerfil }: { irPerfil: () => void }) {
   );
 }
 
-export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil: () => void; irAgenda: () => void }) {
+export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => void; irAgenda: () => void }) {
   const agora = useAgora();
   const hoje = inicioDoDia(agora);
   const { dados } = useAgenda(hoje, maisDias(hoje, 1));
@@ -324,7 +324,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil: () => voi
           <section className="hoje-secao">
             <h3><button className="hoje-titulo-link" onClick={irAgenda} title="Abrir a agenda">Para fazer</button>{soma && <span className="hoje-extra"> · {soma}</span>}</h3>
             {!dados ? <p className="apagado">Lendo a agenda...</p>
-              : dados.semLinks && !doDia.length ? <p className="apagado">Sem agenda ainda. Coloque os links das suas agendas em <button className="link" onClick={irPerfil}>Meu perfil</button>.</p>
+              : dados.semLinks && !doDia.length ? <p className="apagado">Sem agenda ainda. Coloque os links das suas agendas em <LinkDoPerfil ir={irPerfil} />.</p>
               : !doDia.length && !episodios.length ? <p className="apagado">Nada marcado para o resto do dia.</p>
               : (
                 <ul className="hoje-lista">

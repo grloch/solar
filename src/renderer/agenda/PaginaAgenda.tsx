@@ -151,7 +151,7 @@ function useRolagemDeLado(andar: (n: 1 | -1) => void) {
   };
 }
 
-export default function PaginaAgenda({ irPerfil }: { irPerfil: () => void }) {
+export default function PaginaAgenda({ irPerfil }: { irPerfil?: () => void }) {
   const agora = useAgora();
   const hoje = inicioDoDia(agora);
   const [visao, setVisao] = useState<Visao>(guardada);

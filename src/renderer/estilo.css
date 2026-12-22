@@ -215,6 +215,19 @@ summary { cursor: pointer; }
 .casa-agora li button { padding: 5px 14px; font-size: 13px; }
 .casa-agora li.atencao .icone, .casa-agora li.atencao small { color: var(--aviso); }
 .casa-agora .icone { color: var(--apagado); }
+/* Impressão em andamento (Casa.tsx): a peça, a porcentagem, a barra e quando termina; clicar abre a impressora. */
+.casa-impressoes { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.casa-impressao { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 14px; border: none; border-radius: 10px; background: var(--painel); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.casa-impressao:hover, .casa-impressao:focus-visible { background: var(--painel2); }
+.casa-impressao-linha { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.casa-impressao-linha > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casa-impressao-linha b { font-variant-numeric: tabular-nums; }
+.casa-impressao .icone { color: var(--ok); }
+.casa-impressao.pausada .icone { color: var(--aviso); }
+.casa-impressao .impressora-barra { display: block; margin: 0; }
+.casa-impressao .impressora-barra > span { display: block; height: 100%; border-radius: 4px; background: var(--ok); transition: width 0.6s ease; }
+.casa-impressao .impressora-barra.pausada > span { background: var(--aviso); }
+.casa-impressao small { color: var(--apagado); }
 .icone { width: 20px; height: 20px; flex: none; }
 .quem { display: flex; gap: 8px; flex-wrap: wrap; }
 .quem span { padding: 4px 12px; border-radius: 999px; background: rgb(var(--tinta) / 0.07); color: var(--apagado); font-size: 12px; }
@@ -615,7 +628,8 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .agenda-celula { min-height: max(88px, calc((100vh - 250px) / 6)); padding: 4px; border-radius: 6px; background: var(--painel); display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow: hidden; }
 .agenda-celula.vazia { background: none; }
 .agenda-celula.proximo { background: #1f2a22; }
-.agenda-celula.hoje { background: #2a2617; outline: 1px solid var(--sol); }
+/* O display, o gap e o align desfazem o .hoje da página Hoje, que também pega aqui. */
+.agenda-celula.hoje { display: flex; gap: 2px; align-items: stretch; background: #2a2617; outline: 1px solid var(--sol); }
 .agenda-num { align-self: flex-start; min-width: 22px; padding: 1px 6px; text-align: center; font-size: 12px; color: var(--apagado); border-radius: 999px; font-variant-numeric: tabular-nums; }
 .agenda-celula.hoje .agenda-num { background: var(--sol); color: #111; font-weight: 600; }
 .agenda-mais { padding-left: 6px; font-size: 11px; color: var(--apagado); }
@@ -1019,11 +1033,380 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 :root[data-plataforma='celular'] .lateral { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: min(280px, 85vw); padding-top: 16px; background: var(--painel); transform: translateX(-105%); transition: transform 0.2s ease; }
 :root[data-plataforma='celular'] .console.menu-aberto .lateral { transform: none; box-shadow: 0 0 40px rgb(0 0 0 / 0.4); }
 .celular-veu { position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / 0.45); }
+/* O menu grande do celular: tela cheia, blocos com ícone (como os streamings do Lazer), em grupos. */
+:root[data-plataforma='celular'] .lateral.menu-grande { top: 52px; right: 0; width: auto; padding: 14px 20px 20px; background: var(--fundo); transform: none; transition: none; box-shadow: none; animation: protetor-entra 0.15s ease both; }
+:root[data-plataforma='celular'] .lateral.menu-grande[hidden] { display: none; }
+.menu-grande-corpo { display: flex; flex-direction: column; gap: 18px; }
+.menu-grande-corpo h3 { margin: 0 0 8px; font-size: 12px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.menu-blocos { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.menu-bloco { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 96px; padding: 14px 8px 10px; border: 1px solid transparent; border-radius: 12px; background: var(--painel); color: var(--texto); font: inherit; font-size: 14px; font-weight: 600; text-align: center; }
+.menu-bloco .icone, .menu-bloco .logo-spotify { width: 32px; height: 32px; color: var(--apagado); }
+.menu-bloco.ativo { border-color: var(--sol); }
+.menu-bloco.ativo .icone { color: var(--sol); }
+.menu-bloco:active { background: var(--painel2); }
+.menu-grande-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 14px; border-top: 1px solid var(--borda); color: var(--apagado); }
+.menu-grande-rodape span { color: var(--texto); font-weight: 600; }
+.menu-grande-rodape button { display: inline-flex; align-items: center; gap: 6px; }
+.menu-grande-rodape button .icone { width: 18px; height: 18px; }
+.menu-grande-rodape small { margin-left: auto; }
+.menu-grande-topo { display: flex; align-items: center; gap: 14px; }
+.menu-grande-topo h3 { margin: 0; }
+.menu-grande-topo .link { display: inline-flex; align-items: center; gap: 4px; }
+.menu-grande-versao { color: var(--apagado); }
+/* Meu perfil, Menu do celular: os blocos na ordem, cada um com o para trás e o para a frente. */
+.menu-ordem { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.menu-ordem li { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: var(--painel2); }
+.menu-ordem-bloco { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; font-size: 13px; font-weight: 600; text-align: center; }
+.menu-ordem-bloco .icone, .menu-ordem-bloco .logo-spotify { width: 26px; height: 26px; color: var(--apagado); }
+.menu-ordem li > button { flex: none; display: grid; place-items: center; width: 28px; height: 44px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--apagado); }
+.menu-ordem li > button:hover:not(:disabled), .menu-ordem li > button:focus-visible { background: var(--painel); color: var(--texto); }
+.menu-ordem li > button:disabled { opacity: 0.25; }
+.menu-ordem li[draggable='true'] { cursor: grab; }
+.menu-ordem li.arrastando { opacity: 0.4; }
+.menu-ordem li.alvo { box-shadow: inset 3px 0 0 var(--sol); background: var(--painel); }
+.menu-ordem-frente .icone { transform: scaleX(-1); }
+/* Passo a passo (o do Spotify): os passos em cima, o texto e os valores para copiar. */
+#assistente-spotify { width: min(640px, 94vw); }
+.assistente-passos { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; padding: 0; counter-reset: passo; }
+.assistente-passos li { counter-increment: passo; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--painel2); color: var(--apagado); font-size: 12px; }
+.assistente-passos li::before { content: counter(passo); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--painel); font-weight: 600; }
+.assistente-passos li.atual { color: var(--texto); font-weight: 600; }
+.assistente-passos li.atual::before { background: var(--sol); color: #111; }
+.assistente-passos li.feito::before { content: '✓'; background: var(--ok); color: #111; }
+.assistente-corpo { display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
+.assistente-corpo p, .assistente-corpo ol, .assistente-corpo ul { margin: 0; }
+.assistente-corpo ol, .assistente-corpo ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.assistente-corpo summary { cursor: pointer; color: var(--apagado); }
+.assistente-corpo details ul { margin-top: 8px; }
+.spotify-copiar { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--painel2); }
+.spotify-copiar > span { display: flex; flex-direction: column; }
+.spotify-copiar code { overflow-wrap: anywhere; font-size: 13px; }
+/* A barra de cima do celular: o ☰, um recado de cada vez e o alfinete de fixar a página. */
+.recados { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-weight: 600; overflow: hidden; }
+.recado { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; animation: protetor-entra 0.4s ease both; }
+.recado > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.recado .icone { flex: none; width: 20px; height: 20px; color: var(--apagado); }
+.recado.urgente, .recado.urgente .icone { color: var(--aviso); }
+.recados small { flex: none; color: var(--apagado); font-weight: 400; font-size: 12px; }
+/* O voltar das páginas do celular, como o do Spotify: uma faixa na borda esquerda, abaixo da barra de cima. */
+.celular-voltar { position: fixed; top: 52px; bottom: 0; left: 0; z-index: 26; display: grid; place-items: center; width: 36px; padding: 0 0 0 6px; border: none; border-radius: 0; background: none; color: var(--texto); }
+.celular-voltar .icone { width: 26px; height: 26px; opacity: 0.5; }
+.celular-voltar:active { background: linear-gradient(to right, rgb(var(--tinta) / 0.08), transparent); }
+:root[data-plataforma='celular'] .console.com-voltar .conteudo { padding-left: 30px; }
+.celular-fixar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--apagado); }
+.celular-fixar .icone { width: 22px; height: 22px; transform: rotate(45deg); transition: transform 0.15s ease; }
+.celular-fixar.ativo { background: rgb(var(--tinta) / 0.08); color: var(--sol); }
+.celular-fixar.ativo .icone { transform: none; }
 :root[data-plataforma='celular'] .conteudo { min-height: 0; }
 :root[data-plataforma='celular'] .entrar { width: min(360px, 92vw); }
 @media (max-width: 700px) {
   :root[data-plataforma='celular'] .tela-topo { padding: 16px 16px 4px; }
 }
+/* Casa no celular deitado: a tela dividida em duas, o horário (com o tempo e o que pede atenção) à esquerda e a agenda à
+   direita, cada metade rolando sozinha. Em pé, uma coluna só. display: contents tira a caixa do .casa-topo para os
+   filhos dele entrarem na grade (Chrome 65, ok no WebView antigo). */
+@media (orientation: landscape) and (min-width: 560px) {
+  :root[data-plataforma='celular'] [data-tela='casa'] .tela-corpo { padding: 12px 20px; }
+  :root[data-plataforma='celular'] .casa-painel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: 28px; height: 100%; min-height: 0; max-width: none; justify-content: stretch; }
+  :root[data-plataforma='celular'] .casa-topo { display: contents; }
+  :root[data-plataforma='celular'] .casa-topo > :first-child { grid-column: 1; grid-row: 1 / span 2; min-height: 0; overflow: hidden; }
+  /* Agora na casa (quem está, a impressão, o que pede atenção) no alto da direita, compacto, e a agenda embaixo. */
+  :root[data-plataforma='celular'] .casa-agora { grid-column: 2; grid-row: 1; max-height: 45vh; min-height: 0; overflow-y: auto; padding-top: 0; margin-bottom: 14px; }
+  :root[data-plataforma='celular'] .casa-agora > h3, :root[data-plataforma='celular'] .casa-agora > p.sub { display: none; }
+  :root[data-plataforma='celular'] .casa-agora ul, :root[data-plataforma='celular'] .casa-impressoes { margin-top: 8px; }
+  :root[data-plataforma='celular'] .casa-agenda { grid-column: 2; grid-row: 2; margin-top: 0; min-height: 0; overflow-y: auto; }
+  :root[data-plataforma='celular'] .casa-painel > :not(.casa-topo):not(.casa-agenda):not(.casa-faixa) { grid-column: 1 / -1; }
+  :root[data-plataforma='celular'] .casa-hora { font-size: clamp(56px, 10vw, 120px); }
+  /* A faixa do computador e do Spotify na borda esquerda; o resto anda uma coluna. */
+  :root[data-plataforma='celular'] .casa-painel.com-faixa { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); column-gap: 22px; }
+  :root[data-plataforma='celular'] .casa-painel > .casa-faixa { grid-column: 1; grid-row: 1 / span 2; flex-direction: column; }
+  :root[data-plataforma='celular'] .casa-painel.com-faixa .casa-topo > :first-child { grid-column: 2; }
+  :root[data-plataforma='celular'] .casa-painel.com-faixa .casa-agora, :root[data-plataforma='celular'] .casa-painel.com-faixa .casa-agenda { grid-column: 3; }
+  :root[data-plataforma='celular'] .casa-agenda .agenda-lista { grid-template-columns: 1fr; }
+  /* Agenda e Lazer: as visões numa coluna à esquerda, como no computador, para o calendário ter a altura toda. */
+  :root[data-plataforma='celular'] .agenda-pagina { grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 18px; }
+  :root[data-plataforma='celular'] .agenda-lado { flex-direction: column; flex-wrap: nowrap; align-items: stretch; max-height: 100%; overflow-y: auto; }
+  :root[data-plataforma='celular'] .agenda-visao { width: 100%; padding: 8px 12px; }
+  :root[data-plataforma='celular'] .agenda-lado-acoes { margin: 12px 0 0; }
+  :root[data-plataforma='celular'] .agenda-lado .agenda-legenda { flex-direction: column; flex-basis: auto; margin: 14px 0 0; }
+  /* O calendário menor, para caber mais semanas na tela deitada. */
+  :root[data-plataforma='celular'] .agenda-pagina { grid-template-columns: 116px minmax(0, 1fr); gap: 14px; }
+  :root[data-plataforma='celular'] .agenda-visao { padding: 6px 10px; font-size: 13px; }
+  :root[data-plataforma='celular'] .agenda-lado { overflow-x: hidden; }
+  :root[data-plataforma='celular'] .agenda-lado-acoes { gap: 6px; }
+  :root[data-plataforma='celular'] .agenda-lado-acoes > button { min-width: 0; padding: 6px 8px; }
+  :root[data-plataforma='celular'] .agenda-lado-acoes > button:not(:first-child) { flex: none; width: 34px; height: 34px; padding: 0; }
+  :root[data-plataforma='celular'] .agenda-mes-bloco { margin-bottom: 14px; }
+  :root[data-plataforma='celular'] .agenda-mes-bloco h3 { margin-bottom: 4px; font-size: 13px; }
+  :root[data-plataforma='celular'] .agenda-mes { gap: 2px; }
+  :root[data-plataforma='celular'] .agenda-mes-cab { padding: 0 0 2px; font-size: 9px; }
+  :root[data-plataforma='celular'] .agenda-celula { min-height: 54px; padding: 2px 3px; gap: 1px; border-radius: 4px; }
+  :root[data-plataforma='celular'] .agenda-num { min-width: 18px; padding: 0 4px; font-size: 10px; }
+  :root[data-plataforma='celular'] .agenda-mini { padding: 0 3px 0 4px; border-left-width: 2px; font-size: 10px; line-height: 1.25; }
+  :root[data-plataforma='celular'] .agenda-mais { padding-left: 4px; font-size: 9px; }
+  :root[data-plataforma='celular'] .agenda-cabeca { margin-bottom: 6px; }
+  :root[data-plataforma='celular'] .agenda-mes-nome { font-size: 14px; }
+  :root[data-plataforma='celular'] .agenda-dias-cab { padding: 2px 2px 4px; font-size: 11px; }
+}
+/* Faixa da direita da Casa no celular (Casa.tsx): o computador e o Spotify, como no mordomo. */
+.casa-faixa { display: flex; gap: 10px; }
+.casa-faixa > button { flex: 1; display: grid; place-items: center; min-width: 56px; min-height: 56px; padding: 8px; border: none; border-radius: 12px; background: rgb(var(--tinta) / 0.04); color: var(--apagado); }
+.casa-faixa > button:hover, .casa-faixa > button:focus-visible { background: rgb(var(--tinta) / 0.09); }
+.casa-faixa .icone { width: 30px; height: 30px; }
+.casa-faixa-empilha { position: relative; display: grid; place-items: center; width: 44px; height: 44px; }
+.logo-spotify { position: relative; z-index: 1; width: 36px; height: 36px; }
+.logo-spotify circle { fill: var(--apagado); transition: fill 0.4s; }
+.logo-spotify path { stroke: var(--fundo); }
+.casa-faixa .tocando .logo-spotify circle { fill: #1db954; }
+.casa-faixa .desligado .logo-spotify { opacity: 0.6; }
+.casa-faixa .tocando .logo-spotify path { stroke: #000; }
+/* O equalizador atrás do logo: cinco barras apagadas que sobem e descem; parando, baixam e somem. */
+.equalizador { position: absolute; inset: -14px -18px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; opacity: 0.35; }
+.equalizador i { width: 6px; height: 30%; border-radius: 3px; background: #1db954; animation: equalizador 1.1s ease-in-out infinite alternate; }
+.equalizador i:nth-child(2) { animation-delay: -0.3s; animation-duration: 0.9s; }
+.equalizador i:nth-child(3) { animation-delay: -0.6s; animation-duration: 1.3s; }
+.equalizador i:nth-child(4) { animation-delay: -0.2s; animation-duration: 0.8s; }
+.equalizador i:nth-child(5) { animation-delay: -0.5s; animation-duration: 1.2s; }
+.equalizador.parando i { animation: none; height: 0; transition: height 5s ease-out; }
+@keyframes equalizador { from { height: 15%; } to { height: 95%; } }
+@media (prefers-reduced-motion: reduce) { .equalizador i { animation: none; height: 50%; } }
+
+/* Spotify (midia/PaginaSpotify.tsx), como a tela do mordomo: tela cheia em preto, por cima até da barra de cima; o
+   palco (capa e música, ou a letra) no alto e a barra de controle embaixo. Visual do app: preto, cinzas, verde só no que
+   está ligado e no botão de tocar; sem bordas nem círculos nos botões. */
+.spotify-tela { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; padding: 14px 24px 16px 48px; background: #000; color: #fff; animation: spotify-entra 0.18s ease-out; }
+@keyframes spotify-entra { from { transform: translateX(4%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .spotify-tela { animation: none; } }
+/* O ‹ de voltar: a faixa da altura toda na borda esquerda, fácil de acertar sem mirar. */
+.spotify-voltar { position: fixed; top: 0; bottom: 0; left: 0; z-index: 26; display: grid; place-items: center; width: 36px; padding: 0 0 0 6px; border: none; background: none; color: #fff; }
+.spotify-voltar .icone { width: 26px; height: 26px; opacity: 0.5; }
+.spotify-voltar:active { background: linear-gradient(to right, #111, transparent); }
+.spotify { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.spotify-palco { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; border-radius: 10px; }
+/* A capa por trás: só um leve desfoque, escurecida para a letra ler bem; maior, sem as bordas do desfoque. */
+.spotify-fundo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(3px) brightness(0.3); transform: scale(1.04); }
+/* Os gráficos do som: por cima da capa desfocada, por baixo da capa grande e da letra; aparecem e somem suaves. */
+.visualizador { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.8s ease; }
+.spotify-agora { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 40px; padding: 0 16px; }
+.spotify-capa { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: min(58vh, 320px); height: min(58vh, 320px); border-radius: 16px; overflow: hidden; background: #121212; }
+.spotify-capa img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.85); } /* tela sempre acesa: a capa um pouco apagada */
+.spotify-capa .icone { width: 35%; height: 35%; color: #2a2a2a; }
+.spotify-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.spotify-info b { font-size: 42px; font-weight: 700; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.spotify-info span { margin-top: 8px; font-size: 20px; color: #b3b3b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spotify-info small { margin-top: 3px; font-size: 16px; color: #6b6b6b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A letra no lugar da capa, grande como no app; rola sozinha com a linha atual no meio e esmaece nas bordas. */
+.spotify-letra-caixa { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; }
+.spotify-letra-caixa::before, .spotify-letra-caixa::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 22%; pointer-events: none; }
+.spotify-letra-caixa::before { top: 0; background: linear-gradient(rgb(0 0 0 / 0.7), transparent); }
+.spotify-letra-caixa::after { bottom: 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.7)); }
+.spotify-letra { flex: 1; min-width: 0; overflow-y: auto; padding: 25vh 16px; scrollbar-width: none; }
+.spotify-letra::-webkit-scrollbar { display: none; }
+.spotify-letra p, .spotify-letra button { display: block; width: 100%; margin: 0 0 14px; padding: 0; border: none; background: none; color: rgb(255 255 255 / 0.32); font: inherit; font-size: 32px; font-weight: 700; line-height: 1.3; text-align: left; transition: color 0.3s; }
+.spotify-letra button { cursor: pointer; }
+.spotify-letra button:active { color: rgb(255 255 255 / 0.7); }
+.spotify-letra button.passou { color: rgb(255 255 255 / 0.16); }
+.spotify-letra button.atual { color: #fff; }
+.spotify-aviso { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; margin: 0; color: #6b6b6b; font-size: 19px; }
+/* A barra de controle embaixo, como a do app: [música] [controles e andamento] [letra, onde tocar, volume]. */
+.spotify-barra { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: 16px; padding-top: 10px; border-top: 1px solid #161616; }
+.spotify-esq { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.spotify-esq img { flex: none; width: 51px; height: 51px; border-radius: 8px; object-fit: cover; filter: brightness(0.85); }
+.spotify-esq span { display: flex; flex-direction: column; min-width: 0; }
+.spotify-esq b, .spotify-esq small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spotify-esq b { font-size: 15px; font-weight: 400; }
+.spotify-esq small { font-size: 13px; color: #b3b3b3; }
+.spotify-centro { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.spotify-controles { display: flex; align-items: center; gap: 19px; }
+.spotify-dir { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
+/* Botões sem fundo nem borda: só o ícone, com a área de toque grande. */
+.spotify-barra button { position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: none; border-radius: 0; background: none; color: #b3b3b3; -webkit-tap-highlight-color: transparent; }
+.spotify-barra button:active { color: #fff; }
+.spotify-barra .icone { width: 22px; height: 22px; }
+.spotify-barra button.grande .icone { width: 29px; height: 29px; color: #e0e0e0; }
+/* Ligado (aleatório, repetir, a letra, onde tocar): verde, com o pontinho embaixo como no app. */
+.spotify-barra button.ligado { color: #1db954; }
+.spotify-barra button.ligado::after { content: ''; position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: #1db954; }
+.spotify-barra button:disabled { opacity: 0.3; }
+/* O único círculo: o de tocar, verde como no app. */
+.spotify .spotify-tocar { width: 51px; height: 51px; border-radius: 50%; background: #1db954; color: #000; }
+.spotify .spotify-tocar:active { color: #000; transform: scale(0.95); }
+.spotify .spotify-tocar .icone { width: 30px; height: 30px; }
+.spotify-andamento { width: 100%; display: flex; align-items: center; gap: 10px; color: #6b6b6b; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A faixa do andamento e do volume: fina (4 px), o cheio claro (verde no volume), com a área de toque alta. */
+.spotify-faixa { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; outline: none; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.spotify-faixa::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #e0e0e0 var(--cheio), #2a2a2a var(--cheio)); }
+.spotify-faixa::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #fff; opacity: 0; }
+.spotify-faixa:active::-webkit-slider-thumb, .spotify-faixa:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.spotify-faixa::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #e0e0e0 var(--cheio), #2a2a2a var(--cheio)); }
+.spotify-faixa::-moz-range-thumb { width: 12px; height: 12px; border: none; border-radius: 50%; background: #fff; }
+/* O volume: o botão abre a faixa num balão por cima da barra de controle (fecha sozinho em 5 s). */
+.spotify-volume { position: relative; }
+.spotify-volume-barra { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 2; display: flex; align-items: center; gap: 5px; padding: 6px 14px 6px 6px; border-radius: 999px; background: #1a1a1a; box-shadow: 0 4px 18px rgb(0 0 0 / 0.7); }
+.spotify-volume-barra button { width: 42px; height: 42px; }
+.spotify-volume-barra .spotify-faixa { flex: none; width: 176px; }
+.spotify-volume-barra .spotify-faixa::-webkit-slider-runnable-track { background: linear-gradient(to right, #1db954 var(--cheio), #3a3a3a var(--cheio)); }
+.spotify-volume-barra .spotify-faixa::-moz-range-track { background: linear-gradient(to right, #1db954 var(--cheio), #3a3a3a var(--cheio)); }
+.spotify-volume-barra span { min-width: 42px; text-align: right; color: #b3b3b3; font-size: 14px; font-variant-numeric: tabular-nums; }
+.spotify-tela .msg { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 3; max-width: 80%; }
+.spotify-tela > .carregando, .spotify-tela > .erro, .spotify-tela > .sub { margin: auto; }
+.spotify-vazio { margin: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: 520px; font-size: 20px; }
+.spotify-vazio .sub { color: #b3b3b3; font-size: 16px; }
+.spotify-vazio button { margin-top: 10px; }
+/* Onde tocar: uma lista, como no mordomo (o que toca agora em verde). */
+.spotify-aparelhos { display: flex; flex-direction: column; min-width: min(416px, 80vw); }
+.spotify-estilos { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.som-estilos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.som-estilos button { display: inline-flex; align-items: center; gap: 8px; }
+.som-estilos button .icone { width: 18px; height: 18px; color: var(--apagado); }
+.som-estilos button.ativo { border-color: var(--sol); color: var(--texto); }
+.som-estilos button.ativo .icone { color: var(--sol); }
+.spotify-protetor { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #1f1f1f; font-size: 17px; }
+.spotify-protetor > span { display: flex; flex-direction: column; }
+.spotify-protetor small { margin-top: 2px; font-size: 14px; color: #6b6b6b; }
+.spotify-estilos-nota { margin: 12px 0 0; font-size: 14px; }
+.spotify-aparelhos > button { display: flex; align-items: center; gap: 14px; padding: 14px 6px; border: none; border-bottom: 1px solid #1f1f1f; border-radius: 0; background: none; color: var(--texto); font: inherit; font-size: 17px; text-align: left; }
+.spotify-aparelhos > button .icone { flex: none; width: 22px; height: 22px; color: #6b6b6b; }
+.spotify-aparelhos > button.ativo, .spotify-aparelhos > button.ativo .icone { color: #1db954; }
+.spotify-aparelhos > button.spotify-atualizar { border-bottom: none; font-size: 14px; color: #6b6b6b; }
+@media (orientation: portrait) {
+  .spotify-tela { padding: 16px 16px 16px 40px; }
+  .spotify-agora { flex-direction: column; justify-content: center; gap: 24px; }
+  .spotify-capa { width: min(80vw, 352px); height: min(80vw, 352px); }
+  .spotify-info b { font-size: 29px; }
+  .spotify-barra { grid-template-columns: minmax(0, 1fr); }
+  .spotify-esq { display: none; }
+  .spotify-dir { justify-content: center; }
+}
+.pc-midia-botoes button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--texto); }
+
+/* Computador (midia/PaginaComputador.tsx): os medidores, o que toca e os programas. */
+.pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; grid-template-areas: 'medidores processos' 'midia processos'; gap: 18px 28px; align-items: start; }
+.pc-medidores { grid-area: medidores; display: flex; flex-direction: column; gap: 14px; }
+.pc-medidor { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+.pc-medidor-nome { color: var(--apagado); }
+.pc-medidor b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.pc-medidor-barra { grid-column: 1 / -1; display: block; height: 6px; border-radius: 3px; background: var(--painel2); overflow: hidden; }
+.pc-medidor-barra > span { display: block; height: 100%; border-radius: 3px; background: var(--ok); transition: width 0.6s ease; }
+.pc-medidor-barra.medio > span { background: var(--aviso); }
+.pc-medidor-barra.alto > span { background: var(--erro); }
+.pc-midia { grid-area: midia; padding: 14px 16px; border-radius: 12px; background: var(--painel); }
+.pc-midia h3, .pc-processos h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.pc-midia-musica { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 0 0 8px; }
+.pc-midia-musica small { flex-basis: 100%; color: var(--apagado); }
+.pc-midia-botoes { display: flex; gap: 4px; }
+.pc-midia-botoes .icone { width: 22px; height: 22px; }
+.pc-processos { grid-area: processos; min-width: 0; }
+.pc-processos table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pc-processos th { padding: 4px 6px; text-align: left; color: var(--apagado); font-weight: 500; font-size: 12px; }
+.pc-processos td { padding: 6px; border-top: 1px solid rgb(var(--tinta) / 0.07); font-variant-numeric: tabular-nums; }
+.pc-processos th:not(:first-child), .pc-processos td:not(:first-child) { text-align: right; white-space: nowrap; }
+.pc-processos td:first-child { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-processos td small { color: var(--apagado); }
+@media (max-width: 700px) { .pc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'medidores' 'midia' 'processos'; } }
+
+/* Bluetooth (midia/PaginaBluetooth.tsx): cada aparelho com a bateria. */
+.bt-lista { list-style: none; margin: 0; padding: 0; max-width: 640px; }
+.bt-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px 48px; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid rgb(var(--tinta) / 0.08); }
+.bt-lista li.fora { opacity: 0.5; }
+.bt-lista .icone { color: var(--apagado); }
+.bt-nome { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-nome small { color: var(--apagado); }
+.bt-bateria { display: block; height: 8px; border-radius: 4px; background: var(--painel2); overflow: hidden; }
+.bt-bateria > span { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
+.bt-lista li.baixa .bt-bateria > span { background: var(--erro); }
+.bt-lista b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* O menu do app do Android dentro do menu do Solar (midia/MenuDoApp.tsx). */
+.menu-do-app { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; padding-top: 12px; border-top: 1px solid rgb(var(--tinta) / 0.08); }
+.menu-do-app-titulo { padding: 0 12px 6px; font-size: 12px; color: var(--apagado); text-transform: uppercase; letter-spacing: 0.06em; }
+.menu-do-app button { padding: 8px 12px; border: none; border-radius: 8px; background: none; color: var(--texto); font: inherit; font-size: 14px; text-align: left; }
+.menu-do-app button:hover, .menu-do-app button:focus-visible { background: rgb(var(--tinta) / 0.06); }
+
+/* O celular na parede (midia/Parede.tsx): o protetor de tela e o modo noturno, por cima de tudo. */
+.parede-protetor, .parede-noite { position: fixed; inset: 0; z-index: 90; background: #000; color: var(--texto); cursor: pointer; }
+.parede-protetor { display: grid; padding: 28px 36px; background: var(--fundo); }
+/* O protetor com a música: os gráficos na tela toda (fundo preto), a música embaixo à esquerda e os próximos
+   compromissos à direita. Só preto e branco, para ler por cima de qualquer cor dos gráficos. */
+.protetor-som { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; color: #fff; overflow: hidden; }
+.protetor-som .protetor-relogio { top: 22px; right: 32px; color: rgb(255 255 255 / 0.75); text-shadow: 0 1px 8px #000; }
+.protetor-som-rodape { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding: 60px 32px 24px; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); }
+.protetor-som-musica { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.protetor-som-musica img, .protetor-som-sem-capa { flex: none; width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: #121212; }
+.protetor-som-sem-capa { display: grid; place-items: center; color: #6b6b6b; }
+.protetor-som-musica > span { display: flex; flex-direction: column; min-width: 0; }
+.protetor-som-musica b { font-size: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.protetor-som-musica small { margin-top: 2px; font-size: 18px; color: #b3b3b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.protetor-som-agenda { flex: none; display: flex; flex-direction: column; gap: 10px; max-width: 42%; margin: 0; padding: 0; list-style: none; text-align: right; }
+.protetor-som-agenda li { display: flex; flex-direction: column; min-width: 0; }
+.protetor-som-agenda small { font-size: 15px; color: #b3b3b3; }
+.protetor-som-agenda b { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.parede-conteudo { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; transition: transform 2s ease; }
+.protetor-tela { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; animation: protetor-entra 1.2s ease both; }
+@keyframes protetor-entra { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .protetor-tela { animation: none; } }
+.protetor-relogio { position: absolute; top: 0; right: 0; font-size: 34px; font-weight: 200; color: var(--apagado); font-variant-numeric: tabular-nums; }
+.protetor-pontos { display: flex; justify-content: center; gap: 8px; padding-top: 10px; }
+.protetor-pontos i { width: 6px; height: 6px; border-radius: 50%; background: rgb(var(--tinta) / 0.2); }
+.protetor-pontos i.atual { background: var(--apagado); }
+/* Horário: o relógio grande no meio. */
+.protetor-hora { align-self: center; text-align: center; }
+.protetor-hora .casa-hora { font-size: clamp(90px, 20vw, 220px); line-height: 1; }
+.protetor-hora .casa-data { font-size: clamp(20px, 3.4vw, 34px); }
+.protetor-hora .casa-ola { font-size: clamp(18px, 2.8vw, 28px); }
+/* Clima: agora em destaque, as próximas horas e os próximos dias. */
+.protetor-clima { display: flex; flex-direction: column; gap: 14px; }
+.protetor-clima-agora { display: flex; align-items: center; gap: 18px; }
+.protetor-clima-agora > .icone { width: 72px; height: 72px; color: var(--apagado); }
+.protetor-graus { font-size: clamp(56px, 9vw, 110px); font-weight: 200; line-height: 1; }
+.protetor-clima-agora > span:last-child { display: flex; flex-direction: column; gap: 2px; font-size: 22px; }
+.protetor-clima-agora small { color: var(--apagado); font-size: 16px; }
+.protetor-horas, .protetor-dias { display: flex; gap: 6px; }
+.protetor-horas > span, .protetor-dias > span { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 17px; }
+.protetor-horas small, .protetor-dias small { color: var(--apagado); font-size: 14px; }
+.protetor-horas .icone, .protetor-dias .icone { width: 28px; height: 28px; color: var(--apagado); }
+.protetor-horas .chuva { color: #5aa9e6; font-size: 12px; }
+.protetor-dias { padding-top: 10px; border-top: 1px solid rgb(var(--tinta) / 0.08); }
+.protetor-dias small:first-child { text-transform: capitalize; }
+/* Impressora e robô: a câmera (ou o ícone) à esquerda e o andamento à direita. */
+.protetor-aparelho { display: flex; align-items: center; gap: 32px; min-height: 0; width: 100%; min-width: 0; }
+.protetor-camera { flex: 0 0 46%; width: 46%; min-width: 0; height: 56vh; border-radius: 14px; overflow: hidden; background: rgb(var(--tinta) / 0.05); display: grid; place-items: center; }
+.protetor-camera { position: relative; }
+.protetor-camera img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.protetor-camera > .icone { width: 96px; height: 96px; color: var(--apagado); }
+.protetor-aparelho-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.protetor-aparelho-texto small { display: flex; align-items: center; gap: 8px; color: var(--apagado); font-size: 16px; }
+.protetor-aparelho-texto small .icone { width: 20px; height: 20px; }
+.protetor-aparelho-texto h2 { margin: 0; font-size: clamp(22px, 3.6vw, 34px); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.protetor-aparelho-texto p { margin: 0; font-size: 18px; }
+.protetor-aparelho-pct { font-size: clamp(56px, 9vw, 96px) !important; font-weight: 200; line-height: 1; }
+.protetor-aparelho-pct span { font-size: 22px; color: var(--aviso); }
+.protetor-aparelho .impressora-barra { display: block; height: 8px; margin: 4px 0 6px; }
+.protetor-aparelho .impressora-barra > span { display: block; height: 100%; border-radius: 4px; background: var(--ok); transition: width 0.6s ease; }
+.protetor-aparelho .impressora-barra.pausada > span { background: var(--aviso); }
+.protetor-aparelho-estado { color: var(--aviso); }
+.protetor-aparelho.problema .protetor-aparelho-estado, .protetor-aparelho.problema h2 { color: var(--erro); }
+/* Agenda: a da Casa, maior. */
+.protetor-agenda-tela { justify-content: flex-start; padding-top: 4px; }
+:root .parede-conteudo .casa-agenda, :root[data-plataforma='celular'] .parede-conteudo .casa-agenda { grid-column: auto; grid-row: auto; margin: 0; overflow: hidden; }
+.parede-conteudo .casa-agenda-topo > button { display: none; } /* ali qualquer toque fecha o protetor */
+.parede-conteudo .agenda-lista { font-size: 18px; }
+/* Hoje: o que pede atenção e as tarefas. */
+.protetor-hoje { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px; align-content: center; }
+.protetor-hoje h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.protetor-hoje ul { list-style: none; margin: 0; padding: 0; }
+.protetor-hoje li { display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 19px; border-bottom: 1px solid rgb(var(--tinta) / 0.07); }
+.protetor-hoje li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.protetor-hoje li small { color: var(--apagado); font-size: 15px; }
+.protetor-hoje .icone { color: var(--apagado); }
+.protetor-hoje li.urgente .icone, .protetor-hoje li.urgente small { color: var(--aviso); }
+.recado-flutuante { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60; padding: 10px 18px; border-radius: 999px; background: var(--painel2); border: 1px solid var(--borda); color: var(--texto); box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); font-size: 15px; animation: protetor-entra 0.3s ease both; }
+.parede-noite { display: grid; place-items: center; }
+.parede-noite span { font-size: clamp(80px, 22vw, 260px); font-weight: 200; color: #3a3a3a; font-variant-numeric: tabular-nums; transition: transform 2s ease; }
+
+/* Uma tela quebrou (Protecao.tsx): o aviso no lugar do fundo vazio. */
+.protecao { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 24px; background: var(--fundo); color: var(--texto); text-align: center; }
+.protecao button { margin-top: 12px; }
 /* Sem o Solar da casa: cobre tudo até ele voltar (celular.ts). */
 .cortina-celular { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: var(--fundo); color: var(--texto); text-align: center; }
 .cortina-celular > div { max-width: 340px; }

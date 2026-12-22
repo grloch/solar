@@ -63,7 +63,7 @@ function Etapas({ progresso }: { progresso: Progresso }) {
 // Texto que cresce e fica rolado no fim.
 export function Registro({ texto }: { texto: string }) {
   const ref = useRef<HTMLPreElement>(null);
-  useEffect(() => ref.current?.scrollTo(0, ref.current.scrollHeight), [texto]);
+  useEffect(() => { ref.current?.scrollTo(0, ref.current.scrollHeight); }, [texto]); // com chaves: o scrollTo novo devolve uma Promise
   return <pre className="registro" ref={ref}>{texto}</pre>;
 }
 

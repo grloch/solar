@@ -13,8 +13,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.text.InputType;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -23,8 +25,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -82,6 +86,9 @@ public class Principal extends Activity {
     WebView web;
     TextView cortina; // "Procurando o Solar da casa" enquanto a página não abre
     ImageView botao;
+    // A página tem o menu do app dentro do dela (o menu do Solar): o botão do canto some. Volta sozinho quando a
+    // página não tem menu (entrar, Solar fora do ar, página que não abriu), para nunca faltar "Trocar de casa".
+    boolean menuNaPagina = false;
     TextToSpeech voz;
     boolean vozPronta;
     String endereco;
@@ -186,10 +193,20 @@ public class Principal extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
-    // No painel da casa, o voltar do Android não sai (a página não usa o histórico); no celular pessoal, sai do app.
+    // O voltar do Android pergunta primeiro ao Solar (window.solarVoltar: fecha a janela ou o menu, volta à tela
+    // anterior, à Casa). Sem para onde voltar: no celular pessoal, sai do app; no painel da casa, fica.
     @Override
     public void onBackPressed() {
-        if (web == null || !ehPainel()) super.onBackPressed();
+        if (web == null || falhou) {
+            if (!ehPainel()) super.onBackPressed();
+            return;
+        }
+        web.evaluateJavascript("(window.solarVoltar && window.solarVoltar()) ? '1' : '0'", new android.webkit.ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String voltou) {
+                if (!"\"1\"".equals(voltou) && !ehPainel()) Principal.super.onBackPressed();
+            }
+        });
     }
 
     // ---------- Conexão ----------
@@ -531,6 +548,9 @@ public class Principal extends Activity {
 
     void abrirPainel() {
         raiz.removeAllViews();
+        // Depuração da página (chrome://inspect) só com a depuração USB ligada no aparelho: quem chega nela já
+        // controla o celular, e assim dá para ver o erro de uma tela que quebrou no próprio painel.
+        WebView.setWebContentsDebuggingEnabled(Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1);
         web = new WebView(this);
         web.setBackgroundColor(FUNDO);
         WebSettings s = web.getSettings();
@@ -541,6 +561,7 @@ public class Principal extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " SolarApp/" + versaoDoApp());
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Ponte(), "SolarApp");
+        web.setWebChromeClient(new Console());
         web.setWebViewClient(new WebViewClient() {
             @Override
             @SuppressWarnings("deprecation")
@@ -568,6 +589,8 @@ public class Principal extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap icone) {
                 falhou = false;
+                menuNaPagina = false; // até a página nova dizer que tem o menu
+                mostrarBotao();
             }
 
             @Override
@@ -610,10 +633,17 @@ public class Principal extends Activity {
 
     void mostrarCortina(boolean sim) {
         if (cortina != null) cortina.setVisibility(sim ? View.VISIBLE : View.GONE);
+        mostrarBotao();
+    }
+
+    boolean semBotao() {
+        return menuNaPagina && !falhou && (cortina == null || cortina.getVisibility() != View.VISIBLE);
     }
 
     void mostrarBotao() {
         if (botao == null) return;
+        botao.setVisibility(semBotao() ? View.GONE : View.VISIBLE);
+        if (semBotao()) return;
         botao.animate().cancel();
         botao.setAlpha(1f);
         h.removeCallbacks(esconderBotao);
@@ -716,6 +746,62 @@ public class Principal extends Activity {
         @JavascriptInterface
         public String modo() {
             return ehPainel() ? PAINEL_DA_CASA : MEU_CELULAR;
+        }
+
+        // O menu do app dentro do menu da página (true quando o menu dela aparece, false quando some).
+        @JavascriptInterface
+        public void menuNaPagina(final boolean sim) {
+            runOnUiThread(new NoMenu(sim));
+        }
+
+        @JavascriptInterface
+        public boolean telaInicial() {
+            return ehTelaInicial();
+        }
+
+        // "recarregar", "tela-inicial", "modo" ou "trocar-casa": as opções do menu do app.
+        @JavascriptInterface
+        public void acao(final String qual) {
+            runOnUiThread(new AcaoDoMenu(String.valueOf(qual)));
+        }
+    }
+
+    class NoMenu implements Runnable {
+        final boolean sim;
+        NoMenu(boolean sim) { this.sim = sim; }
+        @Override
+        public void run() {
+            menuNaPagina = sim;
+            mostrarBotao();
+        }
+    }
+
+    class AcaoDoMenu implements Runnable {
+        final String qual;
+        AcaoDoMenu(String qual) { this.qual = qual; }
+        @Override
+        public void run() {
+            if (qual.equals("recarregar")) {
+                if (web != null) web.loadUrl(endereco);
+            } else if (qual.equals("tela-inicial")) {
+                if (ehPainel()) trocarTelaInicial();
+            } else if (qual.equals("modo")) {
+                trocarModo();
+            } else if (qual.equals("trocar-casa")) {
+                mostrarConexao(null);
+            }
+        }
+    }
+
+    /** Avisos e erros da página vão ao registro do Android (adb logcat -s SolarApp), para achar defeito no aparelho. */
+    private static final class Console extends WebChromeClient {
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage m) {
+            ConsoleMessage.MessageLevel nivel = m.messageLevel();
+            if (nivel == ConsoleMessage.MessageLevel.ERROR || nivel == ConsoleMessage.MessageLevel.WARNING) {
+                Log.w("SolarApp", m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+            }
+            return true;
         }
     }
 }

@@ -18,6 +18,9 @@ import { spawn } from 'node:child_process';
 export const PORTA_PADRAO = 8133;
 export const DIAS_DA_SESSAO = 90;
 const COOKIE = 'solar_celular';
+// O navegador guarda o cookie pelo endereço, sem olhar a porta: o Solar instalado (8133) e o do código (8134) no mesmo
+// computador apagavam o login um do outro. Com a porta no nome, cada um tem o seu (o nome antigo ainda vale para ler).
+export const cookieDaPorta = (porta) => (porta ? `${COOKIE}_${porta}` : COOKIE);
 
 // Os canais que o celular pode chamar. Ficam de fora a instalação, a pilha, as chaves, moradores, integrações, o Telegram,
 // as câmeras ao vivo e o que abre janela no computador. Quem barra o resto (só administrador, nível do aparelho) é o
@@ -27,13 +30,13 @@ export const CANAIS_DO_CELULAR = new Set([
   'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso',
   'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'agenda:eventos',
   'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
-  'impressora:ler', 'impressora:foto', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
+  'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
 ]);
 // Os avisos que vão ao celular (os da janela que fazem sentido lá).
-export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou']);
+export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro']);
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
@@ -95,8 +98,9 @@ export async function liberarNoFirewall(porta, rodar = rodarSemTravar) {
 export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
   const tentativas = new Map(); // endereço -> [quando] (senha errada)
+  const nomeDoCookie = cookieDaPorta(o.porta);
   const sessaoDe = (req) => {
-    const token = lerCookie(req.headers.cookie);
+    const token = lerCookie(req.headers.cookie, nomeDoCookie) || lerCookie(req.headers.cookie);
     if (!token) return null;
     const resumo = resumoDe(token);
     const s = sessoesValidas(o.lerSessoes())[resumo];
@@ -137,7 +141,7 @@ export function criarPainel(o) {
         const token = crypto.randomBytes(32).toString('base64url');
         gravar((l) => ({ ...l, [resumoDe(token)]: { sessao, em: Date.now() } }));
         tentativas.delete(ip);
-        return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}` });
+        return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': `${nomeDoCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}` });
       } catch (e) {
         tentativas.set(ip, [...recentes, Date.now()]);
         return json(res, 200, { ok: true, valor: { ok: false, mensagem: e.message } });
@@ -145,7 +149,7 @@ export function criarPainel(o) {
     }
     if (canal === 'sessao:sair') {
       if (s) gravar((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== s.resumo)));
-      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
+      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': [`${nomeDoCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`, `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`] });
     }
     if (!s) return json(res, 401, { ok: false, mensagem: 'Entre com o seu usuário.' });
     if (!CANAIS_DO_CELULAR.has(canal)) return json(res, 403, { ok: false, mensagem: 'Isso não se faz pelo celular.' });

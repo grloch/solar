@@ -86,7 +86,8 @@ export const slug = (s) =>
 // Os segredos de cada morador (senhas, tokens, agendas) não ficam no moradores.json: cada um tem o
 // seu arquivo, segredos/<id>.json, que só o dono do sistema lê. Assim o cadastro da casa pode ser
 // lido (pelo painel, pelo bot) sem levar junto as senhas de ninguém.
-const SEGREDOS = CAMPOS_MORADOR.filter((c) => c.segredo && !c.uso_unico).map((c) => c.chave);
+// "spotify": a conta ligada pelo login do Spotify em Meu perfil (spotify.mjs); não é campo de tela.
+const SEGREDOS = [...CAMPOS_MORADOR.filter((c) => c.segredo && !c.uso_unico).map((c) => c.chave), 'spotify'];
 const arqSegredos = (id) => `segredos/${String(id).replace(/[^a-z0-9]/gi, '')}.json`;
 
 export async function lerMoradores(destino) {
@@ -272,6 +273,16 @@ export async function ligarTelegram(destino, id, chat) {
   return m;
 }
 
+// Um segredo de um morador que não se digita (a conta do Spotify): grava só no arquivo dele. Vazio apaga.
+export async function definirSegredo(destino, id, chave, valor) {
+  if (!SEGREDOS.includes(chave)) throw new Error('Segredo desconhecido.');
+  const arq = arqSegredos(id);
+  const dados = JSON.parse((await ler(destino, arq).catch(() => '')) || '{}');
+  if (valor) dados[chave] = valor;
+  else delete dados[chave];
+  await escrever(destino, arq, JSON.stringify(dados, null, 2) + '\n', { privado: true });
+}
+
 // O local do tempo de um morador (Meu perfil): null volta ao da casa. Não é segredo, fica no moradores.json.
 export async function definirLocal(destino, id, local) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
@@ -284,10 +295,17 @@ export async function definirLocal(destino, id, local) {
   return m;
 }
 
-// O que cada morador escolhe para a página Lazer (os streamings que assina).
-// Não é segredo: fica no moradores.json, como o local. Lista vazia apaga.
+// O que cada morador escolhe: os streamings que assina (Lazer), a ordem do menu do celular e os gráficos do som.
+// Não é segredo: fica no moradores.json, como o local. Lista vazia (ou o padrão) apaga.
 export const PREFERENCIAS = {
   streamings: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^[a-z0-9]{2,20}$/.test(s)))].slice(0, 30),
+  // A ordem dos blocos do menu do celular (ids das páginas), escolhida no computador. Vazia: a ordem padrão.
+  menuCelular: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^[a-z][a-z0-9:_-]{1,40}$/.test(s)))].slice(0, 40),
+  // Os gráficos do som no Spotify do celular: vêm ligados; só o desligado fica gravado.
+  graficosDoSom: (v) => (v === false ? false : undefined),
+  // O estilo deles (as barras são o padrão) e se o protetor de tela do painel vira os gráficos com a música.
+  estiloDoSom: (v) => (['led', 'espelho', 'espiral', 'tunel', 'explosao', 'anel'].includes(v) ? v : undefined),
+  somNoProtetor: (v) => (v === true ? true : undefined),
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
@@ -297,7 +315,7 @@ export async function definirPreferencias(destino, id, mudar) {
   for (const [chave, limpar] of Object.entries(PREFERENCIAS)) {
     if (!(chave in (mudar || {}))) continue;
     const v = limpar(mudar[chave]);
-    if (v.length) m[chave] = v;
+    if (v !== undefined && !(Array.isArray(v) && !v.length)) m[chave] = v;
     else delete m[chave];
   }
   await escrever(destino, 'moradores.json', JSON.stringify({ ...dados, moradores: lista }, null, 2) + '\n', { privado: true });

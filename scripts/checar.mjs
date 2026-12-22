@@ -940,6 +940,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   fsx.writeFileSync(px.join(pasta, 'index.html'), '<!doctype html>oi');
   ok(pn.arquivoDe(pasta, '/') === px.join(pasta, 'index.html') && pn.arquivoDe(pasta, '/../segredo') === null && pn.arquivoDe(pasta, '/%2e%2e/x') === null, 'painel: só arquivos da pasta das telas');
   ok(pn.lerCookie('a=1; solar_celular=xyz; b=2') === 'xyz' && pn.lerCookie('') === '', 'painel: lê o cookie da sessão');
+  ok(pn.cookieDaPorta(8133) === 'solar_celular_8133' && pn.cookieDaPorta(8134) !== pn.cookieDaPorta(8133) && pn.lerCookie('solar_celular_8133=a; solar_celular_8134=b', pn.cookieDaPorta(8134)) === 'b', 'painel: um login guardado por porta (o Solar instalado e o do código no mesmo computador)');
   const agora = Date.now();
   ok(Object.keys(pn.sessoesValidas({ a: { sessao: { moradorId: 'a' }, em: agora }, b: { sessao: { moradorId: 'b' }, em: agora - 91 * 864e5 }, c: {} }, agora)).join() === 'a', 'painel: sessão vencida ou vazia não vale');
   let guardadas = {};
@@ -1179,6 +1180,62 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const ufs = new Set(['sc']);
   ok(JSON.stringify(ev.noRaio('Vila Nova, SC', raio, ufs)) === '{"cidade":"Vila Nova","km":7}' && !ev.noRaio('Vila Nova, SP', raio, ufs) && !ev.noRaio('Rio de Janeiro, RJ', raio, ufs) && !ev.noRaio('Evento Online', raio, ufs) && ev.noRaio('Serra Alta, sc', raio, ufs)?.km === 14, 'eventos: só os de cidade no raio, com a distância dela');
   ok(JSON.stringify(mo.PREFERENCIAS.streamings(['netflix', 'netflix', 'X Y', 'prime'])) === '["netflix","prime"]', 'séries e filmes: as preferências chegam limpas');
+}
+
+// Spotify (spotify.mjs) e o computador da casa (computador.mjs): as partes que não falam com a rede nem com o Windows.
+{
+  const sp = await import(new URL('../src/main/spotify.mjs', import.meta.url));
+  ok(JSON.stringify(sp.pedidoDe('volume', 42)) === '["PUT","/me/player/volume?volume_percent=42"]' && sp.pedidoDe('repetir', 'track')[1].endsWith('state=track') && sp.pedidoDe('aparelho', 'abc-1')[2].device_ids[0] === 'abc-1', 'spotify: os pedidos viram as chamadas certas');
+  const recusa = (f) => { try { f(); return false; } catch { return true; } };
+  ok(recusa(() => sp.pedidoDe('volume', 150)) && recusa(() => sp.pedidoDe('repetir', 'sempre')) && recusa(() => sp.pedidoDe('aparelho', '../x')) && recusa(() => sp.pedidoDe('apagar')), 'spotify: pedido fora do esperado não vai à API');
+  const r = sp.resumir({ is_playing: true, progress_ms: 1000, shuffle_state: true, repeat_state: 'context', item: { name: 'Música', duration_ms: 5000, artists: [{ name: 'A' }, { name: 'B' }], album: { name: 'Disco', images: [{ url: 'g' }, { url: 'p' }] } }, device: { id: 'd', name: 'Sala', type: 'Speaker', volume_percent: 30 } });
+  ok(r.ativo && r.tocando && r.artistas === 'A, B' && r.capa === 'g' && r.capaPequena === 'p' && r.aparelho.volume === 30 && r.repetir === 'context' && !sp.resumir(null).ativo, 'spotify: o resumo da tela, sem nada da conta');
+  const l = sp.montarLetra({ syncedLyrics: '[00:01.50] um\n[01:02.00] dois\nsem tempo' });
+  ok(l.sincronizada && l.linhas.length === 2 && l.linhas[1].t === 62 && !sp.montarLetra({}) && sp.montarLetra({ plainLyrics: 'a\nb' }).linhas.length === 2, 'spotify: a letra sincronizada e a simples');
+  {
+    // Cada morador com o próprio app: o token se renova com o Client ID guardado na conta, mesmo sem o da casa.
+    const corpos = [];
+    const buscar = async (url, op = {}) => {
+      if (String(url).includes('/api/token')) {
+        corpos.push(String(op.body));
+        return new Response(JSON.stringify({ access_token: 'a', expires_in: 3600 }), { status: 200 });
+      }
+      return new Response(null, { status: 204 });
+    };
+    const daConta = 'a'.repeat(32);
+    const s = sp.criarSpotify({ lerConta: async () => ({ refresh: 'r', nome: 'x', clientId: daConta }), gravarConta: async () => {}, clientId: async () => '', buscar });
+    const e = await s.estado('m1');
+    const semConta = await sp.criarSpotify({ lerConta: async () => null, gravarConta: async () => {}, clientId: async () => '', buscar }).estado('m2');
+    ok(corpos.length === 1 && corpos[0].includes(`client_id=${daConta}`) && !e.semConta && semConta.semConta && semConta.semChave, 'spotify: cada um com o próprio app, sem precisar do da casa');
+  }
+  {
+    // Play sem nada carregado: começa a última coisa ouvida, da playlist a partir da música, no aparelho de agora.
+    const pedidos = [];
+    const buscar = async (url, op = {}) => {
+      const u = String(url);
+      if (u.includes('/api/token')) return new Response(JSON.stringify({ access_token: 'a', expires_in: 3600 }), { status: 200 });
+      pedidos.push([op.method, u.replace(/^https:\/\/[^/]+\/v1/, ''), op.body]);
+      if (u.endsWith('/me/player')) return new Response(JSON.stringify({ device: { id: 'pc-1' }, item: null }), { status: 200 });
+      if (u.includes('recently-played')) return new Response(JSON.stringify({ items: [{ track: { uri: 'spotify:track:t1' }, context: { uri: 'spotify:playlist:p1' } }] }), { status: 200 });
+      return new Response(null, { status: 204 });
+    };
+    const conta = { refresh: 'r', nome: 'x', clientId: 'b'.repeat(32), escopos: 'user-read-recently-played' };
+    const s = sp.criarSpotify({ lerConta: async () => conta, gravarConta: async () => {}, clientId: async () => '', buscar });
+    await s.comando('m1', 'tocar');
+    const play = pedidos.find(([m, u]) => m === 'PUT' && u.startsWith('/me/player/play'));
+    const corpo = play && JSON.parse(play[2]);
+    let pediuReligar = false;
+    await sp.criarSpotify({ lerConta: async () => ({ ...conta, escopos: 'user-read-playback-state' }), gravarConta: async () => {}, clientId: async () => '', buscar }).comando('m2', 'tocar').catch((e) => (pediuReligar = /Ligar de novo/.test(e.message)));
+    ok(play?.[1] === '/me/player/play?device_id=pc-1' && corpo.context_uri === 'spotify:playlist:p1' && corpo.offset.uri === 'spotify:track:t1' && pediuReligar, 'spotify: o play sem nada carregado começa a última música; sem a permissão, pede para ligar de novo');
+  }
+  const pc = await import(new URL('../src/main/computador.mjs', import.meta.url));
+  const j = pc.juntarProcessos([{ nome: 'Code', cpu: 2, memMB: 100 }, { nome: 'Code', cpu: 3, memMB: 50 }, { nome: 'Outro', cpu: 1, memMB: 900 }, { cpu: 9 }]);
+  ok(j.length === 2 && j[0].nome === 'Code' && j[0].cpu === 5 && j[0].quantos === 2, 'computador: os processos de mesmo nome juntos, os que mais gastam primeiro');
+  ok(pc.nomeDoApp('Spotify.exe') === 'Spotify' && pc.nomeDoApp('MSEdge') === 'Edge' && pc.limparMidia([{ app: 'Chrome', titulo: 'x', estado: 'Paused' }, { app: 'Spotify.exe', titulo: 'y', estado: 'Playing', atual: true }])[0].app === 'Spotify', 'computador: a mídia do Windows com o nome do app, a atual primeiro');
+  const mem = { visto: new Map(), bateria: new Map(), subiu: new Map() };
+  pc.juntarBluetooth([{ nome: 'Fone', bateria: 40, conectado: true }, { nome: 'Fone', bateria: 40, conectado: false }, { nome: 'Mouse', bateria: {}, conectado: true }], mem, 0);
+  const bt = pc.juntarBluetooth([{ nome: 'Fone', bateria: 45, conectado: false }], mem, 60e3);
+  ok(bt.length === 1 && bt[0].conectado && bt[0].carregando && pc.juntarBluetooth([{ nome: 'Fone', bateria: 45, conectado: false }], mem, 10 * 60e3)[0].conectado === false, 'computador: Bluetooth sem repetir, segue conectado por 3 min e carregando quando a bateria sobe');
 }
 
 if (falhas) {

@@ -34,6 +34,7 @@ export const GRUPOS = [
     nome: 'Lazer',
     campos: [
       { chave: 'TMDB_TOKEN', rotulo: 'Token do TMDB (séries)', segredo: true },
+      { chave: 'SPOTIFY_CLIENT_ID', rotulo: 'Client ID do Spotify', ajuda: 'Opcional: cada morador cria o próprio app pelo passo a passo de Meu perfil, Spotify. Este é um app da casa (developer.spotify.com, Create app, Redirect URI http://127.0.0.1:8135/spotify, Web API) para quem preferir usar o dela; só entra quem estiver em User Management, lá no site.' },
     ],
   },
   {

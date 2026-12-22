@@ -1,7 +1,11 @@
 // Meu perfil: cada um vê e muda só o próprio. Nome, senha do login, Telegram, o fundo de tela, as chaves pessoais (os segredos só a
 // pessoa vê: a tela só sabe se estão preenchidos) e o que as permissões deixam. Perfil e login, só o administrador muda.
 import { useEffect, useState } from 'react';
-import { Carregando, Msg, Tela, Topo } from './comum';
+import { Carregando, Chave, Icone, Msg, Tela, Topo } from './comum';
+import { LogoDoSpotify } from './casa/Casa';
+import AssistenteSpotify from './midia/AssistenteSpotify';
+import { ESTILOS, NOME_ESTILO, useSomEscolhido } from './midia/Visualizador';
+import { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR } from './midia/MenuGrande';
 import LigarTelegram from './LigarTelegram';
 import MinhasAgendas from './agenda/MinhasAgendas';
 import LocalDoTempo, { type Local } from './tempo/LocalDoTempo';
@@ -80,6 +84,79 @@ function MeuFundo() {
   );
 }
 
+// A ordem dos blocos do menu do celular (o ☰ de lá), escolhida aqui: arrastando o bloco até o lugar (pedido do dono,
+// como o quadro das rotinas) ou pelos botões de para trás e para a frente, sempre à vista; "Voltar ao padrão" desfaz. Vale para todos os celulares da pessoa, na próxima vez que o
+// menu abrir. No Solar conectado pela rede, só se vê (a escolha fica no Solar da casa).
+function MenuDoCelular({ admin }: { admin: boolean }) {
+  const [ordem, setOrdem] = useState<string[] | null>(null);
+  const [rede, setRede] = useState(false);
+  const [msg, avisar] = useMensagem();
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<number | null>(null); // onde o bloco arrastado vai entrar
+  useEffect(() => {
+    void chamar<Resposta & { menuCelular?: string[]; rede?: boolean }>('perfil:preferencias').then((r) => {
+      if (r.ok) {
+        setOrdem(r.menuCelular || []);
+        setRede(Boolean(r.rede));
+      }
+    }, () => {});
+  }, []);
+  if (!ordem) return null;
+  const paginas = emOrdem(PAGINAS_DO_CELULAR.filter((p) => admin || !p.soAdmin), ordem);
+  const salvar = async (nova: string[]) => {
+    const antes = ordem;
+    setOrdem(nova);
+    const r = await chamar<Resposta & { menuCelular?: string[] }>('perfil:preferencias', { menuCelular: nova }).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
+    if (!r.ok) {
+      setOrdem(antes);
+      avisar(r.mensagem, 'erro');
+    } else avisar('');
+  };
+  const mover = (i: number, passo: number) => {
+    const ids = paginas.map((p) => p.id);
+    const [id] = ids.splice(i, 1);
+    ids.splice(i + passo, 0, id);
+    void salvar(ids);
+  };
+  // Soltou: o bloco entra no lugar do bloco de baixo dele (e os outros andam).
+  const soltar = (alvo: number) => {
+    const ids = paginas.map((p) => p.id);
+    const de = arrastando ? ids.indexOf(arrastando) : -1;
+    setArrastando(null);
+    setSobre(null);
+    if (de < 0 || de === alvo) return;
+    const [id] = ids.splice(de, 1);
+    ids.splice(alvo, 0, id);
+    void salvar(ids);
+  };
+  return (
+    <section className="grupo" id="menu-celular">
+      <h3>Menu do celular</h3>
+      <p className="apagado">A ordem dos blocos do menu (☰) no celular: arraste cada um até o lugar, ou use as setas. Configurações fica sempre no fim. Uma página que você não vê some de lá sozinha.</p>
+      <ol className="menu-ordem">
+        {paginas.map((p, i) => (
+          <li
+            key={p.id}
+            draggable={!rede}
+            className={`${arrastando === p.id ? 'arrastando' : ''} ${sobre === i && arrastando !== p.id ? 'alvo' : ''}`}
+            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.id); setArrastando(p.id); }}
+            onDragOver={(e) => { if (!arrastando) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (sobre !== i) setSobre(i); }}
+            onDrop={(e) => { e.preventDefault(); soltar(i); }}
+            onDragEnd={() => { setArrastando(null); setSobre(null); }}
+          >
+            <button disabled={rede || i === 0} aria-label={`${p.nome} para trás`} title="Para trás" onClick={() => mover(i, -1)}><Icone nome="voltar" /></button>
+            <span className="menu-ordem-bloco">{p.id === 'm:spotify' ? <LogoDoSpotify /> : <Icone nome={ICONE_DA_PAGINA[p.id] || 'circulo'} />}<span>{p.nome}</span></span>
+            <button className="menu-ordem-frente" disabled={rede || i === paginas.length - 1} aria-label={`${p.nome} para a frente`} title="Para a frente" onClick={() => mover(i, 1)}><Icone nome="voltar" /></button>
+          </li>
+        ))}
+      </ol>
+      {!rede && <div className="acoes esquerda"><button disabled={!ordem.length} onClick={() => salvar([])}>Voltar ao padrão</button></div>}
+      {rede && <p className="apagado">Isso se escolhe no Solar que cuida da casa.</p>}
+      <Msg m={msg} />
+    </section>
+  );
+}
+
 interface Painel {
   pode: boolean;
   ligado: boolean;
@@ -130,6 +207,87 @@ function PainelNoCelular() {
         </div>
       )}
       <Msg m={msg} />
+    </section>
+  );
+}
+
+// O Spotify de cada um (spotify.mjs): o login abre no navegador do computador e volta ao Solar sozinho. No celular,
+// só mostra se está ligado e deixa desligar (o login precisa do computador).
+function MeuSpotify() {
+  const [e, setE] = useState<(Resposta & { semChave?: boolean; semConta?: boolean; rede?: boolean; conta?: string; faltaPermissao?: boolean }) | null>(null);
+  const [religando, setReligando] = useState(false);
+  const [msg, avisar] = useMensagem();
+  const [assistente, setAssistente] = useState(false);
+  // Os gráficos do som no Spotify do celular (quando a música toca num computador): vêm ligados, em barras.
+  const { som, mudar: mudarSom } = useSomEscolhido();
+  const mudar = (parte: Parameters<typeof mudarSom>[0]) => void mudarSom(parte).then((erro) => erro && avisar(erro, 'erro'));
+  const ler = () => chamar<Resposta & { semChave?: boolean; semConta?: boolean; rede?: boolean; conta?: string; faltaPermissao?: boolean }>('spotify:ler').then(setE).catch(() => setE(null));
+  useEffect(() => {
+    ler();
+  }, []);
+  if (!e || e.rede) return null;
+  const ligado = e.ok && !e.semConta;
+  const religar = async () => {
+    setReligando(true);
+    avisar('O Spotify abriu no navegador. Clique em "Concordo" (Agree) lá e volte para cá.');
+    const r = await chamar<Resposta>('spotify:ligar', { renovar: true }).catch((x) => ({ ok: false, mensagem: limparErro(x) }));
+    setReligando(false);
+    if (!r.ok) return avisar(`Não ligou: ${r.mensagem}`, 'erro');
+    avisar('Pronto: permissão nova dada.', 'ok');
+    ler();
+  };
+  const desligar = async () => {
+    const r = await chamar('spotify:desligar');
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    avisar('Spotify desligado.', 'ok');
+    ler();
+  };
+  return (
+    <section className="grupo" id="meu-spotify">
+      <h3>Spotify</h3>
+      <p className="apagado">A sua conta do Spotify, para ver e controlar a música pelo celular da casa. Controlar pede o Spotify Premium.</p>
+      <div className="vinculo-linha">
+        <span className={ligado ? 'ok' : 'apagado'}>{ligado ? `Ligado${e.conta ? `: ${e.conta}` : ''}.` : e.ok ? 'Não ligado.' : e.mensagem}</span>
+        {ligado ? <button onClick={desligar}>Desligar</button> : !NO_CELULAR ? <button className="primario" onClick={() => setAssistente(true)}>Ligar o meu Spotify</button> : <small className="apagado">Ligue pelo Solar do computador: um passo a passo guia tudo.</small>}
+      </div>
+      {ligado && e.faltaPermissao && !NO_CELULAR && (
+        <div className="vinculo-linha">
+          <small className="apagado">O Solar ganhou uma novidade (o play começa a última música ouvida) que pede mais uma permissão do Spotify.</small>
+          <button disabled={religando} onClick={religar}>{religando ? 'Esperando o Spotify...' : 'Ligar de novo'}</button>
+        </div>
+      )}
+      {ligado && som && (
+        <>
+          <div className="vinculo-linha">
+            <span>
+              Gráficos do som
+              <small className="apagado"> No celular, com a música tocando num computador, o som vira gráficos atrás da capa e da letra (o Solar ouve o que sai nas caixas do computador da casa). Desligados, a página fica só com a capa.</small>
+            </span>
+            <Chave nome="Gráficos do som" ligada={som.graficosDoSom} travada={som.rede} mudar={(sim) => mudar({ graficosDoSom: sim })} />
+          </div>
+          {som.graficosDoSom && (
+            <>
+              <div className="som-estilos" role="radiogroup" aria-label="Estilo dos gráficos">
+                {ESTILOS.map((v) => (
+                  <button key={v} role="radio" aria-checked={som.estiloDoSom === v} className={som.estiloDoSom === v ? 'ativo' : ''} disabled={som.rede} onClick={() => mudar({ estiloDoSom: v })}>
+                    <Icone nome="equalizador" />
+                    {NOME_ESTILO[v]}
+                  </button>
+                ))}
+              </div>
+              <div className="vinculo-linha">
+                <span>
+                  Protetor de tela com a música
+                  <small className="apagado"> No celular da parede, tocando num computador, o protetor fica só com os gráficos, a música e os dois próximos compromissos, sem trocar de tela.</small>
+                </span>
+                <Chave nome="Protetor de tela com a música" ligada={som.somNoProtetor} travada={som.rede} mudar={(sim) => mudar({ somNoProtetor: sim })} />
+              </div>
+            </>
+          )}
+        </>
+      )}
+      <Msg m={msg} />
+      {assistente && <AssistenteSpotify casaTemApp={!e.semChave} fechar={() => setAssistente(false)} pronto={() => void ler()} />}
     </section>
   );
 }
@@ -212,8 +370,10 @@ export default function MeuPerfil() {
       )}
       {telegram && <LigarTelegram fechar={() => { abrirTelegram(false); ler(); }} mudou={ler} />}
 
+      <MeuSpotify />
       <MeuFundo />
       {!NO_CELULAR && <PainelNoCelular />}
+      {!NO_CELULAR && <MenuDoCelular admin={p.admin} />}
       <MinhasAgendas rede={dados.rede} />
       <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
 

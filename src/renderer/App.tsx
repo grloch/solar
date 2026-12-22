@@ -1,6 +1,14 @@
 // O Solar inteiro: a instalação (casa ainda não instalada), a entrada e o console com as telas da casa.
 import MeuPerfil from './MeuPerfil';
-import { NO_PC } from './mordomo/paginas';
+import { DESTA_TELA } from './mordomo/paginas';
+import PaginaSpotify from './midia/PaginaSpotify';
+import PaginaComputador from './midia/PaginaComputador';
+import PaginaBluetooth from './midia/PaginaBluetooth';
+import Parede, { ehPainel } from './midia/Parede';
+import { useVoltaParaCasa } from './midia/Volta';
+import { useMenuNoApp } from './midia/MenuDoApp';
+import MenuGrande, { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR, type BlocoDoMenu } from './midia/MenuGrande';
+import Recados from './midia/Recados';
 import Previa from './mordomo/Previa';
 import PaginaAgenda from './agenda/PaginaAgenda';
 import PaginaTempo from './tempo/PaginaTempo';
@@ -13,10 +21,10 @@ import PaginaCompras from './compras/PaginaCompras';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
-import Casa from './casa/Casa';
+import Casa, { LogoDoSpotify } from './casa/Casa';
 import Dispositivos from './casa/Dispositivos';
 import { casa } from './casa/loja';
-import { Carregando, Msg } from './comum';
+import { Carregando, Icone, Msg } from './comum';
 import Fundo from './Fundo';
 import iconeDev from './icone-dev.png';
 import iconeSolar from './icone.png';
@@ -92,13 +100,14 @@ interface Faixa {
 
 // visivel: falso quando a tela de entrar está por cima (as telas guardam o que a pessoa estava fazendo).
 function Console({ config, versao, icone, faixa, visivel, sair }: { config: Config; versao: string; icone: string; faixa: Faixa | null; visivel: boolean; sair: () => void }) {
+  useMenuNoApp(); // no app do Android, o menu dele fica aqui dentro (MenuDoApp)
   const sessao = config.sessao!;
   definirQuem(sessao.moradorId || sessao.nome); // o ajuste da agenda é de cada pessoa
   const admin = sessao.perfil === 'admin';
   // Sublinks de Casa: os só de administrador e os que pedem um aparelho (Impressora 3D só com impressora à vista).
   // Acompanha só a lista dos domínios presentes (texto), para não redesenhar a cada mudança de estado.
   const dominios = useSyncExternalStore(casa.assinar, () => [...new Set([...casa.itens.values(), ...casa.escondidos].map((i) => i.dominio).concat(casa.listas ? ['todo'] : []))].sort().join(' '));
-  const sublinks = NO_PC.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)));
+  const sublinks = DESTA_TELA.filter((p) => (admin || !p.soAdmin) && (!p.precisa || dominios.split(' ').includes(p.precisa)));
   // As impressoras que a pessoa vê (id do aparelho e nome): com mais de uma, cada uma vira um sublink da Impressora 3D.
   const listaImpressoras = useSyncExternalStore(casa.assinar, () =>
     JSON.stringify([...casa.itens.values(), ...casa.escondidos].filter((i) => i.dominio === 'impressora').map((i) => [i.id, i.nome]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))),
@@ -135,14 +144,37 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
   const aberto = (id: string) => expandidos[id] ?? padrao[id] ?? false;
   const daCasa = aba === 'casa' || aba === 'dispositivos' || aba === 'm:hoje'; // a Hoje usa a casa (o que pede atenção)
 
-  const abrir = (id: string) => {
+  const caminho = useRef<string[]>([]); // as telas abertas antes, para o voltar do celular
+  const abrir = (id: string, voltando = false) => {
     const nova = id === 'avancado' && !ehSubaba(aba) ? ultimaSubaba : id;
     abrirMenu(false);
     if (nova === aba) return setVolta((v) => v + 1);
+    if (!voltando) caminho.current = [...caminho.current.filter((x) => x !== aba), aba].slice(-20);
     if (ehSubaba(nova)) setUltima(nova);
     setAbertas((l) => (l.includes(nova) ? l : [...l, nova]));
     setAba(nova);
   };
+  // O voltar do Android (o app chama window.solarVoltar): fecha a janela aberta, depois o menu, depois volta à tela
+  // anterior e, por fim, à Casa. Devolve false quando não há para onde voltar (aí o app decide: sai ou fica).
+  const voltar = useRef<() => boolean>(() => false);
+  voltar.current = () => {
+    const janela = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1);
+    if (janela) return janela.close(), true;
+    if (menu) return abrirMenu(false), true;
+    const anterior = caminho.current.pop();
+    if (anterior && anterior !== aba) return abrir(anterior, true), true;
+    if (aba !== 'casa') return abrir('casa', true), true;
+    return false;
+  };
+  useEffect(() => {
+    if (!NO_CELULAR) return;
+    (window as Window & { solarVoltar?: () => boolean }).solarVoltar = () => voltar.current();
+  }, []);
+  // No painel da casa, volta sozinho à Casa (as regras do mordomo, em midia/Volta.ts).
+  // O alfinete da barra de cima segura a página aberta (só até sair dela, como no mordomo).
+  const [fixa, setFixa] = useState(false);
+  useEffect(() => setFixa(false), [aba]);
+  useVoltaParaCasa(aba, () => ((caminho.current = []), abrir('casa', true)), menu, () => abrirMenu(false), fixa);
   useEffect(() => casa.ligar(), []);
   useEffect(() => {
     casa.ativa = visivel && daCasa;
@@ -152,17 +184,50 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
 
   // Rotinas e Integrações seguem vivas ao trocar de tela: uma mudança por salvar, uma conexão em andamento.
   const viva = (id: string) => aba === id || abertas.includes(id);
+  // No celular: o nome da página na barra de cima e os blocos do menu grande.
+  const nomeDaAba = (id: string) => (id.startsWith('m:') ? sublinks.find((p) => `m:${p.id}` === id)?.nome : ABAS.find(([a]) => a === id)?.[1]) || '';
+  const bloco = (id: string, nome: string, abrirIsso = () => abrir(id), ativo = aba === id): BlocoDoMenu => ({
+    id, nome, ativo, abrir: abrirIsso,
+    icone: id === 'm:spotify' ? <LogoDoSpotify /> : ICONE_DA_PAGINA[id] || 'circulo',
+  });
+  // A ordem escolhida no computador (Meu perfil), relida a cada vez que o menu abre.
+  const [ordem, setOrdem] = useState<string[]>([]);
+  // O Spotify só entra no menu com a conta da pessoa ligada (liga-se em Meu perfil).
+  const [comSpotify, setComSpotify] = useState(false);
+  useEffect(() => {
+    if (!NO_CELULAR || !menu) return;
+    void chamar<Resposta & { menuCelular?: string[] }>('perfil:preferencias').then((r) => r.ok && setOrdem(r.menuCelular || []), () => {});
+    void chamar<Resposta & { semChave?: boolean; semConta?: boolean; rede?: boolean }>('spotify:ler').then((r) => setComSpotify(Boolean(r.ok && !r.semChave && !r.semConta && !r.rede)), () => {});
+  }, [menu]);
+  const visiveis = new Set(['casa', ...sublinks.map((p) => `m:${p.id}`).filter((id) => id !== 'm:spotify' || comSpotify || aba === id), ...(daqui('dispositivos') ? ['dispositivos'] : [])]);
+  const blocosDoMenu = !NO_CELULAR ? [] : emOrdem(PAGINAS_DO_CELULAR.filter((p) => visiveis.has(p.id)), ordem).flatMap((p) =>
+    p.id === 'm:impressora' && impressoras.length > 1
+      ? impressoras.map(([vigia, nomeDela]) => ({ ...bloco('m:impressora', nomeDela, () => { setImpressora(vigia); abrir('m:impressora'); }, aba === 'm:impressora' && vigia === impressoraAberta), id: `imp:${vigia}` }))
+      : [bloco(p.id, p.nome)],
+  );
   const aqui = onde && <div className="aqui" aria-current="page" title={onde}>{onde}</div>;
   return (
-    <div className={`console ${menu ? 'menu-aberto' : ''}`} hidden={!visivel} onKeyDown={(e) => menu && e.key === 'Escape' && abrirMenu(false)}>
+    <div className={`console ${menu ? 'menu-aberto' : ''} ${NO_CELULAR && aba !== 'casa' ? 'com-voltar' : ''}`} hidden={!visivel} onKeyDown={(e) => menu && e.key === 'Escape' && abrirMenu(false)}>
       {fundoDe(config) === 'animado' && <Fundo />}
+      {/* O voltar do celular, igual ao do Spotify: a borda esquerda inteira, abaixo da barra de cima (menos na Casa). */}
+      {NO_CELULAR && aba !== 'casa' && aba !== 'm:spotify' && <button className="celular-voltar" aria-label="Voltar" onClick={() => void voltar.current()}><Icone nome="voltar" /></button>}
       {NO_CELULAR && (
         <header className="celular-topo">
           <button className="celular-menu" aria-label="Menu" aria-expanded={menu} onClick={() => abrirMenu(!menu)}><span /><span /><span /></button>
-          <span>{config.casa || 'Solar'}</span>
+          <Recados pagina={aba === 'casa' ? '' : nomeDaAba(aba)} />
+          {aba !== 'casa' && ehPainel() && (
+            <button className={`celular-fixar ${fixa ? 'ativo' : ''}`} aria-pressed={fixa} aria-label={fixa ? 'Soltar a página (volta sozinha à Casa)' : 'Fixar a página na tela'} title={fixa ? 'Fixada: não volta sozinha à Casa' : 'Fixar a página na tela'} onClick={() => setFixa(!fixa)}>
+              <Icone nome="fixar" />
+            </button>
+          )}
         </header>
       )}
       {NO_CELULAR && menu && <div className="celular-veu" onClick={() => abrirMenu(false)} />}
+      {NO_CELULAR ? (
+        <nav className="lateral menu-grande" aria-label="Menu" hidden={!menu}>
+          {menu && <MenuGrande blocos={blocosDoMenu} fechar={() => abrirMenu(false)} irPerfil={() => abrir('perfil')} perfilAberto={aba === 'perfil'} sair={sair} nome={sessao.nome} versao={`${config.assistente ? `${config.assistente} · ` : ''}v${versao}`} />}
+        </nav>
+      ) : (
       <nav className="lateral">
         <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || 'Solar'}</span></div>
         {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => {
@@ -215,9 +280,10 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         })}
         <div className="rodape"><div id="quem-sou">{sessao.nome}</div><button id="trocar-usuario" className="link" onClick={sair}>Trocar de usuário</button><div id="rodape">{config.assistente && `${config.assistente} · `}v{versao}</div></div>
       </nav>
+      )}
       <section className={`conteudo ${aba === 'casa' ? 'sobre-fundo' : ''}`}>
         {faixa?.texto && <div className={`faixa ${faixa.tipo}`}>{faixa.texto}{faixa.botao && <button onClick={faixa.botao.acao}>{faixa.botao.rotulo}</button>}</div>}
-        {aba === 'casa' && <Casa nome={sessao.nome} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} irTempo={() => abrir('m:tempo')} />}
+        {aba === 'casa' && <Casa nome={sessao.nome} admin={admin} irSpotify={() => abrir('m:spotify')} irComputador={() => abrir('m:computador')} irAgenda={() => abrir('m:agenda')} irPerfil={() => abrir('perfil')} irTempo={() => abrir('m:tempo')} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} />}
         {aba === 'm:tempo' && <PaginaTempo />}
         {aba === 'm:series' && <PaginaSeries irPerfil={() => abrir('perfil')} />}
         {aba === 'm:hoje' && <PaginaHoje irPerfil={() => abrir('perfil')} irAgenda={() => abrir('m:agenda')} />}
@@ -226,10 +292,13 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:compras' && <PaginaCompras />}
         {aba === 'm:impressora' && <PaginaImpressora vigia={impressoraAberta} />}
         {aba === 'm:robo' && <PaginaRobo id={robo} escolher={setRobo} />}
+        {aba === 'm:spotify' && NO_CELULAR && <PaginaSpotify irPerfil={() => abrir('perfil')} voltar={() => void voltar.current()} />}
+        {aba === 'm:computador' && NO_CELULAR && admin && <PaginaComputador />}
+        {aba === 'm:bluetooth' && NO_CELULAR && <PaginaBluetooth />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} irRobo={(id) => (setRobo(id), abrir('m:robo'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && <MeuPerfil />}
-        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:robo', 'm:compras'].includes(aba) && <Previa id={aba.slice(2)} />}
+        {aba.startsWith('m:') && !['m:agenda', 'm:tempo', 'm:hoje', 'm:series', 'm:historico', 'm:impressora', 'm:robo', 'm:compras', 'm:spotify', 'm:computador', 'm:bluetooth'].includes(aba) && <Previa id={aba.slice(2)} />}
         {aba === 'moradores' && <Moradores />}
         {aba === 'perfis' && <Perfis aba={permAba} mudarAba={setPermAba} volta={volta} abriu={setOnde} />}
         {viva('integracoes') && <Integracoes visivel={aba === 'integracoes'} abriu={setOnde} />}
@@ -239,6 +308,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'docs' && <Docs />}
         {aba === 'sobre' && <Sobre />}
       </section>
+      {NO_CELULAR && <Parede nome={sessao.nome} aba={aba} />}
     </div>
   );
 }

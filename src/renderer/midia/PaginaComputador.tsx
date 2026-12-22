@@ -1,0 +1,121 @@
+// Computador (só no celular, de administrador), trazido do painel do mordomo: o computador da casa visto de longe.
+// Processador, memória, disco e bateria; o que toca nele, com os botões de mídia; e os programas que mais gastam
+// (os de mesmo nome juntos). Só leitura: encerrar programa ou mexer na casa se faz no próprio computador.
+import { useCallback, useEffect, useState } from 'react';
+import { Carregando, Icone, Msg, Tela, Topo } from '../comum';
+import { chamar, useMensagem, type Resposta } from '../solar';
+
+interface Processo { nome: string; cpu: number; memMB: number; quantos: number }
+interface Midia { app: string; titulo: string; artista: string; tocando: boolean; atual: boolean }
+type Dados = Resposta & {
+  windows?: boolean;
+  nome?: string;
+  ligadoHaS?: number;
+  cpu?: number;
+  memoria?: { totalMB: number; usadaMB: number };
+  disco?: { totalGB: number; livreGB: number } | null;
+  bateria?: { pct: number; carregando: boolean } | null;
+  processos?: Processo[];
+  midia?: Midia[] | null;
+};
+
+const LER_MS = 3000;
+const gb = (mb: number) => (mb / 1024).toFixed(1).replace('.', ',');
+const ligadoHa = (s: number) => {
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+};
+
+// cheioEBom: a bateria (o perigo é estar vazia); nos outros, o perigo é estar cheio.
+function Medidor({ nome, pct, texto, cheioEBom }: { nome: string; pct: number; texto: string; cheioEBom?: boolean }) {
+  const uso = cheioEBom ? 100 - pct : pct;
+  const nivel = uso >= 85 ? 'alto' : uso >= 70 ? 'medio' : '';
+  return (
+    <div className="pc-medidor">
+      <span className="pc-medidor-nome">{nome}</span>
+      <b>{texto}</b>
+      <span className={`pc-medidor-barra ${nivel}`} role="meter" aria-label={nome} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
+    </div>
+  );
+}
+
+// O que toca no computador (Spotify, navegador, qualquer app que avisa o Windows), com os botões de mídia.
+export function MidiaDoComputador({ midia, avisar }: { midia: Midia[]; avisar: (t?: string, tipo?: string) => void }) {
+  const [ocupado, setOcupado] = useState('');
+  const atual = midia[0];
+  const fazer = async (acao: string) => {
+    setOcupado(acao);
+    const r = await chamar('computador:acao', acao);
+    setOcupado('');
+    if (!r.ok) avisar(r.mensagem, 'erro');
+  };
+  return (
+    <section className="pc-midia">
+      <h3>Tocando no computador</h3>
+      {atual?.titulo ? (
+        <p className="pc-midia-musica"><b>{atual.titulo}</b>{atual.artista && <span> · {atual.artista}</span>}<small>{atual.app}{atual.tocando ? '' : ' · pausado'}</small></p>
+      ) : <p className="sub">Nada tocando agora.</p>}
+      <div className="pc-midia-botoes">
+        <button aria-label="Anterior" disabled={Boolean(ocupado)} onClick={() => fazer('anterior')}><Icone nome="anterior" /></button>
+        <button aria-label={atual?.tocando ? 'Pausar' : 'Tocar'} disabled={Boolean(ocupado)} onClick={() => fazer('alternar')}><Icone nome={atual?.tocando ? 'pause' : 'play'} /></button>
+        <button aria-label="Próxima" disabled={Boolean(ocupado)} onClick={() => fazer('proxima')}><Icone nome="proxima" /></button>
+        <button aria-label="Baixar o volume do computador" disabled={Boolean(ocupado)} onClick={() => fazer('volmenos')}><Icone nome="volMenos" /></button>
+        <button aria-label="Subir o volume do computador" disabled={Boolean(ocupado)} onClick={() => fazer('volmais')}><Icone nome="volMais" /></button>
+        <button aria-label="Tirar ou voltar o som do computador" disabled={Boolean(ocupado)} onClick={() => fazer('mudo')}><Icone nome="mudo" /></button>
+      </div>
+    </section>
+  );
+}
+
+export default function PaginaComputador() {
+  const [d, setD] = useState<Dados | null>(null);
+  const [msg, avisar] = useMensagem();
+  const ler = useCallback(async () => {
+    const r = await chamar<Dados>('computador:ler').catch((e) => ({ ok: false, mensagem: String(e?.message || e) }) as Dados);
+    setD((antes) => (r.ok || !antes?.ok ? r : antes)); // uma leitura que falha não apaga a tela
+  }, []);
+  useEffect(() => {
+    ler();
+    const t = setInterval(() => !document.hidden && ler(), LER_MS);
+    return () => clearInterval(t);
+  }, [ler]);
+  let corpo;
+  if (!d) corpo = <Carregando texto="Lendo o computador..." />;
+  else if (!d.ok) corpo = <p className="erro">{d.mensagem}</p>;
+  else {
+    const mem = d.memoria;
+    const disco = d.disco;
+    corpo = (
+      <div className="pc">
+        <section className="pc-medidores">
+          <Medidor nome="Processador" pct={d.cpu || 0} texto={`${d.cpu || 0}%`} />
+          {mem && <Medidor nome="Memória" pct={(100 * mem.usadaMB) / mem.totalMB} texto={`${gb(mem.usadaMB)} de ${gb(mem.totalMB)} GB`} />}
+          {disco && <Medidor nome="Disco" pct={(100 * (disco.totalGB - disco.livreGB)) / disco.totalGB} texto={`${disco.livreGB} GB livres`} />}
+          {d.bateria && <Medidor nome="Bateria" cheioEBom pct={d.bateria.pct} texto={`${d.bateria.pct}%${d.bateria.carregando ? ', carregando' : ''}`} />}
+          <p className="sub">{d.nome}{d.ligadoHaS ? ` · ligado há ${ligadoHa(d.ligadoHaS)}` : ''}</p>
+        </section>
+        {d.windows && d.midia && <MidiaDoComputador midia={d.midia} avisar={avisar} />}
+        <section className="pc-processos">
+          <h3>Programas que mais gastam</h3>
+          <table>
+            <thead><tr><th>Programa</th><th>CPU</th><th>Memória</th></tr></thead>
+            <tbody>
+              {(d.processos || []).map((p) => (
+                <tr key={p.nome}><td>{p.nome}{p.quantos > 1 && <small> ({p.quantos})</small>}</td><td>{p.cpu}%</td><td>{p.memMB >= 1024 ? `${gb(p.memMB)} GB` : `${p.memMB} MB`}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <Msg m={msg} />
+      </div>
+    );
+  }
+  return (
+    <Tela id="computador">
+      <Topo><h2>Computador</h2></Topo>
+      {corpo}
+    </Tela>
+  );
+}

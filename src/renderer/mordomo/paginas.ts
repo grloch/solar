@@ -2,12 +2,15 @@
 // o título, o que cada uma vai mostrar e o lugar dela (Hoje, Agenda, Tempo, Lazer, Histórico, Impressora 3D e Robô aspirador já são de verdade: src/renderer/hoje, agenda, tempo, series, historico, impressora e robo). "pc": aparece no Solar do computador; as outras são só do
 // painel na parede (o computador já tem o próprio jeito de fazer aquilo, ou não faz sentido numa tela de mesa).
 // As do computador entram na lateral como sublinks de Casa, sempre à vista.
+import { NO_CELULAR } from '../solar';
+
 export interface PaginaDoMordomo {
   id: string;
   nome: string;
   resumo: string;
   mostra: string[];
   pc: boolean;
+  celular?: boolean; // página de verdade só no celular (no computador não faz sentido): entra no menu de lá
   porQue?: string; // por que fica só no painel
   soAdmin?: boolean; // só o administrador vê (o sublink e a página)
   precisa?: string; // o sublink só aparece se a pessoa vê algum aparelho desse domínio
@@ -83,27 +86,31 @@ export const PAGINAS: PaginaDoMordomo[] = [
     porQue: 'No computador, a tela Casa faz esse papel.',
   },
   {
-    id: 'midia',
-    nome: 'Spotify e mídia',
-    resumo: 'O que está tocando (Spotify ou o que toca no computador), com os controles e o visualizador.',
-    mostra: ['Música e capa', 'Tocar, pausar, avançar', 'Visualizador do som'],
+    id: 'spotify',
+    nome: 'Spotify',
+    resumo: 'O que toca no Spotify de quem está usando, com os controles, os aparelhos e a letra.',
+    mostra: ['Música, capa e andamento', 'Tocar, pausar, avançar, aleatório e repetir', 'Onde tocar e o volume', 'A letra, acompanhando a música'],
     pc: false,
-    porQue: 'No computador, o próprio tocador já está à mão.',
+    celular: true,
+    porQue: 'No computador, o próprio Spotify já está à mão.',
   },
   {
     id: 'computador',
     nome: 'Computador',
-    resumo: 'O computador da casa visto do painel.',
-    mostra: ['Processador, memória e disco', 'O que está aberto', 'Abrir um site ou controlar a mídia de longe'],
+    resumo: 'O computador da casa visto do celular.',
+    mostra: ['Processador, memória, disco e bateria', 'Os programas que mais gastam', 'O que toca no computador, com os botões de mídia'],
     pc: false,
+    celular: true,
+    soAdmin: true,
     porQue: 'É o próprio computador: não faz sentido vê-lo de dentro dele.',
   },
   {
     id: 'bluetooth',
     nome: 'Bluetooth',
-    resumo: 'Bateria dos fones e controles conectados.',
-    mostra: ['Cada aparelho com a bateria', 'Carregando ou não', 'Esquecer um aparelho'],
+    resumo: 'Bateria dos fones, teclados e controles ligados ao computador.',
+    mostra: ['Cada aparelho com a bateria', 'Carregando ou não'],
     pc: false,
+    celular: true,
     porQue: 'No computador, o sistema já mostra.',
   },
   {
@@ -125,3 +132,5 @@ export const PAGINAS: PaginaDoMordomo[] = [
 ];
 
 export const NO_PC = PAGINAS.filter((p) => p.pc);
+// As que entram no menu desta tela: no celular, também as que só fazem sentido nele.
+export const DESTA_TELA = PAGINAS.filter((p) => p.pc || (NO_CELULAR && p.celular));

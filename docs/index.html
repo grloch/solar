@@ -80,14 +80,63 @@
     <li>Funciona com o Solar aberto no computador da casa e o celular no Wi-Fi de casa. Sem ele, o celular mostra
       "Procurando o Solar da casa" e não avança até ele voltar.</li>
     <li>No Android, o app do Solar (do Android 5 em diante) acha o Solar na rede sozinho e pergunta como o aparelho será
-      usado: <i>Meu celular</i> (como um app comum) ou <i>Painel da casa</i> (tela cheia, sempre acesa, abre ao ligar). Um
-      botão num canto, que some sozinho e volta ao tocar, troca o modo e a casa. Também serve um app de quiosque (como o
+      usado: <i>Meu celular</i> (como um app comum) ou <i>Painel da casa</i> (tela cheia, sempre acesa, abre ao ligar). O ☰ abre um menu de blocos com ícone (as páginas, na ordem que a
+      pessoa escolhe em <i>Meu perfil</i>, <i>Menu do celular</i>, no computador, arrastando os blocos ou pelas setas, com o <i>Voltar ao padrão</i>), e o último,
+      <i>Configurações</i>, junta o que é do aparelho (recarregar, tela inicial, painel ou meu celular, trocar de casa),
+      Meu perfil e Trocar de usuário (antes de entrar, um botão num canto faz isso). A barra de cima mostra um recado de
+      cada vez (o que pede atenção, o compromisso de agora ou da próxima hora, a impressão e o robô em andamento) e, numa
+      página, o alfinete que a fixa na tela, sem voltar sozinha à Casa. Também serve um app de quiosque (como o
       Fully Kiosk) com o endereço. O fundo do celular se escolhe em Meu perfil, separado do computador.</li>
     <li>Na primeira vez, o Windows pede a permissão de administrador para liberar o painel no firewall, só para os
       aparelhos da rede de casa: sem ela, o celular não acha o Solar (se recusar, <i>Meu perfil</i> mostra o botão para
       pedir de novo). Desligar tira todos os celulares; quem sai da casa
       perde o acesso do celular na hora.</li>
+    <li>Só no celular, como no painel do mordomo: o <i>Spotify</i> de quem está usando (música, capa, controles, onde
+      tocar, volume e a letra acompanhando), o <i>Computador</i> da casa (processador, memória, disco, bateria, os
+      programas que mais gastam e o que toca nele, com os botões de mídia; só administrador) e o <i>Bluetooth</i>
+      (a bateria dos fones, teclados e controles ligados ao computador). No Lazer, tocar num streaming abre ele no
+      computador da casa, se é você quem está usando o computador naquela hora; senão, abre no celular. Ficam no menu e, na Casa, numa faixa à direita:
+      o computador em cima e o logo do Spotify embaixo, que acende quando está tocando.</li>
+    <li>No modo <i>Painel da casa</i>: depois de 10 minutos sem toque, um protetor de tela passa, a cada 20 segundos, pelo
+      horário, o tempo (agora, as próximas horas e os próximos dias), a agenda e as tarefas com o que pede atenção, e uma tela para cada impressora 3D imprimindo, pausada ou
+      que falhou (com a câmera) e cada robô limpando, voltando ou com erro, mudando um pouco de lugar; das 23h às 7h fica só o relógio, bem apagado. Um toque volta ao painel
+      (de noite, por um minuto). Com o Spotify aberto, nenhum dos dois liga. Aviso novo tira o protetor.</li>
+    <li>Também no modo <i>Painel da casa</i>, como no mordomo, o painel volta sozinho à Casa: 30 segundos sem toque numa
+      página comum, 2 minutos no Tempo, na Agenda, no Lazer e no Histórico, 5 minutos no Computador e, no Spotify, 5 minutos
+      depois de a música parar (tocando, fica). Janela aberta e o menu fecham com 90 segundos sem toque, e a agenda rolada
+      na Casa volta ao topo em 2 minutos.</li>
   </ul>
+  <h3 id="spotify">Spotify no celular</h3>
+  <p>Cada morador liga a própria conta, e o celular da casa mostra a música de quem entrou nele: o que está tocando, a
+    capa, a letra e os botões para pausar, trocar de música e mudar o volume (os botões pedem o Spotify Premium). Leva uns
+    5 minutos, uma vez só, e o Solar guia cada clique: no computador, abra <i>Meu perfil</i>, <i>Spotify</i>,
+    <i>Ligar o meu Spotify</i>.</p>
+  <ol>
+    <li><b>Antes de começar:</b> tenha à mão o e-mail e a senha do seu Spotify. O site do Spotify é em inglês; o passo a
+      passo mostra o que aparece lá e o que fazer.</li>
+    <li><b>Entrar no site:</b> o Solar abre o <a href="https://developer.spotify.com/dashboard">site do Spotify para
+      quem cria apps</a>. Entre com a sua conta. Na primeira vez, ele pede para aceitar os termos (marque a caixa e clique
+      em <i>Accept the terms</i>) e, às vezes, para confirmar o e-mail (abra o e-mail do Spotify e clique no link).</li>
+    <li><b>Criar o app:</b> clique em <i>Create app</i> e preencha com os valores que o Solar mostra (cada um tem o botão
+      <i>Copiar</i>): o nome, a descrição e o <i>Redirect URI</i> <code>http://127.0.0.1:8135/spotify</code> (cole e
+      clique em <i>Add</i>). Marque <i>Web API</i>, aceite os termos e clique em <i>Save</i>.</li>
+    <li><b>Copiar o código:</b> na página do app, clique em <i>Settings</i>, copie o <i>Client ID</i> (32 letras e
+      números) e cole no Solar. O <i>Client secret</i> não é necessário.</li>
+    <li><b>Autorizar:</b> clique em <i>Ligar o meu Spotify</i>; o navegador pergunta se o Solar pode ver e controlar o
+      que você ouve. Clique em <i>Concordo</i>. Pronto: no celular, o logo do Spotify na Casa acende quando você está
+      ouvindo.</li>
+  </ol>
+  <p>Cada pessoa cria o próprio app: quem cria é o dono e entra sem precisar de convite. Se a casa já tiver um app (o
+    <i>Client ID do Spotify</i> em <i>Avançado</i>, <i>Chaves</i>, <i>Lazer</i>), o passo a passo oferece <i>Usar o app
+    da casa</i>, que só funciona para quem um administrador pôs em <i>User Management</i>, no site do Spotify.</p>
+  <p>Com nada tocando, o play do celular começa a última música que você ouviu, de onde ela estava (a playlist ou o
+    álbum).</p>
+  <p>Gráficos do som: com a música tocando no computador da casa, o celular desenha o som atrás da capa ou da letra (o
+    botão do disco mostra só os gráficos). Em Meu perfil, Spotify, você liga ou desliga, escolhe o estilo (barras, LED,
+    espelho, espiral, túnel, explosão ou anel) e pode usar os gráficos como protetor de tela do celular da parede, com a
+    música e os dois próximos compromissos. O estilo também muda pelo equalizador, na própria página.</p>
+  <p>Erros no navegador: <i>Invalid client</i> é o Client ID errado (copie de novo); <i>Invalid redirect URI</i> é o
+    endereço do <i>Redirect URI</i> diferente no app (no site, <i>Settings</i>, <i>Edit</i>, e confira).</p>
 
   <h2 id="requisitos">Requisitos</h2>
   <table>
@@ -449,6 +498,13 @@
     <li>Remover morador na hora: login, Pessoa, segredos e Telegram cortados juntos (2026-12-20)</li>
     <li>Dispositivos só com aparelhos de verdade (cenas e rotinas ficam em Rotinas e no bot) (2026-12-20)</li>
     <li>Lazer (era Séries e filmes): os eventos das próximas 2 semanas até 50 km de quem usa (Sympla) e os streamings (no celular, só os que a pessoa assina) (2026-12-21)</li>
+    <li>As telas do mordomo que só fazem sentido no celular: Spotify de cada morador (com a letra), Computador e Bluetooth, a faixa da direita na Casa, o protetor de tela (horário, tempo, agenda, tarefas e as impressoras e robôs em andamento, uma tela de cada vez) e o modo noturno do painel na parede (2026-12-22)</li>
+    <li>O painel da casa volta sozinho à Casa, com os tempos do mordomo; o protetor mostra as impressoras e os robôs em andamento (2026-12-22)</li>
+    <li>Spotify com passo a passo em Meu perfil, cada morador com o próprio app, sem depender do administrador (2026-12-22)</li>
+    <li>Menu do celular em blocos com ícone, na ordem que cada um escolhe no computador, com Configurações; recados na barra de cima e o alfinete que fixa a página (2026-12-22)</li>
+    <li>No app do Android, as opções do aparelho no menu da página, sem o botão no canto; no celular, o streaming abre no computador em que a pessoa está (2026-12-22)</li>
+    <li>Os gráficos do som no Spotify do celular, em sete estilos, escolhidos em Meu perfil; o protetor de tela pode ficar só com os gráficos, a música e os próximos compromissos; o voltar em toda página do celular (2026-12-22)</li>
+    <li>A impressão em andamento na Casa, como no mordomo (2026-12-22)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>
@@ -464,7 +520,7 @@
   <h3>Próximo (em ordem)</h3>
   <ol>
     <li><b>App do Android</b> (também no Android 5): o painel do celular num app, com a conexão ao Solar da casa, como painel fixo da casa (tela cheia e
-      sempre acesa) ou no celular pessoal (como um app comum), um botão que some sozinho, os avisos e as perguntas no painel e no Telegram, e o avatar.</li>
+      sempre acesa) ou no celular pessoal (como um app comum), os avisos e as perguntas no painel e no Telegram, o avatar e o que ficou das telas do celular (o visualizador do som no Spotify, encerrar programa pelo Computador, esquecer aparelho Bluetooth).</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um

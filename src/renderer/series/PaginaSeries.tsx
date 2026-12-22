@@ -66,6 +66,25 @@ const poster = (caminho: string, largura: 92 | 154 | 342 | 780 = 154) => `https:
 const tmdbSerie = (id: number) => `https://www.themoviedb.org/tv/${id}?language=pt-BR`;
 const tmdbFilme = (id: number) => `https://www.themoviedb.org/movie/${id}?language=pt-BR`;
 const abrirFora = (url: string) => chamar('abrir:externo', url);
+
+// No celular, o streaming abre no computador em que a pessoa está mexendo (o main confere quem e se está em uso);
+// sem computador assim, abre no próprio celular. O recado diz onde abriu.
+function useAbrirStreaming() {
+  const [recado, setRecado] = useState('');
+  useEffect(() => {
+    if (!recado) return;
+    const t = setTimeout(() => setRecado(''), 4000);
+    return () => clearTimeout(t);
+  }, [recado]);
+  const abrir = useCallback(async (url: string, nome: string) => {
+    if (!NO_CELULAR) return void abrirFora(url);
+    const r = await chamar<{ ok: boolean; abriu?: boolean }>('abrir:no-computador', url).catch(() => null);
+    if (r?.abriu) setRecado(`${nome} abriu no computador.`);
+    else abrirFora(url);
+  }, []);
+  const aviso = recado ? <div className="recado-flutuante" role="status">{recado}</div> : null;
+  return [abrir, aviso] as const;
+}
 const codigo = (e: Episodio) => `T${e.temporada}E${e.episodio}`;
 const horaEp = (e: Episodio) => {
   if (!e.hora) return '';
@@ -199,6 +218,7 @@ function Onde({ onde, assina }: { onde: string[]; assina: string[] }) {
 function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: string) => void; assina: string[] }) {
   const [aberta, setAberta] = useState<Serie | null>(null);
   const [largando, setLargando] = useState(false);
+  const [abrirStreaming, recado] = useAbrirStreaming();
   const lista = [...(d.series || [])].sort((a, b) => ordem(a).localeCompare(ordem(b)));
   const largar = async (s: Serie) => {
     const r = await chamar<Resposta & Dados>('series:largar', s.id).catch((x) => ({ ok: false, mensagem: limparErro(x) }));
@@ -208,6 +228,7 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
   };
   return (
     <>
+      {recado}
       <Acompanhar seguiu={mudou} />
       {(d.hoje || []).length > 0 && (
         <section className="series-hoje">
@@ -248,7 +269,7 @@ function VisaoSeries({ d, mudou, assina }: { d: Dados; mudou: (d: Dados, msg?: s
               <p>{[aberta.contexto?.texto, situacao(aberta)?.texto].filter(Boolean).join(' · ')}</p>
               {aberta.sinopse && <p className="apagado">{aberta.sinopse}</p>}
               <div className="series-botoes">
-                {(aberta.links || []).map((l) => <button key={l.url} onClick={() => abrirFora(l.url)}>Abrir: {l.nome}</button>)}
+                {(aberta.links || []).map((l) => <button key={l.url} onClick={() => void abrirStreaming(l.url, l.nome)}>Abrir: {l.nome}</button>)}
                 {!aberta.links?.length && <span className="apagado">{aberta.ultimo ? 'Sem streaming no Brasil por enquanto.' : 'Ainda não estreou.'}</span>}
                 <button onClick={() => abrirFora(tmdbSerie(aberta.id))}>Ver no TMDB</button>
               </div>
@@ -413,6 +434,7 @@ const guardada = (): Visao => {
 function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: (m: Partial<Preferencias>) => Promise<RespPrefs> }) {
   const [erro, setErro] = useState('');
   const [escolhendo, setEscolhendo] = useState(false);
+  const [abrirStreaming, recado] = useAbrirStreaming();
   // Os marcados mudam na hora (com a transição) e são salvos por trás; se falhar, voltam.
   const [meus, setMeus] = useState<string[] | null>(null);
   const maisNova = useRef<string[]>([]); // a lista do último clique, já antes de a tela redesenhar
@@ -445,7 +467,7 @@ function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: 
     const sim = meus.includes(s.id);
     return (
       <div key={s.id} className={`streaming ${sim ? 'assinado' : ''}`} style={{ viewTransitionName: `streaming-${s.id}` }}>
-        <button className="streaming-abrir" title={`Abrir ${s.nome}`} onClick={() => chamar('abrir:externo', s.url)}>
+        <button className="streaming-abrir" title={`Abrir ${s.nome}`} onClick={() => void abrirStreaming(s.url, s.nome)}>
           <img className={[s.largo && 'largo', s.branco && 'branco'].filter(Boolean).join(' ') || undefined} src={s.logo} alt="" />
           <span>{s.nome}</span>
         </button>
@@ -469,6 +491,7 @@ function VisaoStreamings({ prefs, mudar }: { prefs: Preferencias | null; mudar: 
         </>
       )}
       {NO_CELULAR && !prefs.rede && <button className="link" onClick={() => setEscolhendo(!escolhendo)}>{escolhendo ? 'Pronto' : 'Escolher os meus'}</button>}
+      {recado}
     </>
   );
 }

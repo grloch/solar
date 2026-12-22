@@ -3,6 +3,7 @@ import './antigos'; // primeiro de tudo: o que falta nos celulares antigos (Andr
 import './celular'; // primeiro: no celular, a ponte com o Solar vem por HTTP (sem preload)
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import Protecao from './Protecao';
 import './estilo.css';
 
-createRoot(document.getElementById('raiz')!).render(<App />);
+createRoot(document.getElementById('raiz')!).render(<Protecao><App /></Protecao>);

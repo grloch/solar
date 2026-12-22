@@ -1,7 +1,7 @@
 // Solar: a casa num programa só. Instala e cuida do Home Assistant e da assistente da casa
 // (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria, confere a
 // licença da casa e se atualiza sozinho pelos Releases do GitHub.
-import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, session } from 'electron';
+import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, session, powerMonitor } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,7 +28,7 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, definirPreferencias, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
+import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
@@ -38,6 +38,8 @@ import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
+import * as spotifyApi from './spotify.mjs';
+import { criarComputador } from './computador.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import dns from 'node:dns/promises';
@@ -658,6 +660,123 @@ async function gravarSeries(m, d) {
   seriesGuardadas.set(m.id, d);
   await escreverNaCasa(lerConfig().destino, series.arquivoDe(m.id), JSON.stringify(d) + '\n', { privado: true });
 }
+// Spotify de cada morador (spotify.mjs): a conta fica nos segredos dele, com o Client ID do app que ele criou (o da
+// casa, nas chaves, é opcional). Ligar abre o
+// navegador do computador (a volta é no 127.0.0.1): no celular a tela só lê, comanda e manda ligar pelo computador.
+const contaDoSpotify = async (id) => {
+  const m = (await contexto(), moradoresCache?.find((x) => x.id === id));
+  try {
+    return m?.spotify ? JSON.parse(m.spotify) : null;
+  } catch {
+    return null;
+  }
+};
+async function gravarContaDoSpotify(id, conta) {
+  await definirSegredo(lerConfig().destino, id, 'spotify', conta ? JSON.stringify(conta) : '');
+  const m = moradoresCache?.find((x) => x.id === id);
+  if (m) m.spotify = conta ? JSON.stringify(conta) : '';
+  if (!conta) spotify.esquecer(id);
+}
+const spotify = spotifyApi.criarSpotify({
+  lerConta: contaDoSpotify,
+  gravarConta: gravarContaDoSpotify,
+  clientId: async () => String((await pilha.lerEnvDaCasa(lerConfig().destino).catch(() => ({}))).SPOTIFY_CLIENT_ID || '').trim(),
+});
+async function moradorDoSpotify() {
+  if (rede.ehRede(lerConfig())) return { rede: true };
+  const { m } = await euMorador();
+  return { m };
+}
+const semTokenNoErro = (e) => String(e?.message || e).replace(/Bearer \S+|code=\S+|refresh_token=\S+/g, '');
+ipcMain.handle('spotify:ler', async () => {
+  try {
+    const { m, rede: deLonge } = await moradorDoSpotify();
+    if (deLonge) return { ok: true, rede: true };
+    return { ok: true, ...(await spotify.estado(m.id)) };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('spotify:aparelhos', async () => {
+  try {
+    const { m } = await euMorador();
+    return { ok: true, aparelhos: await spotify.aparelhos(m.id) };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('spotify:comando', async (_e, acao, valor) => {
+  try {
+    const { m } = await euMorador();
+    await spotify.comando(m.id, String(acao), valor);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('spotify:letra', async (_e, { musica, artistas, album, duracaoS } = {}) => {
+  if (!musica) return { ok: true, letra: null };
+  return { ok: true, letra: await spotifyApi.letraDe(String(musica).slice(0, 200), String(artistas || '').slice(0, 200), String(album || '').slice(0, 200), Number(duracaoS) || 0) };
+});
+// Ligar: com o Client ID do app que a pessoa criou no passo a passo (fica guardado com a conta dela) ou, sem ele, o da
+// casa, se houver.
+ipcMain.handle('spotify:ligar', async (_e, pedido = {}) => {
+  try {
+    const { m, rede: deLonge } = await moradorDoSpotify();
+    if (deLonge) return { ok: false, mensagem: 'O Spotify se liga no Solar que cuida da casa.' };
+    // Ligar de novo (permissão nova): com o app de antes, guardado com a conta.
+    const proprio = String(pedido?.renovar ? (await contaDoSpotify(m.id))?.clientId || '' : pedido?.clientId || '').trim();
+    if (proprio && !/^[0-9a-f]{32}$/i.test(proprio)) return { ok: false, mensagem: 'O Client ID tem 32 letras e números (de 0 a 9 e de a a f). Confira o que foi copiado.' };
+    const clientId = proprio || String((await pilha.lerEnvDaCasa(lerConfig().destino)).SPOTIFY_CLIENT_ID || '').trim();
+    if (!clientId) return { ok: false, mensagem: 'Falta o Client ID do seu app do Spotify.' };
+    const conta = { ...(await spotifyApi.entrar({ clientId, abrir: (u) => shell.openExternal(u) })), ...(proprio ? { clientId: proprio } : {}) };
+    await gravarContaDoSpotify(m.id, conta);
+    spotify.esquecer(m.id);
+    return { ok: true, conta: conta.nome };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('spotify:desligar', async () => {
+  try {
+    const { m } = await euMorador();
+    await gravarContaDoSpotify(m.id, null);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+// O computador da casa visto do celular (computador.mjs): as métricas e os processos são de administrador; a mídia
+// do Windows e a bateria do Bluetooth, de quem está na casa.
+const computador = criarComputador();
+soAdmin('computador:ler', async () => {
+  try {
+    const [metricas, midia] = await Promise.all([computador.metricas(), computador.midia()]);
+    return { ok: true, windows: computador.windows, ...metricas, midia };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('computador:midia', async () => {
+  try {
+    return { ok: true, windows: computador.windows, midia: await computador.midia() };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+ipcMain.handle('computador:acao', async (_e, acao) => {
+  try {
+    await computador.acaoDeMidia(String(acao));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// Os gráficos do som no Spotify do celular: o espectro do que sai nas caixas deste computador, só enquanto um
+// celular pede (a cada 2 s). Os quadros vão só aos celulares, pelo canal de avisos do painel.
+ipcMain.handle('computador:espectro', () => ({ ok: true, windows: computador.espectro((f) => painel?.avisar('computador:espectro', { f })) }));
+ipcMain.handle('computador:bluetooth', () => ({ ok: true, windows: computador.windows, aparelhos: computador.bluetooth() }));
+
 async function comTmdb() {
   if (rede.ehRede(lerConfig())) return { rede: true };
   const { m } = await euMorador();
@@ -1189,20 +1308,21 @@ async function lerEventosPorTras() {
   const lugares = [await central.lugarDaCasa().catch(() => null), ...(moradoresCache || []).map((m) => m.local_tempo)].filter((l) => Number.isFinite(l?.latitude));
   for (const l of lugares) eventos(l);
 }
-// Os streamings que a pessoa assina (Lazer). Ficam no moradores.json, como o
+// Os streamings que a pessoa assina (Lazer), a ordem do menu do celular e os gráficos do som. Ficam no moradores.json, como o
 // local: no Solar conectado pela rede, só se lê.
 let filaDePreferencias = Promise.resolve();
+const somDe = (m) => ({ graficosDoSom: m.graficosDoSom !== false, estiloDoSom: m.estiloDoSom || 'barras', somNoProtetor: m.somNoProtetor === true });
 ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
   try {
     const { m } = await euMorador();
-    if (mudar === undefined) return { ok: true, streamings: m.streamings || [], rede: rede.ehRede(lerConfig()) };
+    if (mudar === undefined) return { ok: true, streamings: m.streamings || [], menuCelular: m.menuCelular || [], ...somDe(m), rede: rede.ehRede(lerConfig()) };
     if (rede.ehRede(lerConfig())) throw new Error('Isso se faz no Solar que cuida da casa.');
     // Em fila: cliques seguidos gravam na ordem em que chegaram (cada um lê e regrava o moradores.json).
     const gravar = filaDePreferencias.then(() => definirPreferencias(lerConfig().destino, m.id, mudar || {}));
     filaDePreferencias = gravar.catch(() => {});
     const novo = await gravar;
     moradoresCache = null;
-    return { ok: true, streamings: novo.streamings || [] };
+    return { ok: true, streamings: novo.streamings || [], menuCelular: novo.menuCelular || [], ...somDe(novo) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1713,6 +1833,17 @@ ipcMain.handle('sessao:sair', () => {
 ipcMain.handle('vista:mostrar', async (_e, qual, limites) => mostrarVista(qual && (await souAdmin()) ? qual : null, limites));
 ipcMain.handle('docs:url', () => pathToFileURL(path.join(pastaDocs(), 'index.html')).href);
 ipcMain.handle('abrir:externo', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+// Um streaming tocado no celular abre neste computador, se quem pediu é quem está nele e está mexendo nele agora
+// (sem a tela bloqueada e com o mouse ou o teclado usados nos últimos 5 min). Senão, o celular abre ele mesmo.
+ipcMain.handle('abrir:no-computador', (_e, url) => {
+  if (!/^https?:\/\//.test(String(url))) return { ok: false, mensagem: 'Endereço estranho.' };
+  const quem = sessaoAtual();
+  const aqui = lerConfig().sessao;
+  if (!quem || !aqui || aqui.moradorId !== quem.moradorId) return { ok: true, abriu: false };
+  if (powerMonitor.getSystemIdleState(300) !== 'active') return { ok: true, abriu: false };
+  shell.openExternal(String(url));
+  return { ok: true, abriu: true };
+});
 ipcMain.handle('atualizacao:instalar', async () => {
   await desligarCasa();
   autoUpdater.quitAndInstall();
@@ -1879,6 +2010,7 @@ app.whenReady().then(async () => {
 
 // Sair (pela janela, pela bandeja ou pelo sistema): para a casa antes de fechar.
 app.on('before-quit', (e) => {
+  computador.fechar();
   if (DEV) return central.desconectar(); // a casa continua ligada
   if (desligada) return;
   e.preventDefault();

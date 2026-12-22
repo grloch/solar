@@ -4,7 +4,15 @@
 // Importado antes de tudo no main.tsx (o solar.ts lê window.solar ao carregar).
 export {};
 
-const EVENTOS = ['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou'];
+const EVENTOS = ['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro'];
+
+// No app do Android: diz se o menu do app está dentro do da página (sem ele, o botão do canto aparece).
+const menuDoApp = (sim: boolean) => {
+  const a = (window as { SolarApp?: { menuNaPagina?: (s: boolean) => void } }).SolarApp;
+  try {
+    a?.menuNaPagina?.(sim);
+  } catch {}
+};
 
 if (!('solar' in window)) {
   const ouvintes = new Map<string, Set<(dados: unknown) => void>>();
@@ -21,6 +29,7 @@ if (!('solar' in window)) {
     if (fora) return;
     fora = true;
     document.body.append(cortina);
+    menuDoApp(false); // a cortina cobre o menu: o botão do app volta
     fonte?.close();
     fonte = null;
     tentar();
@@ -34,6 +43,7 @@ if (!('solar' in window)) {
         const { valor } = await r.json();
         fora = false;
         cortina.remove();
+        menuDoApp(Boolean(document.querySelector('.lateral')));
         if (valor?.config?.sessao) {
           abrirEventos();
           avisar('casa:recarregar', {});

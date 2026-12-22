@@ -26,6 +26,16 @@ function Mes({ mes, eventos, cores, hoje, agora, destaque, abrir }: { mes: numbe
   const total = new Date(primeiro.getFullYear(), primeiro.getMonth() + 1, 0).getDate();
   const celulas: (number | null)[] = [...Array(primeiro.getDay()).fill(null), ...Array.from({ length: total }, (_, i) => maisDias(mes, i))];
   while (celulas.length % 7) celulas.push(null);
+  // Ao abrir, a semana de hoje fica à vista: se ela está abaixo da dobra, a rolagem a põe no alto (só a da agenda).
+  const celulaDeHoje = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const c = celulaDeHoje.current;
+    const caixa = c?.closest('.agenda-conteudo');
+    if (!c || !caixa) return;
+    const r = c.getBoundingClientRect();
+    const s = caixa.getBoundingClientRect();
+    if (r.bottom > s.bottom) caixa.scrollTop += r.top - s.top - 8;
+  }, []);
   return (
     <section className="agenda-mes-bloco">
       <h3>{nomeMes(mes)}</h3>
@@ -36,7 +46,7 @@ function Mes({ mes, eventos, cores, hoje, agora, destaque, abrir }: { mes: numbe
           const todos = doDia(eventos, dia).sort((x, y) => Number(y.diaTodo) - Number(x.diaTodo) || x.inicio - y.inicio);
           const itens = dia === hoje ? todos.filter((e) => e.diaTodo || e.fim > agora) : todos;
           return (
-            <div key={dia} className={`agenda-celula ${dia === hoje ? 'hoje' : destaque.has(dia) ? 'proximo' : ''}`}>
+            <div key={dia} ref={dia === hoje ? celulaDeHoje : undefined} className={`agenda-celula ${dia === hoje ? 'hoje' : destaque.has(dia) ? 'proximo' : ''}`}>
               <span className="agenda-num">{new Date(dia).getDate()}</span>
               {itens.slice(0, MAX_CELULA).map((e) => (
                 <button key={e.id} className={`agenda-mini ${e.recusado || e.cancelado ? 'fora' : ''}`} onClick={() => abrir(e)} title={e.titulo} style={{ borderLeftColor: cores[e.agenda] }}>
@@ -82,7 +92,8 @@ function Dias({ dias, eventos, cores, agora, hoje, abrir }: { dias: number[]; ev
   // Abre perto de agora (a linha vermelha no meio da tela), uma vez.
   const linha = useRef<HTMLElement>(null);
   const lados = new Map<number, ReturnType<typeof faixas>>();
-  useEffect(() => linha.current?.scrollIntoView({ block: 'center' }), []);
+  // Com chaves: nos Chrome novos o scrollIntoView devolve uma Promise, e o React a chamaria como limpeza.
+  useEffect(() => { linha.current?.scrollIntoView({ block: 'center' }); }, []);
   return (
     <div className="agenda-dias" style={{ gridTemplateColumns: `48px repeat(${dias.length}, 1fr)` }}>
       <div className="agenda-dias-canto" />

@@ -49,7 +49,6 @@ export interface Config {
   destino?: { tipo: string; host?: string };
   sessao?: { moradorId?: string; nome: string; perfil: string };
   fundos?: Record<string, { pc?: Fundo; celular?: Fundo }>;
-  licencaEstado?: { mensagem?: string; em?: string };
 }
 // O fundo de tela: as manchas que andam, preto ou branco (o tema claro). Cada morador escolhe em Meu perfil.
 export type Fundo = 'animado' | 'preto' | 'branco';

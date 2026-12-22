@@ -1,10 +1,10 @@
-// A instalação, um passo por vez: chave, onde, casa, serviços e instalar.
+// A instalação, um passo por vez: onde, casa, serviços e instalar.
 import { useEffect, useRef, useState } from 'react';
 import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
 import { Carregando, Msg } from './comum';
 import { SEM_MENSAGEM, chamar, limparErro, useEvento, useMensagem, type Estado, type Mensagem, type Resposta } from './solar';
 
-const PASSOS = [['rede', 'Rede'], ['licenca', 'Chave'], ['destino', 'Onde'], ['casa', 'Casa'], ['chaves', 'Serviços'], ['instalar', 'Instalar']];
+const PASSOS = [['rede', 'Rede'], ['destino', 'Onde'], ['casa', 'Casa'], ['chaves', 'Serviços'], ['instalar', 'Instalar']];
 const DICA_LOCAL: Record<string, string> = {
   win32: 'Windows: roda no Ubuntu do WSL (o Solar ajuda a instalar).',
   darwin: 'Mac: precisa do Docker Desktop ou do Colima.',
@@ -13,7 +13,6 @@ const DICA_LOCAL: Record<string, string> = {
 
 // Etapas em linguagem de gente; o peso diz quanto cada uma vale na barra geral.
 const ETAPAS = [
-  { id: 'licenca', nome: 'Conferindo a chave da casa', peso: 2 },
   { id: 'preparar', nome: 'Preparando a casa', peso: 3 },
   { id: 'baixar', nome: 'Baixando a central da casa', det: 'O maior passo: cerca de 1 GB na primeira vez.', peso: 60 },
   { id: 'ligar', nome: 'Ligando a casa', peso: 5 },
@@ -67,7 +66,7 @@ export function Registro({ texto }: { texto: string }) {
   return <pre className="registro" ref={ref}>{texto}</pre>;
 }
 
-// Passo 0: já existe um Solar na rede? Então este computador só se conecta a ele: sem chave e sem instalar.
+// Passo 0: já existe um Solar na rede? Então este computador só se conecta a ele: sem instalar.
 interface CasaNaRede {
   id: string;
   casa: string;
@@ -101,7 +100,7 @@ function NaRede({ pronto, instalar }: { pronto: () => void; instalar: () => void
   return (
     <section className="passo" data-passo="rede">
       <h2>{!casas ? 'Procurando um Solar na sua rede' : achou ? 'A sua rede já tem um Solar' : 'Nenhum Solar na sua rede'}</h2>
-      <p>{!casas ? 'Se outro computador ou um Raspberry já cuida da casa, este aqui só se conecta a ele.' : achou ? 'Não precisa instalar de novo, nem de chave: conecte e entre com o seu usuário de morador.' : 'Dá para instalar uma casa nova neste computador ou num aparelho da rede. Para isso, você precisa da chave da casa.'}</p>
+      <p>{!casas ? 'Se outro computador ou um Raspberry já cuida da casa, este aqui só se conecta a ele.' : achou ? 'Não precisa instalar de novo: conecte e entre com o seu usuário de morador.' : 'Dá para instalar uma casa nova neste computador ou num aparelho da rede.'}</p>
       {!casas && <Carregando />}
       {casas?.map((c) => (
         <div key={c.id} className="cartao-casa" data-casa={c.id}>
@@ -117,7 +116,7 @@ function NaRede({ pronto, instalar }: { pronto: () => void; instalar: () => void
             <input id="rede-endereco" aria-label="Endereço da casa" placeholder="192.168.0.50" spellCheck={false} value={endereco} onChange={(e) => setEndereco(e.target.value)} />
             <button id="rede-conectar" disabled={ocupado}>Conectar</button>
           </form>
-          {achou && <p className="sub">Trocou o computador que cuidava da casa? <button id="rede-assumir" className="link" onClick={instalar}>Cuidar dela a partir deste</button>. Precisa da chave, e a casa continua no mesmo aparelho.</p>}
+          {achou && <p className="sub">Trocou o computador que cuidava da casa? <button id="rede-assumir" className="link" onClick={instalar}>Cuidar dela a partir deste</button>. A casa continua no mesmo aparelho.</p>}
         </details>
       )}
       <Msg m={msg} />
@@ -135,20 +134,6 @@ export default function Instalador({ estado, icone, pronto }: { estado: Estado; 
   const [passo, irPara] = useState('rede');
   const n = PASSOS.findIndex(([p]) => p === passo);
   const voltar = () => irPara(PASSOS[Math.max(0, n - 1)][0]);
-
-  // Passo 1: chave
-  const [chave, setChave] = useState('');
-  const [chaveMsg, avisarChave] = useMensagem();
-  const conferirChave = async () => {
-    try {
-      const c = await chamar<{ nome: string; validade?: string }>('licenca:ler', chave);
-      avisarChave(`Chave da casa "${c.nome}"${c.validade ? `, válida até ${c.validade}` : ''}.`, 'ok');
-      setCasa((v) => ({ ...v, casa: v.casa || c.nome }));
-      setTimeout(() => irPara('destino'), 600);
-    } catch (e) {
-      avisarChave(limparErro(e), 'erro');
-    }
-  };
 
   // Passo 2: destino
   const [destino, setDestino] = useState({ tipo: 'local', portaHa: '', host: '', usuario: '', porta: '' });
@@ -226,7 +211,7 @@ export default function Instalador({ estado, icone, pronto }: { estado: Estado; 
     setProgresso({});
     setRegistro('');
     setResultado(null);
-    const dados = { licenca: chave.trim(), destino: oDestino(), casa: casa.casa.trim(), assistente: casa.assistente.trim(), admin, colado: env.colado, valores: env.limpos() };
+    const dados = { destino: oDestino(), casa: casa.casa.trim(), assistente: casa.assistente.trim(), admin, colado: env.colado, valores: env.limpos() };
     const r = await chamar('instalar', dados).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
     if (!r.ok) setProgresso((p) => Object.fromEntries(Object.entries(p).map(([id, e]) => [id, e.estado === 'andando' ? { ...e, estado: 'erro' } : e])));
     setResultado(r);
@@ -240,17 +225,7 @@ export default function Instalador({ estado, icone, pronto }: { estado: Estado; 
         <ol className="passos">{PASSOS.map(([id, nome], j) => <li key={id} className={j < n ? 'feito' : j === n ? 'atual' : ''}>{nome}</li>)}</ol>
       </header>
 
-      {passo === 'rede' && <NaRede pronto={pronto} instalar={() => irPara('licenca')} />}
-
-      {passo === 'licenca' && (
-        <section className="passo" data-passo="licenca">
-          <h2>Chave da casa</h2>
-          <p>Cada casa tem a sua chave. Cole aqui a chave que você recebeu.</p>
-          <textarea id="chave" rows={3} placeholder="SOLAR-..." spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} />
-          <Msg m={chaveMsg} />
-          <div className="acoes"><button onClick={voltar}>Voltar</button><button id="chave-seguir" className="primario" onClick={conferirChave}>Conferir e seguir</button></div>
-        </section>
-      )}
+      {passo === 'rede' && <NaRede pronto={pronto} instalar={() => irPara('destino')} />}
 
       {passo === 'destino' && (
         <section className="passo" data-passo="destino">

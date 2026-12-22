@@ -39,7 +39,7 @@
   <nav>
     <a href="#o-que-e">O que é</a><a href="#requisitos">Requisitos</a><a href="#instalar">Instalar</a>
     <a href="#moradores">Moradores</a><a href="#permissoes">Permissões</a><a href="#chaves">Chaves</a><a href="#integracoes">Integrações</a><a href="#assistente">Assistente</a><a href="#rotinas">Rotinas</a>
-    <a href="#raspberry">Raspberry</a><a href="#licenca">Licença</a><a href="#atualizacao">Atualização</a>
+    <a href="#raspberry">Raspberry</a><a href="#atualizacao">Atualização</a>
     <a href="#problemas">Problemas</a><a href="#roadmap">Roadmap</a>
   </nav>
 
@@ -152,8 +152,6 @@
     <tr><td>Mac</td><td>Docker Desktop ou Colima</td><td>Funciona, mas a descoberta automática de aparelhos fica limitada (o Docker roda numa máquina virtual). Bom para testar; para a casa de verdade, prefira Linux ou Raspberry.</td></tr>
     <tr><td>Raspberry Pi 4 ou 5</td><td>Linux 64 bits, Docker e SSH</td><td>A casa roda no Raspberry; o Solar fica no seu computador e cuida dela pela rede.</td></tr>
   </table>
-  <p>Uma chave da casa (começa com <code>SOLAR-</code>), recebida de quem distribui o Solar. Só para instalar uma casa
-    nova: para <a href="#outro-computador">usar a casa em outro computador</a>, não precisa.</p>
 
   <h2 id="instalar">Instalar</h2>
   <ol>
@@ -161,7 +159,6 @@
       <code>.exe</code> (Windows), <code>.dmg</code> (Mac), <code>.AppImage</code> ou <code>.deb</code> (Linux).</li>
     <li><b>Rede:</b> o Solar procura uma casa que já exista na sua rede. Achou: é só conectar, e os passos abaixo não são
       necessários. Não achou: siga em <i>Instalar uma casa nova</i>.</li>
-    <li><b>Chave:</b> cole a chave da casa.</li>
     <li><b>Onde:</b> este computador ou outro aparelho na rede (SSH). O Solar confere o Docker e ajuda a instalar o que faltar.
       Se a porta 8123 já estiver em uso (outro Home Assistant), escolha outra em <i>Avançado</i>.</li>
     <li><b>Casa:</b> nome da casa, nome da assistente e o seu usuário do Home Assistant (o Solar cria; você é o primeiro morador).</li>
@@ -423,12 +420,6 @@
     Raspberry. Para a casa ficar ligada o dia todo, o Solar vai rodar no próprio Raspberry (no roadmap).</div>
   <div class="nota">Reserve no roteador um IP fixo para o Raspberry. Câmeras com vídeo H.265 pesam no Raspberry 4; o 5 dá conta.</div>
 
-  <h2 id="licenca">Licença</h2>
-  <p>Cada casa tem a sua chave. Uma vez por dia, o Solar confere numa lista pública e assinada se a casa continua
-    liberada. Sem internet, segue funcionando até a última lista vencer (alguns dias).</p>
-  <p>Se a licença for cortada, <b>só a assistente para</b>. O Home Assistant, as luzes e a fechadura seguem
-    funcionando: ninguém fica trancado nem no escuro.</p>
-
   <h2 id="atualizacao">Atualização</h2>
   <p>O Solar se atualiza sozinho pelos Releases: baixa a versão nova, avisa e instala ao reiniciar. Na volta,
     atualiza a casa (contêineres e o pacote do Solar no Home Assistant). As automações, os scripts e o
@@ -514,6 +505,7 @@
     <li>Encerrar programa pelo Computador do celular, os tempos do protetor e da noite em cada painel e o índice de Meu perfil (2026-12-22)</li>
     <li>No celular, reiniciar a central ou a assistente pelo Computador e esquecer um aparelho Bluetooth (2026-12-22)</li>
     <li>A impressão em andamento na Casa, como no mordomo (2026-12-22)</li>
+    <li>Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>

@@ -1,13 +1,12 @@
 // Solar: a casa num programa só. Instala e cuida do Home Assistant e da assistente da casa
-// (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria, confere a
-// licença da casa e se atualiza sozinho pelos Releases do GitHub.
+// (contêineres neste computador ou num Raspberry), mostra o HA numa janela própria e se atualiza
+// sozinho pelos Releases do GitHub.
 import { app, BrowserWindow, WebContentsView, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, session, powerMonitor } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import updater from 'electron-updater';
 import { lerConfig, salvarConfig, apagarConfig, lerSegredos, salvarSegredos } from './config.mjs';
-import { lerChave, verificar } from './licenca.mjs';
 import { detectar, preparar } from './ambiente.mjs';
 import { lerEnv, camposParaTela, GRUPOS, GERENCIADAS } from './env.mjs';
 import * as pilha from './pilha.mjs';
@@ -80,7 +79,6 @@ let janela = null;
 let vista = null;
 let vistaAtual = null;
 let bandeja = null;
-let ultimoEstadoLicenca = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => mostrar());
@@ -217,25 +215,6 @@ function pedirEntrada() {
   enviar('casa:entrar', { usuario: lerConfig()?.haUsuario || '' });
 }
 
-// ---------- Licença ----------
-
-async function conferirLicenca() {
-  const config = lerConfig();
-  if (!config?.instalado || rede.ehRede(config)) return null; // a licença é da casa, não de cada computador
-  const r = await verificar(config);
-  if (r.guardar) salvarConfig({ ultimaLista: r.guardar });
-  const parado = r.estado === 'cortada' || r.estado === 'vencida';
-  if (parado && ultimoEstadoLicenca !== r.estado) {
-    await pilha.cortar(config.destino);
-    if (Notification.isSupported()) new Notification({ title: 'Solar', body: `${r.mensagem} A assistente parou; o Home Assistant segue funcionando.` }).show();
-  }
-  if (!parado && (ultimoEstadoLicenca === 'cortada' || ultimoEstadoLicenca === 'vencida')) await pilha.retomar(config.destino);
-  ultimoEstadoLicenca = r.estado;
-  salvarConfig({ licencaEstado: { estado: r.estado, mensagem: r.mensagem, em: new Date().toISOString() } });
-  enviar('licenca:estado', { estado: r.estado, mensagem: r.mensagem });
-  return r;
-}
-
 // ---------- Atualização ----------
 
 function iniciarAtualizacao() {
@@ -307,7 +286,7 @@ function comNivel(comodos, p, eu, { todos = false } = {}) {
 
 const semSegredos = (c) => {
   if (!c) return null;
-  const { ultimaLista, celulares, ...resto } = c; // celulares: o resumo das sessões dos celulares
+  const { ultimaLista, licencaEstado, celulares, ...resto } = c; // celulares: o resumo das sessões dos celulares
   return resto;
 };
 
@@ -318,11 +297,6 @@ ipcMain.handle('estado', () => ({
   dev: DEV, // a tela troca o ícone
 }));
 
-ipcMain.handle('licenca:ler', (_e, chave) => {
-  const d = lerChave(chave);
-  return { casa: d.casa, nome: d.nome, validade: d.validade || null };
-});
-ipcMain.handle('licenca:conferir', () => conferirLicenca());
 
 ipcMain.handle('ambiente:detectar', (_e, destino) => detectar(destino));
 ipcMain.handle('ambiente:preparar', (_e, destino, falta) => preparar(destino, falta));
@@ -424,8 +398,7 @@ ipcMain.handle('instalar', async (_e, dados) => {
     for (const a of await rede.procurarCasas()) {
       if (!(await rede.mesmoLugar(a, dados.destino))) throw new Error(`A rede já tem um Solar: "${a.casa}". Volte ao começo e conecte nele, em vez de instalar outro.`);
     }
-    const { lic } = await instalarCasa(dados, log, (id, estado, extra) => enviar('instalar:etapa', { id, estado, ...extra }));
-    ultimoEstadoLicenca = lic.estado;
+    await instalarCasa(dados, log, (id, estado, extra) => enviar('instalar:etapa', { id, estado, ...extra }));
     publicarDados().catch(() => {});
     abrirParaRede();
     ligarPainel().catch((e) => console.log('painel:', e.message)); // o painel já vem ligado: os celulares acham a casa
@@ -2084,16 +2057,16 @@ app.whenReady().then(async () => {
   } catch (e) {
     enviar('casa:atualizada', { erro: e.message });
   }
-  // Atualiza a casa se preciso (já sobe os contêineres), liga e então confere a licença (que corta a
-  // assistente se for o caso).
+  // Atualiza a casa se preciso (já sobe os contêineres) e liga. Ligar sobe todos, inclusive a assistente
+  // que a licença de antes tinha parado (o Solar não pede mais chave).
+  const { licencaEstado, ultimaLista } = lerConfig() || {};
+  if (licencaEstado || ultimaLista) salvarConfig({ licencaEstado: undefined, ultimaLista: undefined });
   try {
     await atualizarCasaSePreciso();
     await ligarCasa();
   } catch (e) {
     enviar('casa:ligada', { erro: e.message });
   }
-  conferirLicenca().catch(() => {});
-  setInterval(() => conferirLicenca().catch(() => {}), 6 * 3600e3);
   // Os eventos do Lazer: 2 min depois de ligar (para não disputar com a casa subindo) e a cada hora.
   setTimeout(() => contexto().catch(() => {}).then(lerEventosPorTras).catch(() => {}), 2 * 60e3);
   setInterval(() => lerEventosPorTras().catch(() => {}), 3600e3);

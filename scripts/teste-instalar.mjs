@@ -1,6 +1,6 @@
 // Teste de ponta a ponta da instalação, sem a tela: roda o mesmo fluxo do botão "Instalar" numa
 // pasta de dados temporária e confere o resultado no Home Assistant instalado.
-// Uso: SOLAR_TESTE_CHAVE=<chave> [SOLAR_TESTE_PORTA=8124] npx electron scripts/teste-instalar.mjs
+// Uso: [SOLAR_TESTE_PORTA=8124] npx electron scripts/teste-instalar.mjs
 // Depois: wsl -e bash -lc 'cd ~/solar && docker compose down -v' e apagar ~/solar.
 import { app } from 'electron';
 import crypto from 'node:crypto';
@@ -21,7 +21,6 @@ app.whenReady().then(async () => {
   const { renovarCasa, comWebSocket } = await import('../src/main/ha.mjs');
   const { lerMoradores } = await import('../src/main/moradores.mjs');
   const pilha = await import('../src/main/pilha.mjs');
-  const { verificar } = await import('../src/main/licenca.mjs');
   const porta = Number(process.env.SOLAR_TESTE_PORTA || 8124);
   try {
     const d8123 = await detectar({ tipo: 'local' });
@@ -36,7 +35,6 @@ app.whenReady().then(async () => {
     const inicio = Date.now();
     await instalarCasa(
       {
-        licenca: process.env.SOLAR_TESTE_CHAVE,
         destino,
         casa: 'Casa de teste',
         assistente: 'Aurora',
@@ -97,8 +95,7 @@ app.whenReady().then(async () => {
 
     const st = await pilha.status(destino);
     passo('status dos contêineres', st.servicos.some((s) => s.estado === 'running'), st.servicos.map((s) => `${s.nome}: ${s.status}`).join(', '));
-    const lic = await verificar(lerConfig());
-    passo('licença conferida', ['ok', 'sem_lista'].includes(lic.estado), `${lic.estado}: ${lic.mensagem}`);
+    passo('a casa ganhou identidade', Boolean(lerConfig()?.casaId));
   } catch (e) {
     passo('teste', false, e.stack || e.message);
   } finally {

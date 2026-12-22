@@ -1,7 +1,7 @@
 // Os fluxos maiores (instalar a casa, salvar os moradores), fora do main.mjs para o teste de
 // instalação (scripts/teste-instalar.mjs) rodar exatamente o mesmo caminho que a tela.
 import { lerConfig, salvarConfig, lerSegredos, salvarSegredos } from './config.mjs';
-import { lerChave, verificar } from './licenca.mjs';
+import crypto from 'node:crypto';
 import { lerEnv } from './env.mjs';
 import * as pilha from './pilha.mjs';
 import { acharUrl, configurarInicio, renovarCasa, tokenLongo, comWebSocket } from './ha.mjs';
@@ -17,25 +17,17 @@ async function relerPessoas(url, token) {
 
 export const limpos = (v = {}) => Object.fromEntries(Object.entries(v).filter(([, x]) => x != null && String(x).trim() !== ''));
 
-// dados: { licenca, destino, casa, assistente, admin: {nome, usuario, senha}, colado, valores }
-// etapa(id, estado, extra): progresso para a tela (licenca, preparar, baixar, ligar, esperar, configurar).
+// dados: { destino, casa, assistente, admin: {nome, usuario, senha}, colado, valores }
+// etapa(id, estado, extra): progresso para a tela (preparar, baixar, ligar, esperar, configurar).
 export async function instalarCasa(dados, log, etapa = () => {}) {
-  etapa('licenca', 'andando');
-  const casa = lerChave(dados.licenca);
+  // A identidade da casa (o código público do anúncio na rede sai dela). Casa reinstalada fica com a de antes.
   salvarConfig({
-    licenca: casa.chave,
-    casaId: casa.casa,
+    casaId: lerConfig()?.casaId || crypto.randomUUID(),
     casa: dados.casa,
     assistente: dados.assistente,
     destino: dados.destino,
     instaladoEm: lerConfig()?.instaladoEm || new Date().toISOString(),
   });
-  log(`Chave conferida: ${casa.nome}.\n`);
-  const lic = await verificar(lerConfig());
-  if (lic.guardar) salvarConfig({ ultimaLista: lic.guardar });
-  if (lic.estado === 'cortada' || lic.estado === 'vencida') throw new Error(lic.mensagem);
-  log(`Licença: ${lic.mensagem}\n`);
-  etapa('licenca', 'feito');
 
   // .env colado de outra casa: o que é pessoal vai para o primeiro morador; o resto, para a casa.
   const colado = lerEnv(dados.colado);
@@ -82,7 +74,7 @@ export async function instalarCasa(dados, log, etapa = () => {}) {
   salvarConfig({ instalado: true });
   etapa('configurar', 'feito');
   log('\nPronto! A casa está instalada.\n');
-  return { lic };
+  return {};
 }
 
 // Salva os moradores e cria no HA a Pessoa de quem é novo. Quem não veio da tela continua como está (a tela pode ter

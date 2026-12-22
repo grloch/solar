@@ -1,6 +1,6 @@
 // Abre o Solar de verdade (numa pasta de dados temporária) e salva capturas da janela: serve para
 // conferir as telas sem clicar e para as imagens da documentação. As respostas do programa que dependem de
-// uma casa de verdade (chave, Docker, moradores) são de mentira; nada é instalado nem salvo.
+// uma casa de verdade (Docker, moradores) são de mentira; nada é instalado nem salvo.
 // Uso: npm run telas && npx electron scripts/captura.mjs <pasta-de-saida>
 import { app, BrowserWindow, ipcMain } from 'electron';
 import fs from 'node:fs';
@@ -20,7 +20,6 @@ const fingir = (canal, resposta) => {
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 app.whenReady().then(async () => {
   fingir('rede:procurar', []);
-  fingir('licenca:ler', { nome: 'Casa da Ana', validade: null });
   fingir('ambiente:detectar', { pronto: true, docker: '27', compose: '2', arquitetura: 'x86_64' });
   await espera(2500);
   const j = BrowserWindow.getAllWindows()[0];
@@ -39,13 +38,11 @@ app.whenReady().then(async () => {
 
   await salvar('0-rede');
   await clicar('#rede-instalar');
-  await salvar('1-chave');
-  await clicar('#chave-seguir', 1200);
   await salvar('2-destino');
   await clicar('#ambiente-conferir');
   await clicar('#ambiente-conferir');
   await salvar('3-casa');
-  for (const [id, v] of [['casa-assistente', 'Aurora'], ['admin-nome', 'Ana'], ['admin-usuario', 'ana'], ['admin-senha', 'senha-de-exemplo'], ['admin-senha2', 'senha-de-exemplo']]) await escrever(id, v);
+  for (const [id, v] of [['casa-nome', 'Casa da Ana'], ['casa-assistente', 'Aurora'], ['admin-nome', 'Ana'], ['admin-usuario', 'ana'], ['admin-senha', 'senha-de-exemplo'], ['admin-senha2', 'senha-de-exemplo']]) await escrever(id, v);
   await clicar('#casa-seguir');
   await salvar('4-servicos');
 

@@ -28,7 +28,7 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
    por aparelho, cômodo e tipo. Segredos pessoais (e-mail, agenda, bot próprio) só o dono vê.
 5. **A casa existe com o Solar aberto.** Abrir liga os contêineres; sair para tudo. Sem serviços
    escondidos rodando no computador.
-6. **Licença por casa**, cortando só a assistente: a central, as luzes e a fechadura nunca param.
+6. **Sem chave de licença** (desde 2026-12-22): qualquer um instala e usa; nada é cortado.
 
 ## Como funciona
 
@@ -44,7 +44,7 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
  └──────────────────────────┘                      └──────────────────────────────────────────┘
 ```
 
-- **Instalação** (`fluxo.mjs`): chave da licença → destino → nome da casa → chaves dos serviços →
+- **Instalação** (`fluxo.mjs`): destino → nome da casa → chaves dos serviços →
   copia o `pacote/`, sobe os contêineres e configura o HA pela API (usuário, nome, fuso, idioma)
   sem abrir as telas dele.
 - **Acesso à central** (`ha.mjs`, `central.mjs`): o Solar guarda o *refresh token* do HA cifrado e
@@ -107,8 +107,8 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
   nem chat) e o `solar/casa.yaml` faz dele o `binary_sensor.visita_em_casa` (template por evento, que guarda o
   estado ao reiniciar); os blueprints de casa vazia o contam junto do `group.solar_visitas`. A cada 30 s, quem venceu
   sai, com aviso à pessoa e a quem cadastrou, e o menu do chat é apagado.
-- **Licença** (`licenca.mjs`, repositório privado `solar-chaves`): chave `SOLAR-...` assinada com
-  Ed25519 e uma lista pública assinada das casas cortadas, conferida a cada 6 h.
+- **Identidade da casa**: o `casaId` da configuração, sorteado na instalação (nas casas antigas, o da licença que
+  existia até 2026-12-22); o código público do anúncio na rede sai dele.
 - **Atualização**: tag `v*` → Action gera os instaladores → o Solar baixa sozinho, e ao abrir uma
   versão nova atualiza a casa (pacote e contêineres), preservando o que é da casa (`solar.json`).
 

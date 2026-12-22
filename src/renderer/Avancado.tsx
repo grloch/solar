@@ -1,4 +1,4 @@
-// Status e o que fica em Avançado: a central, as chaves, a licença e a documentação.
+// Status e o que fica em Avançado: a central, as chaves, a versão e a documentação.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CamposEnv, ColarEnv, useCamposEnv } from './CamposEnv';
 import { Carregando, Msg, Tela, Topo } from './comum';
@@ -125,7 +125,6 @@ export function Sobre() {
   const carregar = useCallback(async () => setEstado(await chamar<Estado>('estado')), []);
   useEffect(() => void carregar(), [carregar]);
   const c = estado?.config || {};
-  const l = c.licencaEstado || {};
   const esquecer = async () => {
     if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
   };
@@ -133,15 +132,14 @@ export function Sobre() {
   if (!estado) return <Tela id="sobre"><Carregando /></Tela>;
   return (
     <Tela id="sobre">
-      <Topo><h2>Licença e versão</h2></Topo>
+      <Topo><h2>Versão</h2></Topo>
       <div className="caixa">
         <p><b>Casa:</b> {c.casa} · <b>Assistente:</b> {c.assistente}</p>
         <p><b>Onde roda:</b> {rede ? 'outro aparelho da rede' : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : 'este computador'} · <b>HA:</b> {c.haUrl}</p>
-        {rede ? <p>Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações, chaves e licença ficam lá.</p> : <p><b>Licença:</b> {l.mensagem || 'ainda não conferida'} {l.em && <small>({new Date(l.em).toLocaleString('pt-BR')})</small>}</p>}
+        {rede && <p>Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações e chaves ficam lá.</p>}
         <p><b>Versão do Solar:</b> {estado.versao}</p>
       </div>
       <div className="acoes esquerda">
-        {!rede && <button onClick={async () => { await chamar('licenca:conferir'); carregar(); }}>Conferir a licença agora</button>}
         <button onClick={esquecer}>Esquecer esta casa</button>
       </div>
     </Tela>

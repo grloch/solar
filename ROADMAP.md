@@ -75,6 +75,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] Encerrar programa pelo Computador do celular (administrador, com confirmação; o que segura o sistema, a casa e o próprio Solar não tem o botão), os minutos do protetor e as horas do modo noturno ajustáveis em cada painel (Configurações, Protetor e noite) e o índice de Meu perfil (as seções numa coluna parada, com a que está à vista marcada; `Indice.tsx`); Meu perfil sai do celular (fica no computador; as páginas de lá só dizem onde fica) (2026-12-22)
 - [x] No Computador do celular, a casa (a central e a assistente) com o estado de cada uma e o Reiniciar; no Bluetooth, o Esquecer (despareia pelo Pairing do Windows, que serve também para os aparelhos LE, como mouses e teclados). Os dois só de administrador e com confirmação (2026-12-22)
 - [x] A impressão em andamento na Casa (peça, %, barra, término e camada; tocar abre a impressora), e no celular deitado o "Agora na casa" no alto da direita (2026-12-22)
+- [x] Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -82,7 +83,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 
 1. [ ] **App do Android** (pedido em 2026-12-21; tem que funcionar no Android 5, Lollipop): o painel do celular num app, como o
    celular na parede do mordomo, em três partes
-   - [ ] O app (`android/`, Java sem dependências, gerado pelo `scripts/android.mjs` só com as ferramentas do SDK): conexão
+   - [x] O app (`android/`, Java sem dependências, gerado pelo `scripts/android.mjs` só com as ferramentas do SDK): conexão
      (o endereço do Solar, digitado ou achado na rede pelo `/api/casa` do painel), dois modos (painel da casa: tela cheia,
      sempre acesa e abrindo ao ligar; meu celular: como um app comum, para o celular pessoal, escolhidos na conexão e
      trocáveis no menu), as opções do aparelho no menu ☰ da página (recarregar, tela inicial do aparelho, trocar de casa; antes de entrar, num botão no canto), e voz do
@@ -90,7 +91,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      por volta do 95), com o que falta em `antigos.ts`. O painel passa a vir ligado e o Solar pede ao Windows, uma vez, a regra do firewall
      (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Testado num aparelho (Android 11) em 2026-12-22. O APK sai
      na Action junto dos instaladores e o Solar o serve na rede de casa (`/app.apk`, com o código QR em Meu perfil) desde
-     2026-12-22; falta pôr a chave de assinatura nos segredos do repositório (SOLAR_ANDROID_CHAVE_B64 e SOLAR_ANDROID_SENHA)
+     2026-12-22; a chave de assinatura nos segredos do repositório (SOLAR_ANDROID_CHAVE_B64 e SOLAR_ANDROID_SENHA) (2026-12-22)
    - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
      escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
      aparece e é falado no painel da casa (no celular pessoal, só aparece), e responder num fecha a pergunta no outro. No celular pessoal, em casa,

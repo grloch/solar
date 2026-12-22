@@ -209,20 +209,6 @@ export async function acao(destino, qual, servico) {
   return compose(destino, comandos[qual], { tempo: 180000 });
 }
 
-// Licença cortada: para só a parte da assistente (lista "mordomo" do solar.json). O Home
-// Assistant, as luzes e a fechadura seguem funcionando: ninguém fica trancado nem no escuro.
-export async function cortar(destino) {
-  const { mordomo = [] } = manifesto();
-  if (!mordomo.length) return { codigo: 0, saida: 'Nada a parar.' };
-  return compose(destino, `stop ${mordomo.map(aspas).join(' ')}`, { tempo: 120000 });
-}
-
-export async function retomar(destino) {
-  const { mordomo = [] } = manifesto();
-  if (!mordomo.length) return { codigo: 0, saida: '' };
-  return compose(destino, `up -d ${mordomo.map(aspas).join(' ')}`, { tempo: 180000 });
-}
-
 // Moradores mudaram: só a parte da assistente relê (o HA não precisa reiniciar).
 export async function reiniciarMordomo(destino) {
   const { mordomo = [] } = manifesto();

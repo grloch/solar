@@ -68,8 +68,8 @@ const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administr
   ['perfis', 'Perfis', true], ['integracoes', 'Integrações', true], ['status', 'Status', true], ['avancado', 'Avançado', true],
   ['perfil', 'Meu perfil', false],
 ];
-// Avançado agrupa a central, as chaves, a licença e a documentação, num submenu na lateral.
-const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['sobre', 'Licença e versão'], ['docs', 'Documentação']];
+// Avançado agrupa a central, as chaves, a versão e a documentação, num submenu na lateral.
+const SUBABAS = [['avancado', 'Central da casa'], ['chaves', 'Chaves'], ['sobre', 'Versão'], ['docs', 'Documentação']];
 // Conectado a uma casa que outro Solar cuida, estas telas ficam lá.
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
 // No celular (o painel), ficam de fora as telas de cuidar da casa: elas se fazem no computador.
@@ -338,11 +338,6 @@ export default function App() {
   // Mudou o próprio nome em Meu perfil: o rodapé acompanha.
   useEvento('sessao:mudou', () => void chamar<Estado>('estado').then(setEstado));
   useEvento<{ usuario?: string }>('casa:entrar', ({ usuario }) => pedirEntrada({ usuario: usuario || '' }));
-  useEvento<{ estado: string; mensagem: string }>('licenca:estado', (l) => {
-    if (l.estado === 'cortada' || l.estado === 'vencida') avisar(`${l.mensagem} A assistente parou; o Home Assistant segue funcionando.`, 'erro');
-    else if (l.estado === 'sem_lista') avisar(l.mensagem, 'aviso');
-    else avisar('');
-  });
   useEvento<{ estado: string; versao: string }>('atualizacao', (a) => {
     if (a.estado === 'pronta') avisar(`Versão ${a.versao} do Solar pronta.`, 'aviso', { rotulo: 'Reiniciar e atualizar', acao: () => chamar('atualizacao:instalar') });
   });

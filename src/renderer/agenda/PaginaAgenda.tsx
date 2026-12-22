@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type UIEvent, type WheelEvent } f
 import { Carregando, Tela, Topo } from '../comum';
 import { coresDe, diasDaAgenda, doDia, hora, inicioDoDia, maisDias, nomeDoDia, useAgenda, useAgora, useAjuste, visiveis, type Evento } from './dados';
 import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from './Lista';
+import { NO_CELULAR } from '../solar';
 
 type Visao = 'lista' | 'dias' | 'mes';
 const VISOES: [Visao, string][] = [['lista', 'Compromissos'], ['dias', 'Dias'], ['mes', 'Mês']];
@@ -99,7 +100,7 @@ function Dias({ dias, eventos, cores, agora, hoje, abrir }: { dias: number[]; ev
       <div className="agenda-dias-canto" />
       {dias.map((d) => (
         <div key={d} className={`agenda-dias-cab ${d === hoje ? 'hoje' : ''}`}>
-          {nomeDoDia(d, hoje)}
+          {nomeDoDia(d, hoje, NO_CELULAR)}
           {doDia(eventos, d).filter((e) => e.diaTodo).map((e) => <button key={e.id} className="agenda-mini" onClick={() => abrir(e)}><span className="ponto-agenda" style={{ background: cores[e.agenda] }} />{e.titulo}</button>)}
         </div>
       ))}

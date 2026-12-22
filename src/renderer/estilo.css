@@ -1147,6 +1147,9 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
   :root[data-plataforma='celular'] .agenda-cabeca { margin-bottom: 6px; }
   :root[data-plataforma='celular'] .agenda-mes-nome { font-size: 14px; }
   :root[data-plataforma='celular'] .agenda-dias-cab { padding: 2px 2px 4px; font-size: 11px; }
+  /* O nome da página já está na barra de cima: sem o título, a agenda sobe e ganha a altura dele. */
+  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-topo { display: none; }
+  :root[data-plataforma='celular'] [data-tela='agenda'] .tela-corpo { padding-top: 12px; }
 }
 /* Faixa da direita da Casa no celular (Casa.tsx): o computador e o Spotify, como no mordomo. */
 .casa-faixa { display: flex; gap: 10px; }

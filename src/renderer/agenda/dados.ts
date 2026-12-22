@@ -145,9 +145,15 @@ export function coresDe(agendas: Agenda[]) {
 }
 
 export const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-export function nomeDoDia(dia: number, hoje: number) {
+// curto (as colunas dos dias no celular): "Qui, 24", numa linha só.
+export function nomeDoDia(dia: number, hoje: number, curto = false) {
   if (dia === hoje) return 'Hoje';
   if (dia === maisDias(hoje, 1)) return 'Amanhã';
+  if (curto) {
+    const d = new Date(dia);
+    const s = d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    return `${s[0].toUpperCase()}${s.slice(1)}, ${d.getDate()}`;
+  }
   const t = new Date(dia).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' }).replace('.', '');
   return t[0].toUpperCase() + t.slice(1);
 }

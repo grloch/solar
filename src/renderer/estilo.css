@@ -1089,6 +1089,10 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .recado.urgente, .recado.urgente .icone { color: var(--aviso); }
 .recados small { flex: none; color: var(--apagado); font-weight: 400; font-size: 12px; }
 /* O voltar das páginas do celular, como o do Spotify: uma faixa na borda esquerda, abaixo da barra de cima. */
+/* O avatar no celular: a tela toda (abaixo da barra), no palco escuro dele, com os pixels inteiros. */
+.avatar-pagina { position: fixed; top: 52px; right: 0; bottom: 0; left: 0; z-index: 25; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #121212; touch-action: none; user-select: none; }
+.so-avatar .avatar-pagina { top: 0; }
+.avatar-pagina canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 .celular-voltar { position: fixed; top: 52px; bottom: 0; left: 0; z-index: 26; display: grid; place-items: center; width: 36px; padding: 0 0 0 6px; border: none; border-radius: 0; background: none; color: var(--texto); }
 .celular-voltar .icone { width: 26px; height: 26px; opacity: 0.5; }
 .celular-voltar:active { background: linear-gradient(to right, rgb(var(--tinta) / 0.08), transparent); }
@@ -1470,6 +1474,22 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .pergunta-opcoes { display: flex; flex-wrap: wrap; gap: 10px; }
 .pergunta-opcoes button { flex: 1; min-width: 120px; padding: 14px 16px; font-size: 1.05rem; }
 .avisos-nota { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 96; padding: 10px 16px; border-radius: 999px; background: var(--painel); border: 1px solid var(--borda); color: var(--texto); box-shadow: 0 4px 18px rgb(0 0 0 / 0.4); max-width: 90vw; text-align: center; }
+
+/* Avançado > Avatares: as prévias. O palco é sempre escuro (o avatar é desenhado para o fundo escuro do celular). */
+.avatares { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; margin-top: 14px; }
+@media (max-width: 1100px) { .avatares { grid-template-columns: 1fr; } }
+.avatares-palco { display: flex; align-items: center; justify-content: center; min-height: 420px; overflow: hidden; background: #121212; border: 1px solid var(--borda); border-radius: 12px; touch-action: none; user-select: none; }
+.avatares-palco canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.avatares-estado { margin-top: 12px; padding: 12px 14px; background: var(--painel); border-radius: 10px; }
+.avatares-estado b { font-size: 16px; }
+.avatares-estado p { margin: 4px 0 0; }
+.avatares-lado { display: flex; flex-direction: column; gap: 12px; }
+.avatares-lado section { background: var(--painel); border-radius: 10px; padding: 12px; }
+.avatares-lado h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--apagado); }
+.avatares-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.avatares-botoes button { padding: 6px 11px; border-radius: 999px; background: var(--painel2); color: var(--texto); border: 1px solid transparent; }
+.avatares-botoes button:hover { border-color: var(--borda); }
+.avatares-botoes button.ligado { background: var(--texto); color: var(--fundo); }
 
 /* Tema claro (fundo branco): as cores escritas direto acima, que só servem no escuro. */
 :root[data-fundo='branco'] {

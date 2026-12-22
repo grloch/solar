@@ -104,7 +104,10 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      pelo mesmo `solar_presenca` da varredura e soma com ela. Feito em 2026-12-22: o código vale uma vez por 15 minutos; o
      painel da casa vê os avisos de quem está em casa; no app, o Vigia (serviço em primeiro plano) e, no menu, os avisos com o
      app fechado e o "Contar que estou em casa", os dois ligados no celular pessoal (2026-12-22)
-   - [ ] O avatar (o companion do mordomo, sem o que é da casa dele) e o botão do app trocando entre ele e a tela do Solar
+   - [ ] O avatar (o companion do mordomo, sem o que é da casa dele) e o botão do app trocando entre ele e a tela do Solar.
+     Regras de 2026-12-22 em `docs/PROJETO.md` (O avatar): só os olhos, desenho profissional, escolhido por cada morador
+     numa aba de Meu perfil, com as fantasias, e um dicionário de humores que todo avatar faz inteiro; cada animação é
+     vista numa prévia antes de entrar no Solar
    - [x] O que ficou das telas do celular: o visualizador do som, o encerrar programa, os tempos do protetor e da noite,
      reiniciar a central ou a assistente pelo Computador e esquecer um aparelho Bluetooth (2026-12-22, ver Feito)
 2. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Feito também: Xiaomi e as outras da central pelo assistente genérico. Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), as que entram pela conta da marca e pedem uma credencial de aplicativo na central (Google...; o Spotify o Solar já faz direto, sem a central, desde 2026-12-22)
@@ -128,6 +131,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
    - [ ] Reparar, do zero e desinstalar tudo no Mac e no Linux
 
 ## Para estudar (sem data)
+
+- [ ] **Avatar no computador** (pedido em 2026-12-22, para depois): o avatar também na tela do Solar no computador, além
+  do celular, sem clicar e segurar (como em todo o Solar)
 
 - [ ] **Promoções** (pedido em 2026-12-21, para ver outra hora): avisos de oferta pelo bot, só do que cada morador
   quer. Caminhos levantados: canais temáticos públicos do Telegram (página `t.me/s/<canal>`, sem login; ou o bot da

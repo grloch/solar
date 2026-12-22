@@ -22,6 +22,11 @@ declare global {
   }
 }
 
+// "Usar como avatar": este aparelho fica no avatar (abre nele e, no painel da casa, volta para ele em vez da Casa).
+// Guardado no próprio aparelho, como as outras opções do app.
+const AVATAR = 'app.avatar';
+export const usaAvatar = () => localStorage.getItem(AVATAR) === '1';
+
 // O app novo (com o menu na página); o antigo segue com o botão do canto.
 export const app = () => (typeof window.SolarApp?.acao === 'function' ? window.SolarApp : null);
 
@@ -38,7 +43,7 @@ export function useMenuNoApp() {
 // Saiu: o app para de ouvir os avisos.
 export const saiuNoApp = () => app()?.sessao?.(false);
 
-export interface AcaoDoApp { id: string; nome: string; icone: 'recarregar' | 'casa' | 'celular' | 'trocar' | 'sino' | 'pessoa' | 'bateria'; fazer: () => void }
+export interface AcaoDoApp { id: string; nome: string; icone: 'recarregar' | 'casa' | 'celular' | 'trocar' | 'sino' | 'pessoa' | 'bateria' | 'olhos'; fazer: () => void }
 
 // As ações do app, para o menu grande (MenuGrande.tsx). Sem o app novo, nenhuma.
 export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
@@ -56,6 +61,13 @@ export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
     if (contava) void chamar('presenca:app', false).catch(() => {});
     setTimeout(() => reler((n) => n + 1), 600); // o modo e a tela inicial mudaram
   };
+  const avatar = () => {
+    fechar();
+    const sim = !usaAvatar();
+    localStorage.setItem(AVATAR, sim ? '1' : '0');
+    window.dispatchEvent(new CustomEvent('solar:abrir', { detail: sim ? 'm:avatar' : 'casa' }));
+    reler((n) => n + 1);
+  };
   const avisos = typeof a.avisos === 'function' && a.avisos();
   const bloqueados = avisos && typeof a.notificacoes === 'function' && !a.notificacoes();
   const nomeDosAvisos = bloqueados ? 'Avisos com o app fechado: o Android bloqueou (tocar para liberar)' : avisos ? 'Avisos com o app fechado: ligados' : 'Avisos com o app fechado: desligados';
@@ -70,6 +82,7 @@ export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
       { id: 'presenca', nome: a.presenca?.() ? 'Contar que estou em casa: ligado' : 'Contar que estou em casa: desligado', icone: 'pessoa' as const, fazer: fazer('presenca') },
       ...(bateria ? [{ id: 'bateria', nome: 'Deixar o app ligado com o celular dormindo', icone: 'bateria' as const, fazer: fazer('bateria') }] : []),
     ] : []),
+    { id: 'avatar', nome: usaAvatar() ? 'Deixar de usar como avatar' : 'Usar como avatar', icone: 'olhos', fazer: avatar },
     { id: 'modo', nome: painel ? 'Usar como meu celular' : 'Usar como painel da casa', icone: 'celular', fazer: fazer('modo') },
     { id: 'trocar-casa', nome: 'Trocar de casa', icone: 'trocar', fazer: fazer('trocar-casa') },
   ];

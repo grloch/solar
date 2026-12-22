@@ -4,12 +4,15 @@
 // - Tempo, Agenda, Lazer e Histórico (as telas de olhar com calma): 2 min.
 // - Computador: 5 min.
 // - Spotify: fica enquanto toca; parado, volta 5 min depois.
+// - Avatar: fica (é outra visão do painel, que dorme sozinha de madrugada).
 // - Janela aberta (Dialogo) ou o menu lateral: fecham com 90 s sem toque (antes, se a página voltar).
 // - Na Casa, o que foi rolado (a agenda) volta ao topo depois de 2 min.
 // - O alfinete da barra de cima (fixa) segura a página até sair dela.
+// - Usado como avatar (menu do app): o avatar faz o papel da Casa, e a Casa volta para ele em 30 s.
 import { useEffect, useRef } from 'react';
 import { chamar } from '../solar';
 import { ehPainel } from './Parede';
+import { usaAvatar } from './MenuDoApp';
 
 const COMUM_MS = 30e3;
 const CALMA_MS = 2 * 60e3;
@@ -40,14 +43,15 @@ export function useVoltaParaCasa(aba: string, irCasa: () => void, menuAberto: bo
     const opcoes = { capture: true, passive: true };
     for (const e of ['pointerdown', 'keydown', 'input', 'wheel']) window.addEventListener(e, tocou, opcoes);
     const t = setInterval(() => {
-      if (!ehPainel()) return;
+      if (!ehPainel() && !usaAvatar()) return; // usado como avatar, também no celular pessoal: o descanso é o avatar
       const { aba, irCasa, menuAberto, fecharMenu, fixa } = atual.current;
       if (fixa) return; // fixada pelo alfinete da barra: nada volta nem fecha sozinho
       const parado = Date.now() - toque.current;
       const janelas = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')];
       if (parado > JANELA_MS) janelas.forEach((j) => j.close());
       if (parado > JANELA_MS && menuAberto) fecharMenu();
-      if (aba === 'casa') {
+      if (aba === 'm:avatar') return;
+      if (aba === 'casa' && !usaAvatar()) {
         if (parado > TOPO_MS) document.querySelectorAll('.conteudo, .conteudo *').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0; });
         return;
       }

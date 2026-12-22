@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialogo, Icone } from '../comum';
 import { chamar, limparErro, useEvento, type Resposta } from '../solar';
+import { usaAvatar } from './MenuDoApp';
 
 interface Item { chave: string; id: string; tipo: 'aviso' | 'pergunta'; titulo: string; texto: string; opcoes: { rotulo: string; valor: string }[]; em: number; ate: number }
 interface Fim { chave: string; resposta: string; quem: string; origem: string; semResposta: boolean }
@@ -60,7 +61,7 @@ export default function Avisos({ fala }: { fala: boolean }) {
     setItens((l) => [...l.filter((x) => x.chave !== i.chave), i]);
     setDispensados((d) => d.filter((k) => k !== i.chave));
     window.dispatchEvent(new Event('solar:acordar'));
-    if (falaRef.current) falar(comoFala(i));
+    if (falaRef.current && !usaAvatar()) falar(comoFala(i));
   });
   useEvento<Fim>('aviso:fim', (f) => {
     setItens((l) => l.filter((x) => x.chave !== f.chave));
@@ -92,6 +93,9 @@ export default function Avisos({ fala }: { fala: boolean }) {
   const faixas = itens.filter((i) => i.tipo === 'aviso' && !dispensados.includes(i.chave));
   const pergunta = itens.find((i) => i.tipo === 'pergunta' && !dispensados.includes(i.chave));
   aberta.current = pergunta?.chave || aberta.current;
+  // Usado como avatar (um celular a mais, ao lado do painel): nem fala nem mostra; o avatar responde pelo humor, e o
+  // painel e os celulares de cada um ficam com os avisos e as respostas.
+  if (usaAvatar()) return null;
   return (
     <>
       {faixas.length > 0 && (

@@ -125,6 +125,39 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 | Instaladores só pela Action | Build local trava no Windows; a Action gera os três sistemas iguais |
 | Nomes pelo aparelho, não pela conta | A Tuya cria identificadores com o e-mail da conta quando o aparelho chega sem nome |
 
+## O avatar
+
+O companion do mordomo, refeito (regras combinadas em 2026-12-22). Do mordomo vêm a ideia e o comportamento; o traço,
+não: o desenho tem que ser profissional, e isso vale para cada parte do avatar e para qualquer desenho do Solar.
+
+- **Só os olhos**, sem corpo nem boca: as emoções saem da forma, da cor e do movimento deles. É o primeiro avatar; outros
+  podem vir depois.
+- **Cada morador escolhe** o dele numa aba própria de Meu perfil (Avatar). É outra visão do app do celular: a página
+  Avatar, no menu, nos dois modos (Meu celular e Painel da casa). O computador fica sem avatar por enquanto.
+- **Fantasias entram** (datas como o Natal), como no mordomo, para todos os avatares.
+- **Dicionário de humores** ([HUMORES.md](HUMORES.md)): um catálogo único dos humores (o que cada um comunica, quando entra, por quanto tempo, a
+  prioridade entre eles e a animação de base: pálpebras, tamanho, cor, olhar, pulo). Ele é a base de todo avatar: cada
+  avatar faz todos os humores do dicionário, do jeito dele. Humor novo entra primeiro no dicionário e depois é feito em
+  todos os avatares existentes; avatar novo nasce fazendo todos. Os tipos conferem: o dicionário fica em
+  `src/renderer/avatar/humores.ts`, e cada avatar declara `Record<Humor, ...>` e `Record<Momento, ...>` (faltou um, a
+  checagem não passa).
+- **Ver antes de fazer**: cada animação (um humor, uma fantasia, um avatar) é mostrada ao dono numa prévia, antes de
+  ir para o celular. As prévias ficam no Solar, em Avançado > Avatares, uma por avatar, com o mesmo código que vai
+  para o celular (`src/renderer/avatar/`).
+- **Desenho em pixel art** (pedido em 2026-12-22): uma grade fixa (64 × 36 nos Olhos), ampliada em escala inteira, sem
+  suavizar (`image-rendering: pixelated`); paleta curta feita à mão, com quatro tons por cor (realce, claro, base,
+  sombra) e dois para o brilho, em anéis sólidos em volta, sem pontilhado; luz só na borda (um pixel claro em cima, um
+  de sombra embaixo) e o reflexo fixo; formas por superelipse (ovais cheios, sem degraus de octógono) e tamanhos pares;
+  tudo em pixels inteiros (inclinar a cabeça é um olho um pixel acima do outro: girar estragaria os pixels). Uma cor no
+  dia a dia (ciano), âmbar (a cor do Solar) só para "pede atenção"; expressões pelas pálpebras, sem esmagar o olho;
+  sóbrio, sem emoji. Os Olhos: `src/renderer/avatar/olhos.ts`.
+- **Movimento**: piscar como gente (fecha rápido, abre mais devagar, às vezes duas vezes); olhar com salto rápido que
+  passa um pouco do ponto e assenta; aceleração natural em tudo; só transições curtas disparadas por acontecimentos, sem
+  animação infinita (roda liso no Android 5).
+- **Humores de partida** (os do mordomo): normal, feliz, surpreso, atento (aviso), dúvida (pergunta), curioso, tédio,
+  cochilo e dormindo (de madrugada) e desligado (sem a casa); reage a quem chega, à porta, aos avisos, à música (dança) e
+  ao robô limpando. No celular, toque é carinho, dois toques um pulo e esfregar dá cócegas.
+
 ## O mordomo como referência
 
 O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir os princípios acima.

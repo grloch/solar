@@ -118,6 +118,15 @@ export const PAGINAS: PaginaDoMordomo[] = [
     porQue: 'No computador, o sistema já mostra.',
   },
   {
+    id: 'avatar',
+    nome: 'Avatar',
+    resumo: 'Os olhos da casa: reagem aos avisos, à música e ao toque.',
+    mostra: ['Atento com um aviso, em dúvida com uma pergunta', 'Canta com o Spotify tocando', 'Dorme de madrugada e cochila sem atenção', 'Carinho, pulo, cócegas e colo pelo toque'],
+    pc: false,
+    celular: true,
+    porQue: 'É do app do celular (o computador fica sem avatar por enquanto).',
+  },
+  {
     id: 'protetor',
     nome: 'Protetor de tela',
     resumo: 'Depois de um tempo parado, o painel mostra o essencial para não marcar a tela.',

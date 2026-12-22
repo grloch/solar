@@ -29,6 +29,7 @@ export const ICONE_DA_PAGINA: Record<string, NomeIcone> = {
   'm:robo': 'robo',
   'm:computador': 'notebook',
   'm:bluetooth': 'bluetooth',
+  'm:avatar': 'olhos',
   dispositivos: 'lampada',
 };
 

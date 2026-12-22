@@ -13,7 +13,7 @@ import { AgendaDaCasa, Relogio } from '../casa/Casa';
 import { useAtencao } from '../casa/atencao';
 import { useCasa, type Previsao } from '../casa/loja';
 import { chamar, type Resposta } from '../solar';
-import './MenuDoApp'; // a ponte window.SolarApp
+import { usaAvatar } from './MenuDoApp'; // e a ponte window.SolarApp
 import { iconeDe, nomeDe } from '../tempo/condicoes';
 import { chaveDaTela, TelaDoAparelho, useTelasDeAtencao } from './TelasDeAtencao';
 import ProtetorDoSom, { useSomNoProtetor } from './ProtetorDoSom';
@@ -202,7 +202,7 @@ export default function Parede({ nome, aba }: { nome: string; aba: string }) {
       window.removeEventListener('keydown', tocou, { capture: true });
     };
   }, []);
-  if (!painel || aba === 'm:spotify') return null;
+  if (!painel || aba === 'm:spotify' || aba === 'm:avatar' || usaAvatar()) return null; // o avatar tem a própria noite; usado como avatar, o descanso é ele
   const d = new Date(agora);
   const hora = d.getHours();
   // Para ver sem esperar (teste): localStorage['parede.ver'] = 'noite' ou 'protetor'.

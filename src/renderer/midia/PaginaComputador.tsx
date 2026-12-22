@@ -1,6 +1,7 @@
 // Computador (só no celular, de administrador), trazido do painel do mordomo: o computador da casa visto de longe.
 // Processador, memória, disco e bateria; o que toca nele, com os botões de mídia; e os programas que mais gastam
-// (os de mesmo nome juntos), cada um com Encerrar (com confirmação; o que segura o sistema e a casa, não).
+// (os de mesmo nome juntos), cada um com Encerrar (com confirmação; o que segura o sistema e a casa, não); e a casa
+// (a central e a assistente, os contêineres), cada uma com Reiniciar (com confirmação).
 import { useCallback, useEffect, useState } from 'react';
 import { Carregando, Dialogo, Icone, Msg, Tela, Topo } from '../comum';
 import { chamar, useMensagem, type Resposta } from '../solar';
@@ -19,7 +20,56 @@ type Dados = Resposta & {
   midia?: Midia[] | null;
 };
 
+interface Servico { id: string; nome: string; estado: string; saude: string; status: string }
 const LER_MS = 3000;
+const CASA_MS = 15e3;
+const comoEsta = (s: Servico) =>
+  s.estado !== 'running' ? (s.estado === 'restarting' ? 'Reiniciando' : 'Parado') : s.saude === 'starting' ? 'Ligando' : s.saude === 'unhealthy' ? 'Com problema' : 'Funcionando';
+
+// Os contêineres da casa: o estado de cada um e o Reiniciar, que pede confirmação (a central fica fora um ou dois minutos).
+function ACasa({ avisar }: { avisar: (t?: string, tipo?: string) => void }) {
+  const [lista, setLista] = useState<Servico[] | null>(null);
+  const [reiniciar, setReiniciar] = useState<Servico | null>(null);
+  const [indo, setIndo] = useState('');
+  const ler = useCallback(() => void chamar<Resposta & { servicos?: Servico[] }>('computador:casa').then((r) => r.ok && setLista(r.servicos || []), () => {}), []);
+  useEffect(() => {
+    ler();
+    const t = setInterval(() => !document.hidden && ler(), CASA_MS);
+    return () => clearInterval(t);
+  }, [ler]);
+  if (!lista?.length) return null;
+  const confirmar = async (s: Servico) => {
+    setReiniciar(null);
+    setIndo(s.id);
+    avisar(`Reiniciando: ${s.nome}...`);
+    const r = await chamar('computador:reiniciar-servico', s.id).catch((e) => ({ ok: false, mensagem: String(e?.message || e) }) as Resposta);
+    setIndo('');
+    avisar(r.ok ? `${s.nome}: reiniciada. Pode levar um minuto para tudo voltar.` : r.mensagem, r.ok ? 'ok' : 'erro');
+    ler();
+  };
+  return (
+    <section className="pc-casa">
+      <h3>A casa</h3>
+      <ul>
+        {lista.map((s) => (
+          <li key={s.id}>
+            <span><b>{s.nome}</b><small className={comoEsta(s) === 'Funcionando' ? 'ok' : 'apagado'}>{indo === s.id ? 'Reiniciando...' : comoEsta(s)}</small></span>
+            <button disabled={Boolean(indo)} onClick={() => setReiniciar(s)}>Reiniciar</button>
+          </li>
+        ))}
+      </ul>
+      {reiniciar && (
+        <Dialogo id="pc-reiniciar" titulo={`Reiniciar ${reiniciar.nome}?`} fechar={() => setReiniciar(null)}>
+          <p>{reiniciar.id === 'homeassistant' ? 'A central fica fora do ar por um ou dois minutos: as luzes e os aparelhos não respondem nesse meio tempo, e as telas voltam sozinhas.' : 'Os avisos e o bot param por alguns segundos e voltam sozinhos.'}</p>
+          <div className="acoes">
+            <button onClick={() => setReiniciar(null)}>Cancelar</button>
+            <button className="perigo" onClick={() => void confirmar(reiniciar)}>Reiniciar</button>
+          </div>
+        </Dialogo>
+      )}
+    </section>
+  );
+}
 const gb = (mb: number) => (mb / 1024).toFixed(1).replace('.', ',');
 const ligadoHa = (s: number) => {
   const d = Math.floor(s / 86400);
@@ -107,6 +157,7 @@ export default function PaginaComputador() {
           <p className="sub">{d.nome}{d.ligadoHaS ? ` · ligado há ${ligadoHa(d.ligadoHaS)}` : ''}</p>
         </section>
         {d.windows && d.midia && <MidiaDoComputador midia={d.midia} avisar={avisar} />}
+        <ACasa avisar={avisar} />
         <section className="pc-processos">
           <h3>Programas que mais gastam</h3>
           <table>

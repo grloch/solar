@@ -296,7 +296,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'm:robo' && <PaginaRobo id={robo} escolher={setRobo} />}
         {aba === 'm:spotify' && NO_CELULAR && <PaginaSpotify irPerfil={irPerfil} voltar={() => void voltar.current()} />}
         {aba === 'm:computador' && NO_CELULAR && admin && <PaginaComputador />}
-        {aba === 'm:bluetooth' && NO_CELULAR && <PaginaBluetooth />}
+        {aba === 'm:bluetooth' && NO_CELULAR && <PaginaBluetooth admin={admin} />}
         {aba === 'dispositivos' && <Dispositivos volta={volta} abriu={setOnde} irImpressora={(id) => (setImpressora(id), abrir('m:impressora'))} irRobo={(id) => (setRobo(id), abrir('m:robo'))} />}
         {viva('rotinas') && <Rotinas visivel={visivel && aba === 'rotinas'} volta={volta} abriu={setOnde} irMoradores={() => abrir('moradores')} />}
         {aba === 'perfil' && !NO_CELULAR && <MeuPerfil />}

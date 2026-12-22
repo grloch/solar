@@ -173,6 +173,35 @@ Start-Sleep -Milliseconds ${BLUETOOTH_MS}
 
 // Junta as leituras: um aparelho aparece uma vez por serviço (fica o conectado); "conectado" é visto conectado nos
 // últimos 3 min; "carregando" é a bateria subindo entre leituras (o Windows não diz).
+// Esquecer um aparelho (desparear, como em Configurações do Windows): pelo endereço de cada aparelho com esse nome, com
+// o Pairing.UnpairAsync do Windows (serve para o Bluetooth LE, como mouses e teclados novos, e para o clássico; o
+// BluetoothRemoveDevice antigo não despareia os LE). Devolve quantos saíram. Para voltar, parear de novo no aparelho.
+export const scriptEsquecer = (nome) => `
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask=([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+function Esperar($op, [Type]$tipo) { $t=$asTask.MakeGenericMethod($tipo).Invoke($null, @($op)); [void]$t.Wait(20000); $t.Result }
+[void][Windows.Devices.Bluetooth.BluetoothLEDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+[void][Windows.Devices.Bluetooth.BluetoothDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
+[void][Windows.Devices.Enumeration.DeviceUnpairingResult,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
+$end='{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 1'
+$alvo='${String(nome).replace(/'/g, "''")}'
+$saiu=0
+$vistos=@{}
+foreach ($d in @(Get-PnpDevice | Where-Object { $_.FriendlyName -eq $alvo -and $_.InstanceId -match '^BTH(LE|ENUM)\\\\DEV_' })) {
+  $a="$((Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $end -ErrorAction SilentlyContinue).Data)"
+  if (-not $a -or $vistos.ContainsKey($a)) { continue }
+  $vistos[$a]=1
+  $n=[Convert]::ToUInt64($a, 16)
+  $dev=Esperar ([Windows.Devices.Bluetooth.BluetoothLEDevice]::FromBluetoothAddressAsync($n)) ([Windows.Devices.Bluetooth.BluetoothLEDevice])
+  if (-not $dev) { $dev=Esperar ([Windows.Devices.Bluetooth.BluetoothDevice]::FromBluetoothAddressAsync($n)) ([Windows.Devices.Bluetooth.BluetoothDevice]) }
+  if (-not $dev) { continue }
+  $r=Esperar ($dev.DeviceInformation.Pairing.UnpairAsync()) ([Windows.Devices.Enumeration.DeviceUnpairingResult])
+  if ("$($r.Status)" -in 'Unpaired','AlreadyUnpaired') { $saiu++ }
+}
+[Console]::Out.WriteLine($saiu)
+`;
+
 export function juntarBluetooth(lista, memoria, agora = Date.now()) {
   const por = new Map();
   for (const a of Array.isArray(lista) ? lista : [lista]) {
@@ -316,6 +345,14 @@ export function criarComputador() {
       if (!ACOES_DE_MIDIA.includes(acao)) throw new Error('Pedido desconhecido.');
       await ps(scriptDaAcao(acao), 10e3);
       midia = null;
+    },
+    async esquecerBluetooth(nome) {
+      if (!NO_WINDOWS) throw new Error('Isso só funciona no Windows.');
+      if (!bt.lista.some((a) => a.nome === nome)) throw new Error('Esse aparelho não está na lista.');
+      const saiu = Number((await ps(scriptEsquecer(nome), 60e3)).trim());
+      if (!saiu) throw new Error('O Windows não esqueceu o aparelho. Tente em Configurações, Bluetooth, no computador.');
+      bt.lista = bt.lista.filter((a) => a.nome !== nome);
+      return saiu;
     },
     // null: ainda lendo (a primeira leitura leva alguns segundos) ou fora do Windows (windows: false).
     bluetooth() {

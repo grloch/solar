@@ -758,6 +758,33 @@ soAdmin('computador:ler', async () => {
     return { ok: false, mensagem: e.message };
   }
 });
+// A casa vista do Computador do celular: os contêineres (a central e a assistente), com o estado de cada um, e o
+// reiniciar de um deles (com a confirmação na tela). Só administrador; no Solar conectado pela rede, nada (soAdmin).
+const NOME_DO_SERVICO = { homeassistant: 'Central da casa', assistente: 'Assistente' };
+soAdmin('computador:casa', async () => {
+  try {
+    const c = lerConfig();
+    if (!c?.instalado) return { ok: true, servicos: [] };
+    const s = await pilha.status(c.destino);
+    if (s.erro) return { ok: false, mensagem: 'Sem resposta do Docker.' };
+    return { ok: true, servicos: s.servicos.map((x) => ({ id: x.nome, nome: NOME_DO_SERVICO[x.nome] || x.nome, estado: x.estado, saude: x.saude, status: x.status })) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+soAdmin('computador:reiniciar-servico', async (_e, servico) => {
+  try {
+    const c = lerConfig();
+    const s = await pilha.status(c.destino);
+    if (!s.servicos.some((x) => x.nome === servico)) throw new Error('Esse serviço não existe na casa.');
+    const r = await pilha.acao(c.destino, 'reiniciar', String(servico));
+    if (r.codigo !== 0) throw new Error('O Docker não reiniciou.');
+    console.log('casa:', `${servico} reiniciado pelo Computador do celular`);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 // Encerrar um programa da lista (com a confirmação na tela): só administrador, e nunca o que segura o sistema ou a casa.
 soAdmin('computador:encerrar', async (_e, nome) => {
   try {
@@ -785,6 +812,14 @@ ipcMain.handle('computador:acao', async (_e, acao) => {
 // Os gráficos do som no Spotify do celular: o espectro do que sai nas caixas deste computador, só enquanto um
 // celular pede (a cada 2 s). Os quadros vão só aos celulares, pelo canal de avisos do painel.
 ipcMain.handle('computador:espectro', () => ({ ok: true, windows: computador.espectro((f) => painel?.avisar('computador:espectro', { f })) }));
+// Esquecer (desparear) um aparelho Bluetooth do computador: só administrador, com a confirmação na tela.
+soAdmin('computador:esquecer-bluetooth', async (_e, nome) => {
+  try {
+    return { ok: true, quantos: await computador.esquecerBluetooth(String(nome || '')) };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
 ipcMain.handle('computador:bluetooth', () => ({ ok: true, windows: computador.windows, aparelhos: computador.bluetooth() }));
 
 async function comTmdb() {

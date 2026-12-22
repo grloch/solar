@@ -1272,6 +1272,11 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 @media (max-width: 760px) { .com-indice { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; } .indice button { font-size: 13px; padding: 6px 8px; } }
 /* Só para leitores de tela. */
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pc-casa ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.pc-casa li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgb(var(--tinta) / 0.08); }
+.pc-casa li > span { display: flex; flex-direction: column; }
+.pc-casa small { font-size: 13px; }
+.bt-esquecer { padding: 4px 10px; font-size: 13px; }
 .pc-encerrar { padding: 4px 10px; font-size: 13px; }
 .parede-ajuste { display: flex; flex-direction: column; gap: 16px; width: min(420px, 70vw); max-width: 100%; }
 .parede-ajuste select { width: 100%; max-width: 100%; box-sizing: border-box; }
@@ -1307,7 +1312,7 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .pc-midia-botoes button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: none; border-radius: 50%; background: none; color: var(--texto); }
 
 /* Computador (midia/PaginaComputador.tsx): os medidores, o que toca e os programas. */
-.pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto 1fr; grid-template-areas: 'medidores processos' 'midia processos'; gap: 18px 28px; align-items: start; }
+.pc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto auto 1fr; grid-template-areas: 'medidores processos' 'midia processos' 'casa processos'; gap: 18px 28px; align-items: start; }
 .pc-medidores { grid-area: medidores; display: flex; flex-direction: column; gap: 14px; }
 .pc-medidor { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
 .pc-medidor-nome { color: var(--apagado); }
@@ -1317,7 +1322,8 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .pc-medidor-barra.medio > span { background: var(--aviso); }
 .pc-medidor-barra.alto > span { background: var(--erro); }
 .pc-midia { grid-area: midia; padding: 14px 16px; border-radius: 12px; background: var(--painel); }
-.pc-midia h3, .pc-processos h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+.pc-casa { grid-area: casa; min-width: 0; }
+.pc-midia h3, .pc-processos h3, .pc-casa h3 { margin: 0 0 10px; font-size: 13px; color: var(--apagado); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
 .pc-midia-musica { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; margin: 0 0 8px; }
 .pc-midia-musica small { flex-basis: 100%; color: var(--apagado); }
 .pc-midia-botoes { display: flex; gap: 4px; }
@@ -1329,11 +1335,11 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .pc-processos th:not(:first-child), .pc-processos td:not(:first-child) { text-align: right; white-space: nowrap; }
 .pc-processos td:first-child { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-processos td small { color: var(--apagado); }
-@media (max-width: 700px) { .pc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'medidores' 'midia' 'processos'; } }
+@media (max-width: 700px) { .pc { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'medidores' 'midia' 'casa' 'processos'; } }
 
 /* Bluetooth (midia/PaginaBluetooth.tsx): cada aparelho com a bateria. */
 .bt-lista { list-style: none; margin: 0; padding: 0; max-width: 640px; }
-.bt-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px 48px; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid rgb(var(--tinta) / 0.08); }
+.bt-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px 48px auto; align-items: center; gap: 14px; padding: 14px 4px; border-bottom: 1px solid rgb(var(--tinta) / 0.08); }
 .bt-lista li.fora { opacity: 0.5; }
 .bt-lista .icone { color: var(--apagado); }
 .bt-nome { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

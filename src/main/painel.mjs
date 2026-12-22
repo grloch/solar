@@ -6,13 +6,14 @@
 // Pedidos: POST /api/chamar { canal, args } chama o mesmo tratador do canal no main (só os da lista CANAIS_DO_CELULAR),
 // com a sessão do celular no lugar da do computador (o main lê quem é por sessaoAtual). Avisos: GET /api/eventos
 // (server-sent events), os mesmos que a janela recebe. A sessão é um cookie HttpOnly; o Solar guarda só o resumo dele.
-// GET /api/casa diz, sem login, que ali há um Solar e o nome da casa (como o anúncio da rede, rede.mjs): é por ele que
-// o app do Android (android/) acha o Solar na rede de casa.
+// GET /api/casa diz, sem login, que ali há um Solar, o nome da casa (como o anúncio da rede, rede.mjs) e se é o Solar do
+// código (dev): é por ele que o app do Android (android/) acha o Solar na rede de casa.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 
 export const PORTA_PADRAO = 8133;
 export const DIAS_DA_SESSAO = 90;
@@ -64,7 +65,32 @@ export function enderecos(porta) {
   return r;
 }
 
-// Liga o servidor. o: { pasta (das telas), porta, casa() -> nome da casa, tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
+// O Windows barra quem chega de outro aparelho quando a rede está como Pública, ou quando o Solar não tem regra no
+// firewall: o celular não acha o painel. Ao ligar o painel, o Solar cria a regra uma vez (com a confirmação de
+// administrador do Windows), só para a porta do painel e só para aparelhos da mesma rede (localsubnet), em qualquer
+// tipo de rede. Devolve 'ja' (já existia), 'criada', 'recusada' (a pessoa disse não) ou 'nao' (não é Windows).
+export const nomeDaRegra = (porta) => `Solar-painel-${porta}`;
+export function argumentosDaRegra(porta) {
+  return ['advfirewall', 'firewall', 'add', 'rule', `name=${nomeDaRegra(porta)}`, 'dir=in', 'action=allow', 'protocol=TCP', `localport=${porta}`, 'remoteip=localsubnet', 'profile=any'];
+}
+// Roda sem travar o Solar (a confirmação do Windows pode ficar aberta um tempo) e devolve { status }.
+const rodarSemTravar = (cmd, args, opcoes) =>
+  new Promise((ok) => {
+    const p = spawn(cmd, args, { ...opcoes, stdio: 'ignore' });
+    p.on('error', () => ok({ status: -1 }));
+    p.on('close', (status) => ok({ status }));
+  });
+export async function liberarNoFirewall(porta, rodar = rodarSemTravar) {
+  if (process.platform !== 'win32') return 'nao';
+  const existe = await rodar('netsh', ['advfirewall', 'firewall', 'show', 'rule', `name=${nomeDaRegra(porta)}`], { windowsHide: true });
+  if (existe.status === 0) return 'ja';
+  const lista = argumentosDaRegra(porta).map((a) => `'${a}'`).join(',');
+  const pedido = `try { $p = Start-Process netsh -ArgumentList ${lista} -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit 5 }`;
+  const r = await rodar('powershell', ['-NoProfile', '-NonInteractive', '-Command', pedido], { windowsHide: true });
+  return r.status === 0 ? 'criada' : 'recusada';
+}
+
+// Liga o servidor. o: { pasta (das telas), porta, casa() -> nome da casa, dev (o Solar do código), tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
 // sessao, lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
 export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
@@ -162,7 +188,7 @@ export function criarPainel(o) {
     const url = String(req.url || '/');
     if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
-    if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80) });
+    if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80), dev: Boolean(o.dev) });
     if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
     res.writeHead(405);
     res.end();

@@ -77,7 +77,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      sempre acesa e abrindo ao ligar; meu celular: como um app comum, para o celular pessoal, escolhidos na conexão e
      trocáveis no menu), um botão que some sozinho e volta ao tocar (menu: recarregar, tela inicial do aparelho, trocar de casa), e voz do
      Android para a página. As telas passam a ser geradas para o Chrome 87 (o WebView do Android 5 para
-     por volta do 95), com o que falta em `antigos.ts`. Falta: gerar e testar num aparelho, e o APK na Action
+     por volta do 95), com o que falta em `antigos.ts`. O painel passa a vir ligado e o Solar pede ao Windows, uma vez, a regra do firewall
+     (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Falta: testar a conexão num aparelho, o APK
+     na Action e o Solar servindo o APK (um código QR em Meu perfil para instalar)
    - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
      escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
      aparece e é falado no painel da casa (no celular pessoal, só aparece), e responder num fecha a pergunta no outro. No celular pessoal, em casa,

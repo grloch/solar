@@ -173,6 +173,12 @@ o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver 
 - **Presença no Mac**: o Docker roda numa máquina virtual e o `arp-scan` da assistente só vê a rede dela. Lá, o
   `docker-compose.mac.yml` desliga a presença da assistente (`PRESENCA_NO_SOLAR`) e o Solar varre (`presenca.mjs`: UDP
   para encher a tabela ARP, `arp -an`, ping). O `arp` do Mac escreve o MAC sem os zeros (`a:b:c:...`).
+- **Painel e firewall**: com a rede do Windows como "Pública" (e sem regra para o Solar), o celular não chega no painel,
+  embora ele responda no próprio computador. O painel vem ligado (só um administrador desliga, `painel.ligado === false`) e,
+  na primeira vez que liga, o Solar pede a regra `Solar-painel-<porta>` (só a porta, só `localsubnet`, com a confirmação
+  de administrador, porque o instalador roda sem ele; `liberarNoFirewall` em `painel.mjs`). Recusada, não pergunta de novo
+  sozinho (`painel.firewallRecusado`): Meu perfil mostra o botão. O instalado usa a 8133 e o
+  dev a 8134, cada um com a sua regra; o app procura nas duas e marca o dev como "(desenvolvimento)".
 - **Bambu na rede**: com a rede do Windows como "Pública", o firewall descarta os anúncios SSDP das impressoras; por isso
   o `bambu-rede.mjs` também abre conexão na porta 8883 (o certificado traz o número de série). O código de acesso não
   aparece em lugar nenhum da rede: só no visor.

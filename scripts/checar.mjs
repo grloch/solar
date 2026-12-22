@@ -960,7 +960,15 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   });
   const porta = await p.pronto();
   const quem = await (await fetch(`http://127.0.0.1:${porta}/api/casa`)).json();
-  ok(quem.solar === true && quem.casa === 'Casa de Teste' && Object.keys(quem).length === 2, 'painel: /api/casa diz só que é um Solar e o nome da casa (o app do Android acha assim)');
+  ok(quem.solar === true && quem.casa === 'Casa de Teste' && quem.dev === false && Object.keys(quem).length === 3, 'painel: /api/casa diz só que é um Solar, o nome da casa e se é o do código (o app do Android acha assim)');
+  {
+    const pedidos = [];
+    const falso = (existe, aceita) => (cmd, args) => (pedidos.push([cmd, ...args].join(' ')), { status: cmd === 'netsh' ? (existe ? 0 : 1) : aceita ? 0 : 1 });
+    const so = process.platform === 'win32';
+    ok(!so || ((await pn.liberarNoFirewall(8133, falso(true, true))) === 'ja' && pedidos.length === 1), 'painel: com a regra no firewall, não pede nada');
+    ok(!so || ((await pn.liberarNoFirewall(8133, falso(false, true))) === 'criada' && /RunAs/.test(pedidos.at(-1)) && pedidos.at(-1).includes("'remoteip=localsubnet'") && pedidos.at(-1).includes("'localport=8133'")), 'painel: sem a regra, pede ao Windows só a porta do painel e só a rede de casa');
+    ok(!so || (await pn.liberarNoFirewall(8133, falso(false, false))) === 'recusada', 'painel: a pessoa recusou a permissão do Windows');
+  }
   const pedir = (canal, args = [], cookie = '') => fetch(`http://127.0.0.1:${porta}/api/chamar`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) }, body: JSON.stringify({ canal, args }) });
   const errada = await (await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'x' }])).json();
   const r = await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'certa' }]);

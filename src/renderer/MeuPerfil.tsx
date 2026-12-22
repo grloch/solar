@@ -83,13 +83,15 @@ function MeuFundo() {
 interface Painel {
   pode: boolean;
   ligado: boolean;
+  semFirewall?: boolean;
   admin: boolean;
   enderecos: string[];
   qr: string;
   celulares: number;
 }
-// O painel no celular: o Solar da casa serve as telas na rede de casa. Um administrador liga; quem quiser abre o
-// endereço (ou lê o código QR) no celular e entra com o próprio login.
+// O painel no celular: o Solar da casa serve as telas na rede de casa (ligado por padrão; um administrador pode
+// desligar). Quem quiser usa o app do Android, que acha o Solar sozinho, ou abre o endereço (o código QR) no celular, e
+// entra com o próprio login.
 function PainelNoCelular() {
   const [p, setP] = useState<Painel | null>(null);
   const [msg, avisar] = useMensagem();
@@ -107,14 +109,20 @@ function PainelNoCelular() {
       <h3>Painel no celular</h3>
       {!p.ligado ? (
         <>
-          <p className="apagado">Desligado. Ligado, o Solar mostra a casa num celular (na parede ou na mão), com o login de cada um e o que o perfil dele deixa; funciona com o Solar aberto neste computador e o celular no Wi-Fi de casa.</p>
+          <p className="apagado">Desligado por um administrador. Ligado, o Solar mostra a casa num celular (na parede ou na mão), com o login de cada um e o que o perfil dele deixa; funciona com o Solar aberto neste computador e o celular no Wi-Fi de casa.</p>
           {p.admin ? <div className="acoes esquerda"><button id="painel-ligar" onClick={() => ligar(true)}>Ligar o painel no celular</button></div> : <p className="apagado">Quem liga é um administrador.</p>}
         </>
       ) : (
         <div className="painel-celular">
           {p.qr && <img src={p.qr} alt="Código QR do endereço do painel" className="qr" />}
           <div>
-            <p>No celular, leia o código ou abra no navegador:</p>
+            {p.semFirewall && p.admin && (
+              <div className="aviso">
+                <p>O Windows ainda não deixa os celulares chegarem ao Solar. Clique abaixo e confirme a permissão do Windows.</p>
+                <div className="acoes esquerda"><button id="painel-firewall" onClick={() => ligar(true)}>Liberar os celulares no Windows</button></div>
+              </div>
+            )}
+            <p>No Android, o app do Solar acha a casa sozinho. Em outro celular, leia o código ou abra no navegador:</p>
             {p.enderecos.length ? <ul className="painel-enderecos">{p.enderecos.map((e) => <li key={e}><code>{e}</code></li>)}</ul> : <p className="apagado">Este computador não está em nenhuma rede agora.</p>}
             <p className="apagado">Entre com o seu usuário e a sua senha da casa. Para a parede, use um app de quiosque (como o Fully Kiosk) com esse endereço. {p.celulares ? `${p.celulares} ${p.celulares === 1 ? 'celular entrou' : 'celulares entraram'}.` : ''}</p>
             {p.admin && <div className="acoes esquerda"><button id="painel-desligar" onClick={() => ligar(false)}>Desligar (os celulares saem)</button></div>}

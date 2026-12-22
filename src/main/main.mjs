@@ -36,7 +36,7 @@ import { procurarBambu } from './bambu-rede.mjs';
 import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
-import { criarPainel, enderecos, PORTA_PADRAO } from './painel.mjs';
+import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -425,6 +425,7 @@ ipcMain.handle('instalar', async (_e, dados) => {
     ultimoEstadoLicenca = lic.estado;
     publicarDados().catch(() => {});
     abrirParaRede();
+    ligarPainel().catch((e) => console.log('painel:', e.message)); // o painel já vem ligado: os celulares acham a casa
     return { ok: true };
   } catch (e) {
     log(`\nErro: ${e.message}\n`);
@@ -1624,11 +1625,13 @@ async function entrarPeloCelular(usuario, senha) {
 const portaDoPainel = () => lerConfig().painel?.porta || (DEV ? PORTA_PADRAO + 1 : PORTA_PADRAO); // o dev roda junto com o instalado
 async function ligarPainel() {
   const c = lerConfig();
-  if (painel || !c?.instalado || rede.ehRede(c) || !c.painel?.ligado) return;
+  // Ligado por padrão: só fica desligado se um administrador desligou (painel.ligado === false).
+  if (painel || !c?.instalado || rede.ehRede(c) || c.painel?.ligado === false) return;
   painel = criarPainel({
     pasta: renderer('dist'),
     porta: portaDoPainel(),
     casa: () => lerConfig().casa,
+    dev: DEV,
     tratador: (canal) => TRATADORES.get(canal),
     comSessao: (sessao, fn) => doCelular.run({ sessao }, fn),
     entrar: entrarPeloCelular,
@@ -1646,6 +1649,19 @@ async function ligarPainel() {
     },
     registrar: (...a) => console.log(...a),
   });
+  if (!lerConfig().painel?.firewallRecusado) liberarPainelNoFirewall().catch(() => {});
+}
+// A porta do painel liberada no firewall do Windows (painel.mjs): pedida uma vez, quando o painel liga. Recusada, o
+// Solar não pergunta de novo sozinho; Meu perfil mostra o aviso com o botão para pedir outra vez.
+let pedindoFirewall = null;
+function liberarPainelNoFirewall() {
+  pedindoFirewall ??= liberarNoFirewall(portaDoPainel())
+    .then((r) => {
+      if (r === 'recusada' || r === 'criada' || r === 'ja') salvarConfig({ painel: { ...lerConfig().painel, firewallRecusado: r === 'recusada' } });
+      return r;
+    })
+    .finally(() => (pedindoFirewall = null));
+  return pedindoFirewall;
 }
 async function desligarPainel() {
   const p = painel;
@@ -1655,7 +1671,7 @@ async function desligarPainel() {
 ipcMain.handle('painel:ler', async () => {
   const c = lerConfig();
   const pode = !rede.ehRede(c);
-  const ligado = pode && Boolean(c.painel?.ligado) && Boolean(painel);
+  const ligado = pode && c.painel?.ligado !== false && Boolean(painel);
   const lista = ligado ? enderecos(portaDoPainel()) : [];
   return {
     ok: true,
@@ -1665,17 +1681,22 @@ ipcMain.handle('painel:ler', async () => {
     enderecos: lista,
     qr: lista[0] ? await QRCode.toDataURL(lista[0], { margin: 1, width: 240 }) : '',
     celulares: Object.keys(c.celulares || {}).length,
+    semFirewall: ligado && Boolean(c.painel?.firewallRecusado), // o Windows ainda barra os celulares
   };
 });
 soAdmin('painel:ligar', async (_e, ligar) => {
   if (peloCelular()) throw new Error('Isso se faz no computador.');
   salvarConfig({ painel: { ...lerConfig().painel, ligado: Boolean(ligar) } });
-  if (ligar) await ligarPainel();
-  else {
+  if (!ligar) {
     await desligarPainel();
     salvarConfig({ celulares: {} }); // desligar tira todos os celulares: ligar de novo pede o login outra vez
+    return { ok: true, mensagem: 'Painel do celular desligado; os celulares saíram.' };
   }
-  return { ok: true, mensagem: ligar ? 'Painel do celular ligado.' : 'Painel do celular desligado; os celulares saíram.' };
+  salvarConfig({ painel: { ...lerConfig().painel, firewallRecusado: false } }); // pedido de quem clicou: pergunta de novo
+  await ligarPainel();
+  const firewall = await liberarPainelNoFirewall();
+  if (firewall === 'recusada') return { ok: true, mensagem: 'Painel do celular ligado, mas sem a permissão do Windows o celular pode não achar o Solar.' };
+  return { ok: true, mensagem: 'Painel do celular ligado.' };
 });
 
 ipcMain.handle('sessao:sair', () => {

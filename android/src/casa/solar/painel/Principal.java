@@ -362,12 +362,12 @@ public class Principal extends Activity {
                     public void pronto(Map<String, String> casas) {
                         procurar.setEnabled(true);
                         if (casas.isEmpty()) {
-                            avisar(situacao, "Nenhum Solar nesta rede. Confira se ele está aberto no computador e com o painel do celular ligado (Meu perfil).", true);
+                            avisar(situacao, "Nenhum Solar nesta rede. Confira se o Solar está aberto no computador da casa e se este aparelho está no Wi-Fi de casa.", true);
                             return;
                         }
                         avisar(situacao, casas.size() == 1 ? "Achei o Solar:" : "Achei estes:", false);
                         for (final Map.Entry<String, String> c : casas.entrySet()) {
-                            Button b = botaoDe((c.getValue().isEmpty() ? "Solar" : c.getValue()) + "  ·  " + c.getKey().replaceFirst("^http://", "").replaceFirst("/$", ""), false);
+                            Button b = botaoDe(c.getValue() + "  ·  " + c.getKey().replaceFirst("^http://", "").replaceFirst("/$", ""), false);
                             b.setOnClickListener(new View.OnClickListener() {
                                 @Override
                                 public void onClick(View v) {
@@ -380,6 +380,8 @@ public class Principal extends Activity {
                 });
             }
         });
+        // Procura sozinho ao abrir: quem usa não precisa saber o endereço.
+        procurar.performClick();
     }
 
     String[] modoEscolhido; // o modo marcado na tela de conexão
@@ -411,7 +413,8 @@ public class Principal extends Activity {
         }
     }
 
-    // O que o Solar responde em /api/casa ({ solar: true, casa: "nome" }), ou null se ali não há um Solar.
+    // O nome da casa que o Solar responde em /api/casa ({ solar: true, casa: "nome", dev }), com "(desenvolvimento)" no
+    // Solar do código, ou null se ali não há um Solar.
     static String casaEm(String base, int espera) {
         HttpURLConnection c = null;
         try {
@@ -424,7 +427,10 @@ public class Principal extends Activity {
             byte[] buf = new byte[1024];
             for (int n; (n = in.read(buf)) > 0 && b.size() < 4096; ) b.write(buf, 0, n);
             JSONObject j = new JSONObject(b.toString("UTF-8"));
-            return j.optBoolean("solar") ? j.optString("casa", "") : null;
+            if (!j.optBoolean("solar")) return null;
+            String nome = j.optString("casa", "");
+            if (nome.isEmpty()) nome = "Solar";
+            return j.optBoolean("dev") ? nome + " (desenvolvimento)" : nome;
         } catch (Exception e) {
             return null;
         } finally {
@@ -440,7 +446,7 @@ public class Principal extends Activity {
                 h.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (casa == null) avisar(situacao, "Não achei o Solar nesse endereço. Confira se ele está aberto e com o painel do celular ligado.", true);
+                        if (casa == null) avisar(situacao, "Não achei o Solar nesse endereço. Confira se ele está aberto no computador da casa e se este aparelho está no Wi-Fi de casa.", true);
                         else guardarEAbrir(base);
                     }
                 });
@@ -502,10 +508,19 @@ public class Principal extends Activity {
                 } catch (InterruptedException e) {
                     // segue com o que achou
                 }
+                // O Solar instalado primeiro; o do código (desenvolvimento) depois.
+                final Map<String, String> emOrdem = new LinkedHashMap<>();
+                for (int volta = 0; volta < 2; volta++) {
+                    synchronized (casas) {
+                        for (Map.Entry<String, String> c : casas.entrySet()) {
+                            if (c.getValue().endsWith(" (desenvolvimento)") == (volta == 1)) emOrdem.put(c.getKey(), c.getValue());
+                        }
+                    }
+                }
                 h.post(new Runnable() {
                     @Override
                     public void run() {
-                        achou.pronto(new LinkedHashMap<>(casas));
+                        achou.pronto(emOrdem);
                     }
                 });
             }

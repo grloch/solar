@@ -1011,8 +1011,8 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 :root[data-plataforma='celular'] { --barra: 0px; }
 :root[data-plataforma='celular'] .barra-titulo { display: none; }
 .celular-topo { display: none; }
-:root[data-plataforma='celular'] .console { flex-direction: column; height: 100dvh; overflow: clip; }
-:root[data-plataforma='celular'] .conteudo { overflow-x: clip; }
+:root[data-plataforma='celular'] .console { flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; overflow: clip; } /* vh e hidden: WebView antigo */
+:root[data-plataforma='celular'] .conteudo { overflow-x: hidden; overflow-x: clip; }
 :root[data-plataforma='celular'] .celular-topo { display: flex; flex: none; align-items: center; gap: 12px; height: 52px; padding: 0 12px; font-weight: 600; background: rgb(var(--tinta) / 0.04); }
 .celular-menu { display: grid; align-content: center; gap: 4px; width: 40px; height: 40px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; }
 .celular-menu span { display: block; height: 2px; border-radius: 1px; background: var(--texto); }

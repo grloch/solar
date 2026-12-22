@@ -6,3 +6,6 @@ dist/
 # Chave privada das licenças: nunca neste repositório (fica no solar-chaves, fora do git)
 *.key
 chave-privada*
+
+# App do Android: o que o scripts/android.mjs gera
+dist-android/

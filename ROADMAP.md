@@ -70,14 +70,31 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 
 ## Próximo (em ordem)
 
-1. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Feito também: Xiaomi e as outras da central pelo assistente genérico. Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), as que entram pela conta da marca e pedem uma credencial de aplicativo na central (Spotify, Google...)
-2. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, automações por blueprint, histórico e
+1. [ ] **App do Android** (pedido em 2026-12-21; tem que funcionar no Android 5, Lollipop): o painel do celular num app, como o
+   celular na parede do mordomo, em três partes
+   - [ ] O app (`android/`, Java sem dependências, gerado pelo `scripts/android.mjs` só com as ferramentas do SDK): conexão
+     (o endereço do Solar, digitado ou achado na rede pelo `/api/casa` do painel), dois modos (painel da casa: tela cheia,
+     sempre acesa e abrindo ao ligar; meu celular: como um app comum, para o celular pessoal, escolhidos na conexão e
+     trocáveis no menu), um botão que some sozinho e volta ao tocar (menu: recarregar, tela inicial do aparelho, trocar de casa), e voz do
+     Android para a página. As telas passam a ser geradas para o Chrome 87 (o WebView do Android 5 para
+     por volta do 95), com o que falta em `antigos.ts`. Falta: gerar e testar num aparelho, e o APK na Action
+   - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
+     escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
+     aparece e é falado no painel da casa (no celular pessoal, só aparece), e responder num fecha a pergunta no outro. No celular pessoal, em casa,
+     os avisos chegam também como notificação do Android, com os botões das perguntas, mesmo com o app fechado: um serviço
+     do app fica ligado ao Solar pela rede de casa (sem Google nem Firebase; o Android pede uma notificação fixa de
+     "conectado à casa"); fora de casa, segue o Telegram. A mesma conexão serve de presença: o celular do morador ligado ao Solar
+     pela rede de casa diz que ele chegou (mais firme que o ARP, que mente), e a queda dela por alguns minutos, que saiu; vai
+     pelo mesmo `solar_presenca` da varredura e soma com ela
+   - [ ] O avatar (o companion do mordomo, sem o que é da casa dele) e o botão do app trocando entre ele e a tela do Solar
+2. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Feito também: Xiaomi e as outras da central pelo assistente genérico. Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), as que entram pela conta da marca e pedem uma credencial de aplicativo na central (Spotify, Google...)
+3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)
-3. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
+4. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
    segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
    segredos em repouso
-4. [ ] **Acabamento**
+5. [ ] **Acabamento**
    - [ ] Impressora 3D, o que ficou do mordomo: o vídeo acelerado (timelapse) pelo Telegram durante a impressão
    - [ ] Robô aspirador, o que ficou do mordomo: o aviso quando ele pede uma peça ou um tanque, e os lembretes de limpar o robô (15 dias) e os tanques (7 dias) com "Feito"
    - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA

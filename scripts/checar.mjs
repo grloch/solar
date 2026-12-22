@@ -947,6 +947,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const p = pn.criarPainel({
     pasta,
     porta: 0,
+    casa: () => 'Casa de Teste',
     tratador: (c) => ({ 'casa:painel': async (e, x) => ({ ok: true, celular: e.celular, x, quem: vistos.at(-1) }), 'perfil:fundo': async () => ({ ok: true }) })[c],
     comSessao: (s, fn) => (vistos.push(s.moradorId), fn()),
     entrar: async (u, s) => {
@@ -958,6 +959,8 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     estado: (s) => ({ config: { sessao: s } }),
   });
   const porta = await p.pronto();
+  const quem = await (await fetch(`http://127.0.0.1:${porta}/api/casa`)).json();
+  ok(quem.solar === true && quem.casa === 'Casa de Teste' && Object.keys(quem).length === 2, 'painel: /api/casa diz só que é um Solar e o nome da casa (o app do Android acha assim)');
   const pedir = (canal, args = [], cookie = '') => fetch(`http://127.0.0.1:${porta}/api/chamar`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) }, body: JSON.stringify({ canal, args }) });
   const errada = await (await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'x' }])).json();
   const r = await pedir('sessao:entrar', [{ usuario: 'ana', senha: 'certa' }]);

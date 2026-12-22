@@ -1628,6 +1628,7 @@ async function ligarPainel() {
   painel = criarPainel({
     pasta: renderer('dist'),
     porta: portaDoPainel(),
+    casa: () => lerConfig().casa,
     tratador: (canal) => TRATADORES.get(canal),
     comSessao: (sessao, fn) => doCelular.run({ sessao }, fn),
     entrar: entrarPeloCelular,

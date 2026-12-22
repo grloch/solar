@@ -1,0 +1,706 @@
+package casa.solar.painel;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// O painel: na primeira vez, a tela de conexão (o endereço do Solar da casa, digitado ou achado na rede, e o modo);
+// depois, as telas do Solar (as mesmas do computador, servidas pelo src/main/painel.mjs). Dois modos: painel da casa
+// (um aparelho fixo: tela cheia, sempre acesa, abre ao ligar, o voltar não sai) e meu celular (o celular pessoal, como
+// um app comum). Um botão num canto, que some sozinho e volta a cada toque, abre o menu do app. A página fala com o app pela ponte
+// "SolarApp" (falar em voz alta, por exemplo).
+public class Principal extends Activity {
+    static final String PREFERENCIAS = "solar";
+    static final String PAINEL_DA_CASA = "painel";
+    static final String MEU_CELULAR = "pessoal";
+    static final int PORTA = 8133; // a do painel (PORTA_PADRAO, painel.mjs); o Solar do código usa a seguinte
+    static final int CHROME_MINIMO = 87; // o alvo das telas (vite.config.mjs)
+    static final int FUNDO = Color.parseColor("#121212");
+    static final int PAINEL = Color.parseColor("#262626");
+    static final int TEXTO = Color.parseColor("#ececec");
+    static final int APAGADO = Color.parseColor("#9a9a9a");
+    static final int SOL = Color.parseColor("#f5a524");
+    static final int ERRO = Color.parseColor("#f2555a");
+    static final long BOTAO_SOME_MS = 5000;
+
+    SharedPreferences preferencias;
+    FrameLayout raiz;
+    WebView web;
+    TextView cortina; // "Procurando o Solar da casa" enquanto a página não abre
+    ImageView botao;
+    TextToSpeech voz;
+    boolean vozPronta;
+    String endereco;
+    boolean falhou;
+    final Handler h = new Handler(Looper.getMainLooper());
+    // Classes com nome, e não anônimas no campo: o d8 quebra com classe anônima criada fora de um método.
+    class EsconderBotao implements Runnable {
+        @Override
+        public void run() {
+            if (botao != null) botao.animate().alpha(0f).setDuration(600).start();
+        }
+    }
+
+    class TentarDeNovo implements Runnable {
+        @Override
+        public void run() {
+            if (web != null && falhou) web.loadUrl(endereco);
+        }
+    }
+
+    final Runnable esconderBotao = new EsconderBotao();
+    final Runnable tentarDeNovo = new TentarDeNovo();
+
+    @Override
+    protected void onCreate(Bundle salvo) {
+        super.onCreate(salvo);
+        preferencias = getSharedPreferences(PREFERENCIAS, MODE_PRIVATE);
+        getWindow().setStatusBarColor(FUNDO);
+        getWindow().setNavigationBarColor(FUNDO);
+        getWindow().getDecorView().setBackgroundColor(FUNDO);
+        aplicarModo();
+        raiz = new FrameLayout(this);
+        raiz.setBackgroundColor(FUNDO);
+        setContentView(raiz);
+        voz = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override
+            public void onInit(int estado) {
+                if (estado != TextToSpeech.SUCCESS) return;
+                voz.setLanguage(new Locale("pt", "BR"));
+                vozPronta = true;
+            }
+        });
+        endereco = preferencias.getString("endereco", null);
+        if (endereco == null) mostrarConexao(null);
+        else abrirPainel();
+    }
+
+    boolean ehPainel() {
+        return PAINEL_DA_CASA.equals(preferencias.getString("modo", MEU_CELULAR));
+    }
+
+    // Painel da casa: tela cheia, sempre acesa e por cima da tela de bloqueio. Meu celular: nada disso.
+    static final int FLAGS_DO_PAINEL = WindowManager.LayoutParams.FLAG_FULLSCREEN
+            | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD;
+
+    void aplicarModo() {
+        if (ehPainel()) {
+            getWindow().addFlags(FLAGS_DO_PAINEL);
+            telaCheia();
+        } else {
+            getWindow().clearFlags(FLAGS_DO_PAINEL);
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean comFoco) {
+        super.onWindowFocusChanged(comFoco);
+        if (comFoco && ehPainel()) telaCheia();
+    }
+
+    void telaCheia() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush(); // o login do morador fica guardado
+    }
+
+    @Override
+    protected void onDestroy() {
+        h.removeCallbacksAndMessages(null);
+        if (voz != null) voz.shutdown();
+        if (web != null) web.destroy();
+        super.onDestroy();
+    }
+
+    // Qualquer toque traz o botão de volta por alguns segundos.
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) mostrarBotao();
+        return super.dispatchTouchEvent(e);
+    }
+
+    // No painel da casa, o voltar do Android não sai (a página não usa o histórico); no celular pessoal, sai do app.
+    @Override
+    public void onBackPressed() {
+        if (web == null || !ehPainel()) super.onBackPressed();
+    }
+
+    // ---------- Conexão ----------
+
+    int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    TextView texto(String t, float tamanho, int cor) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(tamanho);
+        v.setTextColor(cor);
+        v.setLineSpacing(0, 1.15f);
+        return v;
+    }
+
+    Button botaoDe(String t, boolean primario) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTextColor(primario ? Color.BLACK : TEXTO);
+        GradientDrawable forma = new GradientDrawable();
+        forma.setCornerRadius(dp(24));
+        forma.setColor(primario ? SOL : PAINEL);
+        b.setBackground(forma);
+        b.setPadding(dp(20), dp(10), dp(20), dp(10));
+        return b;
+    }
+
+    LinearLayout.LayoutParams emCima(int margem) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(margem);
+        return p;
+    }
+
+    // A versão do navegador do aparelho (o WebView): as telas precisam do Chrome 87 ou mais novo.
+    int versaoDoNavegador() {
+        try {
+            Matcher m = Pattern.compile("Chrome/(\\d+)").matcher(WebSettings.getDefaultUserAgent(this));
+            return m.find() ? Integer.parseInt(m.group(1)) : 0;
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    void mostrarConexao(String mensagem) {
+        if (web != null) {
+            web.destroy();
+            web = null;
+        }
+        botao = null;
+        cortina = null;
+        raiz.removeAllViews();
+        ScrollView rolar = new ScrollView(this);
+        rolar.setFillViewport(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(dp(28), dp(36), dp(28), dp(28));
+        rolar.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams centro = new FrameLayout.LayoutParams(Math.min(dp(460), getResources().getDisplayMetrics().widthPixels), ViewGroup.LayoutParams.MATCH_PARENT);
+        centro.gravity = Gravity.CENTER_HORIZONTAL;
+        raiz.addView(rolar, centro);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.icone);
+        col.addView(logo, new LinearLayout.LayoutParams(dp(72), dp(72)));
+        TextView titulo = texto("Conectar ao Solar da casa", 22, TEXTO);
+        titulo.setTypeface(Typeface.DEFAULT_BOLD);
+        titulo.setGravity(Gravity.CENTER);
+        col.addView(titulo, emCima(16));
+        TextView ajuda = texto("O endereço aparece no Solar do computador, em Meu perfil, no painel do celular. O Solar precisa estar aberto e este aparelho no Wi-Fi de casa.", 14, APAGADO);
+        ajuda.setGravity(Gravity.CENTER);
+        col.addView(ajuda, emCima(8));
+
+        int chrome = versaoDoNavegador();
+        if (chrome > 0 && chrome < CHROME_MINIMO) {
+            TextView velho = texto("O navegador deste aparelho (Android System WebView " + chrome + ") é antigo demais para as telas do Solar. Atualize o \"Android System WebView\" pela Play Store e abra o app de novo.", 14, ERRO);
+            col.addView(velho, emCima(16));
+        }
+
+        final EditText campo = new EditText(this);
+        campo.setHint("ex.: 192.168.1.20:8133");
+        campo.setHintTextColor(APAGADO);
+        campo.setTextColor(TEXTO);
+        campo.setSingleLine(true);
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        campo.setImeOptions(EditorInfo.IME_ACTION_GO);
+        String anterior = preferencias.getString("endereco", null);
+        if (anterior != null) campo.setText(anterior.replaceFirst("^http://", "").replaceFirst("/$", ""));
+        col.addView(campo, emCima(20));
+
+        TextView rotuloModo = texto("Como vai usar este aparelho?", 14, TEXTO);
+        col.addView(rotuloModo, emCima(20));
+        final Button meuCelular = botaoDe("Meu celular: como um app comum", false);
+        final Button painelDaCasa = botaoDe("Painel da casa: tela cheia e sempre acesa", false);
+        col.addView(meuCelular, emCima(8));
+        col.addView(painelDaCasa, emCima(8));
+        final String[] modo = {preferencias.getString("modo", MEU_CELULAR)};
+        final Runnable pintarModo = new Runnable() {
+            @Override
+            public void run() {
+                marcar(meuCelular, MEU_CELULAR.equals(modo[0]));
+                marcar(painelDaCasa, PAINEL_DA_CASA.equals(modo[0]));
+            }
+        };
+        meuCelular.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                modo[0] = MEU_CELULAR;
+                pintarModo.run();
+            }
+        });
+        painelDaCasa.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                modo[0] = PAINEL_DA_CASA;
+                pintarModo.run();
+            }
+        });
+        pintarModo.run();
+        modoEscolhido = modo;
+
+        final TextView situacao = texto(mensagem == null ? "" : mensagem, 14, mensagem == null ? APAGADO : ERRO);
+        col.addView(situacao, emCima(8));
+
+        Button conectar = botaoDe("Conectar", true);
+        col.addView(conectar, emCima(12));
+        final Button procurar = botaoDe("Procurar na rede", false);
+        col.addView(procurar, emCima(10));
+        final LinearLayout achados = new LinearLayout(this);
+        achados.setOrientation(LinearLayout.VERTICAL);
+        col.addView(achados, emCima(12));
+
+        final Runnable tentar = new Runnable() {
+            @Override
+            public void run() {
+                String e = normalizar(campo.getText().toString());
+                if (e == null) {
+                    avisar(situacao, "Digite o endereço que aparece no Solar do computador.", true);
+                    return;
+                }
+                avisar(situacao, "Conectando...", false);
+                conferir(e, situacao);
+            }
+        };
+        conectar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                tentar.run();
+            }
+        });
+        campo.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int acao, KeyEvent evento) {
+                tentar.run();
+                return true;
+            }
+        });
+        procurar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                procurar.setEnabled(false);
+                achados.removeAllViews();
+                avisar(situacao, "Procurando o Solar na rede de casa...", false);
+                procurarNaRede(new Achou() {
+                    @Override
+                    public void pronto(Map<String, String> casas) {
+                        procurar.setEnabled(true);
+                        if (casas.isEmpty()) {
+                            avisar(situacao, "Nenhum Solar nesta rede. Confira se ele está aberto no computador e com o painel do celular ligado (Meu perfil).", true);
+                            return;
+                        }
+                        avisar(situacao, casas.size() == 1 ? "Achei o Solar:" : "Achei estes:", false);
+                        for (final Map.Entry<String, String> c : casas.entrySet()) {
+                            Button b = botaoDe((c.getValue().isEmpty() ? "Solar" : c.getValue()) + "  ·  " + c.getKey().replaceFirst("^http://", "").replaceFirst("/$", ""), false);
+                            b.setOnClickListener(new View.OnClickListener() {
+                                @Override
+                                public void onClick(View v) {
+                                    guardarEAbrir(c.getKey());
+                                }
+                            });
+                            achados.addView(b, emCima(8));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    String[] modoEscolhido; // o modo marcado na tela de conexão
+
+    // O botão de opção: marcado fica com a borda do sol.
+    void marcar(Button b, boolean sim) {
+        GradientDrawable forma = (GradientDrawable) b.getBackground();
+        forma.setStroke(dp(2), sim ? SOL : PAINEL);
+        b.setTextColor(sim ? TEXTO : APAGADO);
+    }
+
+    void avisar(TextView v, String t, boolean erro) {
+        v.setText(t);
+        v.setTextColor(erro ? ERRO : APAGADO);
+    }
+
+    // "192.168.1.20" -> "http://192.168.1.20:8133/"; aceita com http://, com porta e com caminho.
+    static String normalizar(String bruto) {
+        String t = bruto.trim();
+        if (t.isEmpty()) return null;
+        if (!t.matches("(?i)^https?://.*")) t = "http://" + t;
+        try {
+            Uri u = Uri.parse(t);
+            if (u.getHost() == null || u.getHost().isEmpty()) return null;
+            int porta = u.getPort() > 0 ? u.getPort() : PORTA;
+            return u.getScheme().toLowerCase(Locale.ROOT) + "://" + u.getHost() + ":" + porta + "/";
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    // O que o Solar responde em /api/casa ({ solar: true, casa: "nome" }), ou null se ali não há um Solar.
+    static String casaEm(String base, int espera) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(base + "api/casa").openConnection();
+            c.setConnectTimeout(espera);
+            c.setReadTimeout(espera * 2);
+            if (c.getResponseCode() != 200) return null;
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1024];
+            for (int n; (n = in.read(buf)) > 0 && b.size() < 4096; ) b.write(buf, 0, n);
+            JSONObject j = new JSONObject(b.toString("UTF-8"));
+            return j.optBoolean("solar") ? j.optString("casa", "") : null;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    void conferir(final String base, final TextView situacao) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String casa = casaEm(base, 4000);
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (casa == null) avisar(situacao, "Não achei o Solar nesse endereço. Confira se ele está aberto e com o painel do celular ligado.", true);
+                        else guardarEAbrir(base);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    void guardarEAbrir(String base) {
+        endereco = base;
+        String modo = modoEscolhido != null ? modoEscolhido[0] : preferencias.getString("modo", MEU_CELULAR);
+        preferencias.edit().putString("endereco", base).putString("modo", modo).commit();
+        if (!PAINEL_DA_CASA.equals(modo) && ehTelaInicial()) trocarTelaInicial(); // a tela inicial é coisa do painel
+        aplicarModo();
+        abrirPainel();
+    }
+
+    interface Achou {
+        void pronto(Map<String, String> casas);
+    }
+
+    // Os endereços desta rede (a faixa /24 de cada placa do aparelho), um a um, nas portas do painel.
+    void procurarNaRede(final Achou achou) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final Map<String, String> casas = Collections.synchronizedMap(new LinkedHashMap<String, String>());
+                List<String> faixas = new ArrayList<>();
+                try {
+                    for (NetworkInterface placa : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                        if (!placa.isUp() || placa.isLoopback()) continue;
+                        for (InetAddress a : Collections.list(placa.getInetAddresses())) {
+                            if (!(a instanceof Inet4Address) || !a.isSiteLocalAddress()) continue;
+                            String ip = a.getHostAddress();
+                            String faixa = ip.substring(0, ip.lastIndexOf('.') + 1);
+                            if (!faixas.contains(faixa)) faixas.add(faixa);
+                        }
+                    }
+                } catch (Exception e) {
+                    // sem placas: nada a procurar
+                }
+                ExecutorService fila = Executors.newFixedThreadPool(48);
+                for (String faixa : faixas) {
+                    for (int i = 1; i < 255; i++) {
+                        for (int porta : new int[] {PORTA, PORTA + 1}) {
+                            final String base = "http://" + faixa + i + ":" + porta + "/";
+                            fila.execute(new Runnable() {
+                                @Override
+                                public void run() {
+                                    String casa = casaEm(base, 800);
+                                    if (casa != null) casas.put(base, casa);
+                                }
+                            });
+                        }
+                    }
+                }
+                fila.shutdown();
+                try {
+                    fila.awaitTermination(60, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    // segue com o que achou
+                }
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        achou.pronto(new LinkedHashMap<>(casas));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // ---------- Painel ----------
+
+    void abrirPainel() {
+        raiz.removeAllViews();
+        web = new WebView(this);
+        web.setBackgroundColor(FUNDO);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportMultipleWindows(false); // window.open cai no shouldOverrideUrlLoading
+        s.setUserAgentString(s.getUserAgentString() + " SolarApp/" + versaoDoApp());
+        CookieManager.getInstance().setAcceptCookie(true);
+        web.addJavascriptInterface(new Ponte(), "SolarApp");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                if (url.startsWith(endereco)) return false;
+                // Link de fora (Sympla, streaming, mapa...): abre no navegador do aparelho.
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (RuntimeException e) {
+                    // nenhum app abre esse link
+                }
+                return true;
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView v, int codigo, String descricao, String url) {
+                if (url != null && !url.startsWith(endereco)) return;
+                falhou = true;
+                mostrarCortina(true);
+                h.removeCallbacks(tentarDeNovo);
+                h.postDelayed(tentarDeNovo, 5000);
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icone) {
+                falhou = false;
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (!falhou) mostrarCortina(false);
+            }
+        });
+        raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        cortina = texto("Procurando o Solar da casa...\n\nO painel só funciona com o Solar aberto no computador da casa e com este aparelho no Wi-Fi de casa.", 16, TEXTO);
+        cortina.setGravity(Gravity.CENTER);
+        cortina.setBackgroundColor(FUNDO);
+        cortina.setPadding(dp(32), dp(32), dp(32), dp(32));
+        cortina.setVisibility(View.GONE);
+        raiz.addView(cortina, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        botao = new ImageView(this);
+        botao.setImageResource(R.drawable.icone);
+        botao.setContentDescription("Menu do Solar");
+        botao.setPadding(dp(8), dp(8), dp(8), dp(8));
+        GradientDrawable fundoBotao = new GradientDrawable();
+        fundoBotao.setShape(GradientDrawable.OVAL);
+        fundoBotao.setColor(Color.argb(200, 38, 38, 38));
+        botao.setBackground(fundoBotao);
+        botao.setElevation(dp(6));
+        FrameLayout.LayoutParams canto = new FrameLayout.LayoutParams(dp(48), dp(48));
+        canto.gravity = Gravity.BOTTOM | Gravity.END;
+        canto.setMargins(0, 0, dp(14), dp(14));
+        raiz.addView(botao, canto);
+        botao.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrirMenu(v);
+            }
+        });
+        mostrarBotao();
+
+        web.loadUrl(endereco);
+    }
+
+    void mostrarCortina(boolean sim) {
+        if (cortina != null) cortina.setVisibility(sim ? View.VISIBLE : View.GONE);
+    }
+
+    void mostrarBotao() {
+        if (botao == null) return;
+        botao.animate().cancel();
+        botao.setAlpha(1f);
+        h.removeCallbacks(esconderBotao);
+        h.postDelayed(esconderBotao, BOTAO_SOME_MS);
+    }
+
+    boolean ehTelaInicial() {
+        return getPackageManager().getComponentEnabledSetting(new ComponentName(this, getPackageName() + ".ComoInicio")) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+    }
+
+    void abrirMenu(View ancora) {
+        PopupMenu menu = new PopupMenu(this, ancora);
+        menu.getMenu().add(0, 1, 0, "Tela do Solar");
+        menu.getMenu().add(0, 2, 1, "Recarregar");
+        if (ehPainel()) menu.getMenu().add(0, 3, 2, ehTelaInicial() ? "Deixar de ser a tela inicial" : "Usar como tela inicial");
+        menu.getMenu().add(0, 5, 3, ehPainel() ? "Usar como meu celular" : "Usar como painel da casa");
+        menu.getMenu().add(0, 4, 4, "Trocar de casa");
+        menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                switch (item.getItemId()) {
+                    case 1:
+                        if (web != null && falhou) web.loadUrl(endereco);
+                        return true;
+                    case 2:
+                        if (web != null) web.loadUrl(endereco);
+                        return true;
+                    case 3:
+                        trocarTelaInicial();
+                        return true;
+                    case 4:
+                        mostrarConexao(null);
+                        return true;
+                    case 5:
+                        trocarModo();
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+        menu.show();
+        mostrarBotao();
+    }
+
+    void trocarModo() {
+        boolean painel = !ehPainel();
+        preferencias.edit().putString("modo", painel ? PAINEL_DA_CASA : MEU_CELULAR).commit();
+        if (!painel && ehTelaInicial()) trocarTelaInicial();
+        aplicarModo();
+        mostrarBotao();
+    }
+
+    // Tela inicial: o botão Home volta ao Solar e o aparelho abre nele ao ligar. O Android pergunta qual usar.
+    void trocarTelaInicial() {
+        boolean ligar = !ehTelaInicial();
+        getPackageManager().setComponentEnabledSetting(new ComponentName(this, getPackageName() + ".ComoInicio"),
+                ligar ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+        if (ligar) {
+            Intent inicio = new Intent(Intent.ACTION_MAIN);
+            inicio.addCategory(Intent.CATEGORY_HOME);
+            inicio.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(inicio); // o Android pergunta qual tela inicial usar
+            } catch (RuntimeException e) {
+                // sem escolha: fica para o próximo Home
+            }
+        }
+    }
+
+    String versaoDoApp() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "0";
+        }
+    }
+
+    // A ponte com a página: window.SolarApp.falar("texto"), parar(), versao().
+    class Ponte {
+        @JavascriptInterface
+        public void falar(String texto) {
+            if (!vozPronta || texto == null) return;
+            String t = texto.length() > 600 ? texto.substring(0, 600) : texto;
+            voz.speak(t, TextToSpeech.QUEUE_ADD, null, "solar" + System.nanoTime());
+        }
+
+        @JavascriptInterface
+        public void parar() {
+            if (vozPronta) voz.stop();
+        }
+
+        @JavascriptInterface
+        public String versao() {
+            return versaoDoApp();
+        }
+
+        // "painel" (o aparelho fixo da casa) ou "pessoal" (o celular de alguém).
+        @JavascriptInterface
+        public String modo() {
+            return ehPainel() ? PAINEL_DA_CASA : MEU_CELULAR;
+        }
+    }
+}

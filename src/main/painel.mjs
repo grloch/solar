@@ -6,6 +6,8 @@
 // Pedidos: POST /api/chamar { canal, args } chama o mesmo tratador do canal no main (só os da lista CANAIS_DO_CELULAR),
 // com a sessão do celular no lugar da do computador (o main lê quem é por sessaoAtual). Avisos: GET /api/eventos
 // (server-sent events), os mesmos que a janela recebe. A sessão é um cookie HttpOnly; o Solar guarda só o resumo dele.
+// GET /api/casa diz, sem login, que ali há um Solar e o nome da casa (como o anúncio da rede, rede.mjs): é por ele que
+// o app do Android (android/) acha o Solar na rede de casa.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +64,7 @@ export function enderecos(porta) {
   return r;
 }
 
-// Liga o servidor. o: { pasta (das telas), porta, tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
+// Liga o servidor. o: { pasta (das telas), porta, casa() -> nome da casa, tratador(canal) -> fn, comSessao(sessao, fn), entrar(usuario, senha) ->
 // sessao, lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
 export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
@@ -160,6 +162,7 @@ export function criarPainel(o) {
     const url = String(req.url || '/');
     if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
+    if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80) });
     if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
     res.writeHead(405);
     res.end();

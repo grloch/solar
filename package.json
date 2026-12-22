@@ -13,6 +13,7 @@
     "start": "electron .",
     "dev": "node scripts/dev.mjs",
     "check": "tsc && node scripts/checar.mjs",
+    "android": "node scripts/android.mjs",
     "dist": "npm run telas && electron-builder",
     "dist:dir": "npm run telas && electron-builder --dir"
   },

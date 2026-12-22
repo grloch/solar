@@ -49,13 +49,16 @@ import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -185,13 +188,66 @@ public class Principal extends Activity {
         CookieManager.getInstance().flush(); // o login do morador fica guardado
     }
 
-    // Os avisos com o app fechado (Vigia): o Android 13 em diante pede a permissão das notificações, uma vez.
+    // Os avisos com o app fechado (Vigia): o Android 13 em diante pede a permissão das notificações, uma vez. Depois
+    // dela (ou sem ela), o pedido de deixar o app ligado em segundo plano.
     void pedirNotificacoes() {
-        if (android.os.Build.VERSION.SDK_INT < 33 || ehPainel() || !preferencias.getBoolean("avisos", true)) return;
-        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
-        if (preferencias.getBoolean("pediuNotificacoes", false)) return;
+        if (ehPainel()) return;
+        if (android.os.Build.VERSION.SDK_INT < 33 || !preferencias.getBoolean("avisos", true)
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED
+                || preferencias.getBoolean("pediuNotificacoes", false)) {
+            pedirBateria(false);
+            return;
+        }
         preferencias.edit().putBoolean("pediuNotificacoes", true).commit();
         requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] resultados) {
+        if (pedido == 1) pedirBateria(false);
+    }
+
+    // O Android deixa mostrar as notificações do app (no 13 em diante, a pessoa pode ter recusado; em qualquer um, desligado
+    // nas configurações).
+    boolean notificacoesPermitidas() {
+        if (android.os.Build.VERSION.SDK_INT >= 24 && !Vigia.gerente(this).areNotificationsEnabled()) return false;
+        return android.os.Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // As configurações das notificações do app, para liberar o que a pessoa recusou.
+    void abrirNotificacoes() {
+        try {
+            Intent i = android.os.Build.VERSION.SDK_INT >= 26
+                    ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                    : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (RuntimeException e) {
+            Log.w("SolarApp", "sem as configurações das notificações: " + e.getMessage());
+        }
+    }
+
+    // Sem a economia de bateria em cima do app: com ela, o Android adia a reconexão quando o celular dorme e os avisos
+    // atrasam. Do 6 em diante. Pedido sozinho uma vez (sempre = pela opção do menu).
+    boolean bateriaLivre() {
+        if (android.os.Build.VERSION.SDK_INT < 23) return true;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    void pedirBateria(boolean sempre) {
+        if (android.os.Build.VERSION.SDK_INT < 23 || ehPainel() || bateriaLivre() || !Vigia.querido(preferencias)) return;
+        if (!sempre && preferencias.getBoolean("pediuBateria", false)) return;
+        preferencias.edit().putBoolean("pediuBateria", true).commit();
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (RuntimeException e2) {
+                Log.w("SolarApp", "sem o ajuste da bateria: " + e2.getMessage());
+            }
+        }
     }
 
     @Override
@@ -449,6 +505,11 @@ public class Principal extends Activity {
     // O nome da casa que o Solar responde em /api/casa ({ solar: true, casa: "nome", dev }), com "(desenvolvimento)" no
     // Solar do código, ou null se ali não há um Solar.
     static String casaEm(String base, int espera) {
+        return casaEm(base, espera, null);
+    }
+
+    // demorou[0] fica true quando o tempo acabou sem resposta (e não quando o endereço recusou ou não é um Solar).
+    static String casaEm(String base, int espera, boolean[] demorou) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(base + "api/casa").openConnection();
@@ -464,6 +525,9 @@ public class Principal extends Activity {
             String nome = j.optString("casa", "");
             if (nome.isEmpty()) nome = "Solar";
             return j.optBoolean("dev") ? nome + " (desenvolvimento)" : nome;
+        } catch (SocketTimeoutException e) {
+            if (demorou != null) demorou[0] = true;
+            return null;
         } catch (Exception e) {
             return null;
         } finally {
@@ -502,8 +566,13 @@ public class Principal extends Activity {
         void pronto(Map<String, String> casas);
     }
 
-    // Os endereços desta rede (a faixa /24 de cada placa do aparelho), um a um, nas portas do painel.
+    // Os endereços desta rede (a faixa /24 de cada placa do aparelho), um a um, nas portas do painel. Em duas voltas: na
+    // primeira, rápida, o aparelho ainda não conhece boa parte dos endereços (o ARP leva mais que a espera) e o computador
+    // da casa pode não responder a tempo; a segunda, com mais espera, repete o que estourou o tempo onde vale a pena (nada
+    // achado, o computador que respondeu na outra porta, ou o endereço guardado). Sem ela, a busca às vezes não achava um
+    // dos dois Solar (o instalado e o do código) que estão no mesmo computador.
     void procurarNaRede(final Achou achou) {
+        final String guardado = preferencias.getString("endereco", null);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -522,27 +591,50 @@ public class Principal extends Activity {
                 } catch (Exception e) {
                     // sem placas: nada a procurar
                 }
+                final List<String> lentos = Collections.synchronizedList(new ArrayList<String>());
+                final Set<String> responderam = Collections.synchronizedSet(new HashSet<String>());
                 ExecutorService fila = Executors.newFixedThreadPool(48);
                 for (String faixa : faixas) {
                     for (int i = 1; i < 255; i++) {
+                        final String host = faixa + i;
                         for (int porta : new int[] {PORTA, PORTA + 1}) {
-                            final String base = "http://" + faixa + i + ":" + porta + "/";
+                            final String base = "http://" + host + ":" + porta + "/";
                             fila.execute(new Runnable() {
                                 @Override
                                 public void run() {
-                                    String casa = casaEm(base, 800);
+                                    boolean[] demorou = {false};
+                                    String casa = casaEm(base, 800, demorou);
                                     if (casa != null) casas.put(base, casa);
+                                    if (demorou[0]) lentos.add(base);
+                                    else responderam.add(host);
                                 }
                             });
                         }
                     }
                 }
-                fila.shutdown();
-                try {
-                    fila.awaitTermination(60, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    // segue com o que achou
+                esperar(fila);
+                // A segunda volta.
+                final boolean nada = casas.isEmpty();
+                String hostGuardado = null;
+                if (guardado != null) {
+                    Matcher m = Pattern.compile("^https?://([^:/]+)").matcher(guardado);
+                    if (m.find()) hostGuardado = m.group(1);
                 }
+                ExecutorService outra = Executors.newFixedThreadPool(48);
+                synchronized (lentos) {
+                    for (final String base : lentos) {
+                        String host = base.replaceAll("^http://([^:/]+).*$", "$1");
+                        if (!nada && !responderam.contains(host) && !host.equals(hostGuardado)) continue;
+                        outra.execute(new Runnable() {
+                            @Override
+                            public void run() {
+                                String casa = casaEm(base, 2000);
+                                if (casa != null) casas.put(base, casa);
+                            }
+                        });
+                    }
+                }
+                esperar(outra);
                 // O Solar instalado primeiro; o do código (desenvolvimento) depois.
                 final Map<String, String> emOrdem = new LinkedHashMap<>();
                 for (int volta = 0; volta < 2; volta++) {
@@ -560,6 +652,15 @@ public class Principal extends Activity {
                 });
             }
         }).start();
+    }
+
+    static void esperar(ExecutorService fila) {
+        fila.shutdown();
+        try {
+            fila.awaitTermination(60, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            // segue com o que achou
+        }
     }
 
     // ---------- Painel ----------
@@ -779,7 +880,7 @@ public class Principal extends Activity {
             return ehTelaInicial();
         }
 
-        // "recarregar", "tela-inicial", "modo", "trocar-casa", "avisos" ou "presenca": as opções do menu do app.
+        // "recarregar", "tela-inicial", "modo", "trocar-casa", "avisos", "presenca" ou "bateria": as opções do menu do app.
         @JavascriptInterface
         public void acao(final String qual) {
             runOnUiThread(new AcaoDoMenu(String.valueOf(qual)));
@@ -809,6 +910,18 @@ public class Principal extends Activity {
         public boolean presenca() {
             return preferencias.getBoolean("presenca", true);
         }
+
+        // O Android deixa mostrar as notificações do app (false: recusadas ou desligadas nas configurações).
+        @JavascriptInterface
+        public boolean notificacoes() {
+            return notificacoesPermitidas();
+        }
+
+        // O app está livre da economia de bateria (os avisos não atrasam com o celular dormindo).
+        @JavascriptInterface
+        public boolean bateria() {
+            return bateriaLivre();
+        }
     }
 
     class NoMenu implements Runnable {
@@ -834,6 +947,11 @@ public class Principal extends Activity {
                 trocarModo();
             } else if (qual.equals("trocar-casa")) {
                 mostrarConexao(null);
+            } else if (qual.equals("bateria")) {
+                pedirBateria(true);
+            } else if (qual.equals("avisos") && preferencias.getBoolean("avisos", true) && !notificacoesPermitidas()) {
+                // Ligados, mas o Android bloqueia: a pessoa libera nas configurações (o Android não pergunta de novo).
+                abrirNotificacoes();
             } else if (qual.equals("avisos") || qual.equals("presenca")) {
                 boolean ligar = !preferencias.getBoolean(qual, true);
                 preferencias.edit().putBoolean(qual, ligar).commit();

@@ -147,7 +147,7 @@ export function montarRotina(r, estados, casaVazia) {
   if (se.de || se.ate) conditions.push({ condition: 'time', after: hora(se.de, 'Só das'), before: hora(se.ate, 'até') });
 
   const faz = [];
-  const actions = (Array.isArray(r.faz) ? r.faz : []).flatMap((f) => {
+  const actions = (Array.isArray(r.faz) ? r.faz : []).flatMap((f, n) => {
     if (f.tipo === 'quadro') {
       // Vários de uma vez (as três colunas): luzes com brilho, o resto só liga e desliga.
       const ids = (lista) =>
@@ -174,6 +174,31 @@ export function montarRotina(r, estados, casaVazia) {
       const minutos = numero(f.minutos, 1, 720, 'A espera vai de 1 a 720 minutos.');
       faz.push({ tipo: f.tipo, minutos });
       return { delay: { minutes: minutos } };
+    }
+    // Perguntar antes de seguir: Sim e Não nos celulares e no Telegram de quem responde (vale a primeira resposta); os
+    // passos de depois só acontecem com o Sim. Sem resposta no tempo, a rotina para ali.
+    if (f.tipo === 'perguntar') {
+      const t = texto(f.texto, 500);
+      exigir(t, 'Escreva a pergunta.');
+      semModelo(t, 'A pergunta');
+      const para = [...new Set(Array.isArray(f.para) ? f.para : [])].map((id) => {
+        exigir(/^(person\.|group\.solar_)/.test(aparelho(id, 'Perguntar').entity_id), 'Escolha moradores ou perfis em "Perguntar".');
+        return id;
+      });
+      exigir(!Array.isArray(f.para) || para.length, 'Escolha quem responde a pergunta.');
+      const minutos = numero(f.minutos ?? 30, 1, 720, 'A espera pela resposta vai de 1 a 720 minutos.');
+      faz.push({ tipo: f.tipo, texto: t, ...(Array.isArray(f.para) ? { para } : {}), minutos });
+      const resposta = `solar_resposta_${n}`;
+      return [
+        {
+          action: 'script.solar_perguntar',
+          // O id da pergunta sai do da rotina: a mesma rotina de novo troca a pergunta aberta, em vez de somar outra.
+          data: { id: `{{ this.attributes.id | default('rotina') }}_${n}`, mensagem: t, para: para.length ? para : 'admins', minutos, opcoes: [{ rotulo: 'Sim', valor: 'sim' }, { rotulo: 'Não', valor: 'nao' }] },
+          response_variable: resposta,
+          continue_on_error: true,
+        },
+        { condition: 'template', value_template: `{{ (${resposta} | default({})).resposta | default('') == 'sim' }}` },
+      ];
     }
     if (f.tipo === 'avisar') {
       const t = texto(f.texto, 500);

@@ -332,6 +332,14 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const avisoPara = (para) => montar({ faz: [{ tipo: 'avisar', texto: 'Oi', ...(para ? { para } : {}) }] }).actions[0].data.para;
   ok(avisoPara() === 'admins' && avisoPara(['person.ana', 'group.solar_perfil_morador']).join() === 'person.ana,group.solar_perfil_morador', 'avisos: rotina da tela manda para quem foi escolhido (antiga: os administradores)');
   ok(recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: [] }] }) && recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: ['light.sala'] }] }) && recusaRotina({ faz: [{ tipo: 'avisar', texto: 'Oi', para: ['group.familia'] }] }), 'avisos: sem ninguém, ou com algo que não é morador nem perfil, é recusada');
+  // Perguntar antes de seguir: a pergunta com Sim e Não, e os passos de depois só com o Sim.
+  const pergunta = montar({ faz: [{ tipo: 'perguntar', texto: 'Trancar a porta?', para: ['person.ana'], minutos: 15 }, { tipo: 'avisar', texto: 'Trancada' }] });
+  const [perg, cond, depois] = pergunta.actions;
+  ok(perg.action === 'script.solar_perguntar' && perg.data.para.join() === 'person.ana' && perg.data.minutos === 15 && perg.data.opcoes.map((o) => o.valor).join() === 'sim,nao' && perg.data.id.includes('this.attributes.id') && perg.continue_on_error
+    && cond.condition === 'template' && cond.value_template.includes(perg.response_variable) && cond.value_template.includes("== 'sim'") && depois.action === 'script.solar_avisar'
+    && pergunta.variables.solar_rotina.faz[0].minutos === 15, 'rotinas: perguntar antes de seguir só continua com o Sim');
+  ok(montar({ faz: [{ tipo: 'perguntar', texto: 'Oi?' }] }).actions[0].data.para === 'admins' && montar({ faz: [{ tipo: 'perguntar', texto: 'Oi?' }] }).actions[0].data.minutos === 30
+    && recusaRotina({ faz: [{ tipo: 'perguntar', texto: '' }] }) && recusaRotina({ faz: [{ tipo: 'perguntar', texto: '{{ x }}?' }] }) && recusaRotina({ faz: [{ tipo: 'perguntar', texto: 'Oi?', para: [] }] }) && recusaRotina({ faz: [{ tipo: 'perguntar', texto: 'Oi?', minutos: 0 }] }), 'rotinas: a pergunta sem quem responde vai aos administradores, e a incompleta é recusada');
   const bp = fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', 'banheiro_sem_uso.yaml'), 'utf8');
   const blueprints = fs.readdirSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar')).map((a) => fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', a), 'utf8'));
   ok(bp.includes('default: [group.solar_perfil_admin]') && blueprints.filter((t) => t.includes('solar_avisar')).every((t) => /\n    avisar:\n/.test(t) && !/para: admins/.test(t)), 'avisos: toda rotina do pacote que avisa deixa escolher quem recebe');
@@ -940,7 +948,9 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(pn.resumoDoCodigo(codigoDoPainel.toLowerCase().replace('-', ' ')) === pn.resumoDoCodigo(codigoDoPainel) && pn.resumoDoCodigo('AAAA-AAAA') !== pn.resumoDoCodigo('AAAA-AAAB'), 'painel da casa: o código vale digitado em minúsculas e sem o traço');
   let guardadas = {};
   const vistos = [];
+  const conexoes = [];
   const p = pn.criarPainel({
+    conexaoDoApp: (s, c, aberta) => conexoes.push([s.moradorId, aberta]),
     pasta,
     porta: 0,
     casa: () => 'Casa de Teste',
@@ -1000,6 +1010,14 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const pedaco = new TextDecoder().decode((await leitor.read()).value);
   ok(pedaco.includes('event: casa:item') && pedaco.includes('light.x') && !pedaco.includes('instalar'), 'painel: os avisos da casa chegam ao celular, os outros não');
   ctl.abort();
+  // O app do celular pessoal com a presença: a conexão aberta conta o morador em casa (o Solar marca o tempo).
+  const ctl2 = new AbortController();
+  const ev2 = await fetch(`http://127.0.0.1:${porta}/api/eventos?presenca=1`, { headers: { Cookie: cookie }, signal: ctl2.signal });
+  await ev2.body.getReader().read();
+  const abriu = conexoes.map((x) => x.join()).join(';');
+  ctl2.abort();
+  await new Promise((r) => setTimeout(r, 150));
+  ok(abriu === 'm1,true' && conexoes.map((x) => x.join()).join(';') === 'm1,true;m1,false', 'painel: a conexão do app com a presença avisa quando abre e quando fecha (a dos avisos, sem ela, não)');
   p.esquecer((s) => s.moradorId === 'm1');
   ok((await pedir('casa:painel', [], cookie)).status === 401, 'painel: morador removido, o celular dele sai');
   await (await pedir('sessao:sair', [], cookie)).text();

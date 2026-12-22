@@ -16,6 +16,8 @@ declare global {
       sessao?: (entrou: boolean) => void;
       avisos?: () => boolean;
       presenca?: () => boolean;
+      notificacoes?: () => boolean;
+      bateria?: () => boolean;
     };
   }
 }
@@ -36,7 +38,7 @@ export function useMenuNoApp() {
 // Saiu: o app para de ouvir os avisos.
 export const saiuNoApp = () => app()?.sessao?.(false);
 
-export interface AcaoDoApp { id: string; nome: string; icone: 'recarregar' | 'casa' | 'celular' | 'trocar' | 'sino' | 'pessoa'; fazer: () => void }
+export interface AcaoDoApp { id: string; nome: string; icone: 'recarregar' | 'casa' | 'celular' | 'trocar' | 'sino' | 'pessoa' | 'bateria'; fazer: () => void }
 
 // As ações do app, para o menu grande (MenuGrande.tsx). Sem o app novo, nenhuma.
 export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
@@ -47,18 +49,26 @@ export function useAcoesDoApp(fechar: () => void): AcaoDoApp[] {
   const inicio = Boolean(a.telaInicial?.());
   const fazer = (qual: string) => () => {
     fechar();
+    // Lido antes: o app troca a opção um instante depois (na linha da tela dele).
+    const contava = qual === 'presenca' && Boolean(a.presenca?.());
     a.acao?.(qual);
-    // Deixou de contar a presença pelo app: o Solar tira o rastreador (ligar de novo volta no próximo sinal).
-    if (qual === 'presenca' && !a.presenca?.()) void chamar('presenca:app', false).catch(() => {});
+    // Deixou de contar a presença pelo app: o Solar tira o rastreador (ligar de novo volta na próxima conexão).
+    if (contava) void chamar('presenca:app', false).catch(() => {});
     setTimeout(() => reler((n) => n + 1), 600); // o modo e a tela inicial mudaram
   };
+  const avisos = typeof a.avisos === 'function' && a.avisos();
+  const bloqueados = avisos && typeof a.notificacoes === 'function' && !a.notificacoes();
+  const nomeDosAvisos = bloqueados ? 'Avisos com o app fechado: o Android bloqueou (tocar para liberar)' : avisos ? 'Avisos com o app fechado: ligados' : 'Avisos com o app fechado: desligados';
+  // A economia de bateria do Android atrasa os avisos com o celular dormindo: a opção some quando o app está livre dela.
+  const bateria = typeof a.bateria === 'function' && !a.bateria() && (avisos || Boolean(a.presenca?.()));
   return [
     { id: 'recarregar', nome: 'Recarregar', icone: 'recarregar', fazer: fazer('recarregar') },
     ...(painel ? [{ id: 'tela-inicial', nome: inicio ? 'Deixar de ser a tela inicial' : 'Usar como tela inicial', icone: 'casa' as const, fazer: fazer('tela-inicial') }] : []),
     // No celular pessoal: os avisos como notificação com o app fechado e a presença pela conexão com o Solar.
     ...(!painel && typeof a.avisos === 'function' ? [
-      { id: 'avisos', nome: a.avisos() ? 'Avisos com o app fechado: ligados' : 'Avisos com o app fechado: desligados', icone: 'sino' as const, fazer: fazer('avisos') },
+      { id: 'avisos', nome: nomeDosAvisos, icone: 'sino' as const, fazer: fazer('avisos') },
       { id: 'presenca', nome: a.presenca?.() ? 'Contar que estou em casa: ligado' : 'Contar que estou em casa: desligado', icone: 'pessoa' as const, fazer: fazer('presenca') },
+      ...(bateria ? [{ id: 'bateria', nome: 'Deixar o app ligado com o celular dormindo', icone: 'bateria' as const, fazer: fazer('bateria') }] : []),
     ] : []),
     { id: 'modo', nome: painel ? 'Usar como meu celular' : 'Usar como painel da casa', icone: 'celular', fazer: fazer('modo') },
     { id: 'trocar-casa', nome: 'Trocar de casa', icone: 'trocar', fazer: fazer('trocar-casa') },

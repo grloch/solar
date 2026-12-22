@@ -8,7 +8,7 @@ import {
 import { BarraBrilho, BarraHora, BarraMinutos, ChaveDupla, Escolha, Janela, OpcoesAparelho, Quadro, Seletor, Sumiu, porQueMinimo } from './pecas';
 
 const MOMENTOS = [['horario', 'Num horário'], ['anoitecer', 'No pôr do sol'], ['amanhecer', 'No nascer do sol'], ['aparelho', 'Um aparelho muda'], ['presenca', 'Alguém chega ou sai']];
-const FAZERES = [['aparelho', 'Comandar um aparelho'], ['quadro', 'Apagar e acender vários'], ['avisar', 'Avisar'], ['esperar', 'Esperar']];
+const FAZERES = [['aparelho', 'Comandar um aparelho'], ['quadro', 'Apagar e acender vários'], ['avisar', 'Avisar'], ['perguntar', 'Perguntar antes de seguir'], ['esperar', 'Esperar']];
 const DIAS_SEMANA = [['mon', 'Seg'], ['tue', 'Ter'], ['wed', 'Qua'], ['thu', 'Qui'], ['fri', 'Sex'], ['sat', 'Sáb'], ['sun', 'Dom']];
 const Opcoes = ({ lista }: { lista: string[][] }) => lista.map(([id, nome]) => <option key={id} value={id}>{nome}</option>);
 
@@ -122,6 +122,19 @@ export default function MinhaRotina({ casa, rotina: r, aberta, mudar, apagar }: 
         </div>
       );
     }
+    if (f.tipo === 'perguntar')
+      return (
+        <div key={n} className="passo-rotina coluna">
+          <div className="passo-topo">{tipo}{fim}</div>
+          <input type="text" maxLength={500} data-m={`${m}.texto`} placeholder="Pergunta (ex.: A porta ficou destrancada. Trancar?)" aria-label="Pergunta" value={f.texto || ''} onChange={(e) => por(`${m}.texto`)(e.target.value)} />
+          <div className="passo-quem-recebe" data-m={`${m}.para`}>
+            <h5>Quem responde</h5>
+            <Escolha ops={casa.opcoes.filter((o) => ehPessoa(o) || (o.perfil && (!o.fora || (f.para || []).includes(o.id))))} marcados={f.para ?? [GRUPO_ADMIN]} grupoTodos={casa.grupoTodos} mudar={por(`${m}.para`)} />
+          </div>
+          <label className="passo-topo">Esperar a resposta por <input type="number" min={1} max={720} data-m={`${m}.minutos`} aria-label="Minutos esperando a resposta" value={f.minutos ?? 30} onChange={(e) => por(`${m}.minutos`)(e.target.value)} /> minutos</label>
+          <p className="sub">Sim e Não chegam nos celulares e no Telegram; vale a primeira resposta. Os passos de baixo só acontecem com o Sim. Sem resposta, a rotina para aqui.</p>
+        </div>
+      );
     const todas = f.id === casa.todasAsLuzes;
     const acoes = todas ? LUZ_LIGA : opcaoDe(casa, f.id)?.acoes;
     const temLuz = casa.opcoes.some((o) => ehLuz(o.id) && !o.fora);

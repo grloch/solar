@@ -9,8 +9,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.util.Log;
 import android.webkit.CookieManager;
 
@@ -24,30 +29,31 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 // O celular pessoal ligado ao Solar da casa com o app fechado: um serviço do app (o Android pede a notificação fixa
 // "conectado à casa") ouve os avisos do Solar pela rede de casa (/api/eventos, com o login guardado no aparelho) e
 // mostra cada aviso e cada pergunta como notificação, com os botões da pergunta. Sem Google nem Firebase: fora de
-// casa, ele só espera a rede de casa voltar, e os avisos seguem pelo Telegram. A cada minuto conectado, conta ao Solar
-// que o morador está em casa (presença pela conexão, que soma com a varredura da rede). Só no modo "meu celular": no
-// painel da casa, a tela já fica aberta.
+// casa, ele só espera a rede de casa voltar (o Android avisa quando uma rede chega), e os avisos seguem pelo Telegram.
+// Com "Contar que estou em casa", a conexão vai com ?presenca=1 e o Solar conta o morador em casa enquanto ela está
+// aberta: quem marca o tempo é o Solar, porque o relógio do app para quando o Android dorme (Doze), e o que chega pela
+// conexão acorda o celular. Só no modo "meu celular": no painel da casa, a tela já fica aberta.
 public class Vigia extends Service {
     static final String TAG = "SolarApp";
     static final String CANAL_FIXO = "solar-conexao";
     static final String CANAL_AVISOS = "solar-avisos";
     static final int ID_FIXA = 1;
-    static final long SINAL_MS = 60000;
     // A tela do app está à vista: os avisos aparecem na página, sem notificação.
     static volatile boolean telaAberta;
 
     volatile boolean vivo;
     volatile boolean conectado;
     volatile HttpURLConnection atual;
+    volatile boolean presencaNaConexao;
+    volatile boolean ja; // pediram para conectar agora (mesmo que o laço ainda não esteja esperando)
+    final Object trava = new Object();
     Thread laco;
-    ScheduledExecutorService sinais;
+    ConnectivityManager.NetworkCallback redes;
+    PowerManager.WakeLock acordado;
 
     // ---------- Quando ligar ----------
 
@@ -101,10 +107,18 @@ public class Vigia extends Service {
         }
         if (laco == null) {
             vivo = true;
+            acordado = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "solar:vigia");
+            acordado.setReferenceCounted(false);
+            ouvirRedes();
             laco = new Thread(new Laco(), "solar-vigia");
             laco.start();
-            sinais = Executors.newSingleThreadScheduledExecutor();
-            sinais.scheduleWithFixedDelay(new Sinal(), 5, SINAL_MS / 1000, TimeUnit.SECONDS);
+        } else if (presencaNaConexao != preferencias(this).getBoolean("presenca", true)) {
+            // Ligou ou desligou "Contar que estou em casa": a conexão recomeça com (ou sem) o ?presenca=1.
+            HttpURLConnection c = atual;
+            if (c != null) c.disconnect();
+            acordar();
+        } else {
+            acordar();
         }
         return START_STICKY;
     }
@@ -115,8 +129,51 @@ public class Vigia extends Service {
         HttpURLConnection c = atual;
         if (c != null) c.disconnect();
         if (laco != null) laco.interrupt();
-        if (sinais != null) sinais.shutdownNow();
+        if (redes != null) {
+            try {
+                ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(redes);
+            } catch (RuntimeException e) {
+                // já tinha saído
+            }
+        }
+        if (acordado != null && acordado.isHeld()) acordado.release();
         super.onDestroy();
+    }
+
+    // Segura o celular acordado por alguns segundos (conectar, mostrar um aviso): o resto do tempo ele dorme à vontade.
+    void ficarAcordado(long ms) {
+        try {
+            if (acordado != null) acordado.acquire(ms);
+        } catch (RuntimeException e) {
+            // sem a permissão: segue sem
+        }
+    }
+
+    // Tenta conectar agora, sem esperar o fim da espera entre tentativas.
+    void acordar() {
+        ficarAcordado(15000);
+        synchronized (trava) {
+            ja = true;
+            trava.notifyAll();
+        }
+    }
+
+    // Uma rede chegou (o Wi-Fi de casa voltou): conecta na hora.
+    void ouvirRedes() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            redes = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network rede) {
+                    if (!conectado) acordar();
+                }
+            };
+            NetworkRequest pedido = new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build();
+            cm.registerNetworkCallback(pedido, redes);
+        } catch (RuntimeException e) {
+            redes = null;
+            Log.w(TAG, "vigia: sem o aviso das redes: " + e.getMessage());
+        }
     }
 
     // ---------- A conexão com o Solar ----------
@@ -149,7 +206,11 @@ public class Vigia extends Service {
                 }
                 espera = codigo == 200 ? 5000 : Math.min(espera * 2, 60000);
                 try {
-                    Thread.sleep(espera);
+                    synchronized (trava) {
+                        if (!ja) trava.wait(espera);
+                        if (ja) espera = 5000; // acordado: a próxima espera recomeça curta
+                        ja = false;
+                    }
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -163,8 +224,10 @@ public class Vigia extends Service {
         String c = base == null ? null : cookie(base);
         if (base == null || c == null) return 401;
         HttpURLConnection con = null;
+        boolean presenca = preferencias(this).getBoolean("presenca", true);
+        presencaNaConexao = presenca;
         try {
-            con = (HttpURLConnection) new URL(base + "api/eventos").openConnection();
+            con = (HttpURLConnection) new URL(base + (presenca ? "api/eventos?presenca=1" : "api/eventos")).openConnection();
             con.setConnectTimeout(8000);
             con.setReadTimeout(70000); // o Solar manda um sinal a cada 25 s
             con.setRequestProperty("Cookie", c);
@@ -202,6 +265,7 @@ public class Vigia extends Service {
     }
 
     void tratar(String evento, String dados) {
+        ficarAcordado(5000);
         try {
             JSONObject d = new JSONObject(dados);
             if (evento.equals("aviso:novo")) {
@@ -211,17 +275,6 @@ public class Vigia extends Service {
             }
         } catch (Exception e) {
             Log.w(TAG, "vigia: aviso que não deu para ler: " + e.getMessage());
-        }
-    }
-
-    // A cada minuto conectado: "estou em casa" (o Solar avisa a central, como a varredura da rede).
-    class Sinal implements Runnable {
-        @Override
-        public void run() {
-            if (!conectado || !preferencias(Vigia.this).getBoolean("presenca", true)) return;
-            String base = endereco();
-            if (base == null) return;
-            chamar(base, "presenca:sinal", new JSONArray());
         }
     }
 

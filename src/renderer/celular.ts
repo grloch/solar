@@ -110,4 +110,43 @@ if (!('solar' in window)) {
     },
   });
   document.documentElement.dataset.plataforma = 'celular';
+  recarregarSozinho();
+}
+
+// O celular fica dias com a página aberta: quando o Solar atualiza, as telas novas chegam sozinhas (como no mordomo). A
+// cada minuto, confere os scripts do index.html servido com os desta página (o Vite dá nomes novos a cada versão); mudou,
+// recarrega. O painel da casa também recarrega uma vez por dia, às 4h (o WebView acumula memória). Nunca com alguém
+// usando (1 min sem toque nem tecla, sem campo em edição nem janela aberta) e nunca com o Solar fora do ar (a página
+// nova não viria; a cortina já cuida disso).
+function recarregarSozinho() {
+  const MINUTO = 60e3;
+  const abertaEm = Date.now();
+  let mexeu = Date.now();
+  for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) document.addEventListener(e, () => (mexeu = Date.now()), { capture: true, passive: true });
+  const scripts = (fonte: string) => (fonte.match(/<script\b[^>]*\ssrc="[^"]+"/g) || []).map((s) => s.replace(/^.*\ssrc="/, '').replace(/"$/, '')).join(' ');
+  const desta = Array.from(document.querySelectorAll('script[src]')).map((s) => s.getAttribute('src') || '').join(' ');
+  const painel = () => {
+    try {
+      return (window as { SolarApp?: { modo?: () => string } }).SolarApp?.modo?.() === 'painel';
+    } catch {
+      return false;
+    }
+  };
+  const ocupado = () => {
+    const a = document.activeElement;
+    return Date.now() - mexeu < MINUTO || Boolean(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || Boolean(document.querySelector('dialog[open]'));
+  };
+  setInterval(async () => {
+    if (ocupado()) return;
+    let servida = '';
+    try {
+      const r = await fetch('./index.html', { cache: 'no-store' });
+      if (!r.ok) return;
+      servida = scripts(await r.text());
+    } catch {
+      return; // Solar fora do ar: tenta no próximo minuto
+    }
+    const d = new Date();
+    if ((servida && servida !== desta) || (painel() && d.getHours() === 4 && Date.now() - abertaEm > 60 * MINUTO)) location.reload();
+  }, MINUTO);
 }

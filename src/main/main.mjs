@@ -1842,11 +1842,49 @@ ipcMain.handle('avisos:responder', async (_e, id, valor) => {
 });
 
 // ---------- Presença pelo app do Android ----------
-// O app, no celular pessoal (o Vigia), manda um sinal a cada minuto enquanto está ligado ao Solar pela rede de casa:
-// o morador está em casa. Vai pelo mesmo evento da varredura da rede (solar_presenca), e soma com ela: sem sinal
-// por 10 minutos, a central dá "fora". Na primeira vez, o morador ganha o rastreador (presencaApp, como o do MAC).
+// O app, no celular pessoal (o Vigia), fica ligado ao Solar pela rede de casa (a conexão dos avisos, com ?presenca=1):
+// enquanto ela está aberta, o morador está em casa, e o Solar repassa um sinal a cada minuto. Quem conta é o Solar, e não
+// o relógio do celular, que para quando o Android dorme (Doze); o celular que sai da rede derruba a conexão em um ou dois
+// minutos (o Windows desiste dela). Vai pelo mesmo evento da varredura da rede (solar_presenca), e soma com ela: sem sinal
+// por 10 minutos, a central dá "fora". Na primeira vez, o morador ganha o rastreador (presencaApp, como o do MAC). O
+// canal presenca:sinal fica para o app antigo, que mandava o sinal ele mesmo.
 const PRESENCA_DO_APP_S = 600;
 const sinaisDoApp = new Map(); // morador -> último sinal repassado
+const conexoesDoApp = new Map(); // morador -> as conexões de app abertas com a presença ligada (Set)
+let relogioDoApp = null;
+async function sinalDoApp(m) {
+  if (Date.now() - (sinaisDoApp.get(m.id) || 0) < 45e3) return;
+  sinaisDoApp.set(m.id, Date.now());
+  if (!m.presencaApp) await presencaPeloApp(m, true);
+  await central.dispararEvento('solar_presenca', { quem: m.pessoa, segundos: PRESENCA_DO_APP_S });
+}
+async function moradorDaPresenca(id) {
+  if (!id || rede.ehRede(lerConfig())) return null;
+  await contexto();
+  const m = moradoresCache.find((x) => x.id === id);
+  return m && /^[a-z0-9_]+$/.test(m.pessoa || '') ? m : null;
+}
+function sinaisDasConexoes() {
+  for (const id of conexoesDoApp.keys()) {
+    void moradorDaPresenca(id).then((m) => m && sinalDoApp(m)).catch((e) => console.log('presença pelo app:', e.message));
+  }
+}
+// O painel avisa quando a conexão de um app abre (aberta) ou fecha.
+function conexaoDoApp(sessao, conexao, aberta) {
+  const id = sessao?.moradorId;
+  if (!id) return;
+  const lista = conexoesDoApp.get(id) || new Set();
+  if (aberta) lista.add(conexao);
+  else lista.delete(conexao);
+  if (lista.size) conexoesDoApp.set(id, lista);
+  else if (conexoesDoApp.get(id) === lista) conexoesDoApp.delete(id);
+  if (aberta) void moradorDaPresenca(id).then((m) => m && sinalDoApp(m)).catch((e) => console.log('presença pelo app:', e.message));
+  if (conexoesDoApp.size && !relogioDoApp) relogioDoApp = setInterval(sinaisDasConexoes, 60e3);
+  if (!conexoesDoApp.size && relogioDoApp) {
+    clearInterval(relogioDoApp);
+    relogioDoApp = null;
+  }
+}
 async function presencaPeloApp(m, ligar) {
   const c = lerConfig();
   if (Boolean(m.presencaApp) === ligar) return;
@@ -1860,19 +1898,13 @@ async function presencaPeloApp(m, ligar) {
 }
 async function moradorDoApp() {
   const s = sessaoAtual();
-  if (!peloCelular() || !s?.moradorId || rede.ehRede(lerConfig())) return null;
-  await contexto();
-  const m = moradoresCache.find((x) => x.id === s.moradorId);
-  return m && /^[a-z0-9_]+$/.test(m.pessoa || '') ? m : null;
+  return peloCelular() ? moradorDaPresenca(s?.moradorId) : null;
 }
 ipcMain.handle('presenca:sinal', async () => {
   try {
     const m = await moradorDoApp();
     if (!m) return { ok: false };
-    if (Date.now() - (sinaisDoApp.get(m.id) || 0) < 45e3) return { ok: true };
-    sinaisDoApp.set(m.id, Date.now());
-    if (!m.presencaApp) await presencaPeloApp(m, true);
-    await central.dispararEvento('solar_presenca', { quem: m.pessoa, segundos: PRESENCA_DO_APP_S });
+    await sinalDoApp(m);
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e.message };
@@ -1884,6 +1916,7 @@ ipcMain.handle('presenca:app', async (_e, ligar) => {
     const m = await moradorDoApp();
     if (!m) return { ok: false };
     sinaisDoApp.delete(m.id);
+    if (!ligar) conexoesDoApp.delete(m.id); // a conexão aberta sem a presença: o app reconecta sem o ?presenca=1
     await presencaPeloApp(m, Boolean(ligar));
     return { ok: true };
   } catch (e) {
@@ -1965,6 +1998,7 @@ async function ligarPainel() {
       };
     },
     registrar: (...a) => console.log(...a),
+    conexaoDoApp,
   });
   if (!lerConfig().painel?.firewallRecusado) liberarPainelNoFirewall().catch(() => {});
 }
@@ -1983,6 +2017,7 @@ function liberarPainelNoFirewall() {
 async function desligarPainel() {
   const p = painel;
   painel = null;
+  conexoesDoApp.clear();
   await p?.fechar();
 }
 // O APK do app do Android desta versão: o que a Action anexou ao release (guardado na pasta do Solar) ou, no

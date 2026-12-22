@@ -120,7 +120,9 @@
       com os botões das perguntas, mesmo com o app fechado, enquanto o celular está no Wi-Fi de casa (o Android mostra a
       notificação fixa "Conectado à casa", que dá para esconder nas configurações dele); fora de casa, ficam no Telegram.
       A mesma conexão conta que você está em casa: sem ela por 10 minutos, a casa entende que você saiu. As duas coisas
-      se desligam no menu, <i>Configurações</i>.</li>
+      se desligam no menu, <i>Configurações</i>. Na primeira vez, o app pede para ficar fora da economia de bateria do
+      Android (com ela, os avisos atrasam com o celular dormindo); se você recusar, a opção fica no menu. Se o Android
+      bloquear as notificações do Solar, o menu avisa e leva ao ajuste.</li>
     <li>Também no modo <i>Painel da casa</i>, como no mordomo, o painel volta sozinho à Casa: 30 segundos sem toque numa
       página comum, 2 minutos no Tempo, na Agenda, no Lazer e no Histórico, 5 minutos no Computador e, no Spotify, 5 minutos
       depois de a música parar (tocando, fica). Janela aberta e o menu fecham com 90 segundos sem toque, e a agenda rolada
@@ -388,8 +390,11 @@
     Dispositivos; nelas, a chave põe ou tira a rotina de lá.</p>
   <p><b>Nova rotina</b> monta uma do zero com os aparelhos da sua casa, separados por cômodo: <i>quando</i> começa (horário,
     sol, um aparelho que muda, alguém que chega ou sai), <i>só se</i> (dias, horário, quem está em casa) e <i>o que
-    fazer</i> (comandar aparelhos, avisar, esperar). Em <i>Avisar</i> e em toda rotina que manda mensagem, escolha quem recebe:
-    moradores, perfis ou todos (sem escolher, vão os administradores). A mensagem chega pelo Telegram de cada um. Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
+    fazer</i> (comandar aparelhos, avisar, perguntar, esperar). Em <i>Avisar</i> e em toda rotina que manda mensagem, escolha quem recebe:
+    moradores, perfis ou todos (sem escolher, vão os administradores). A mensagem chega pelo Telegram de cada um e no
+    celular, pelo app. <i>Perguntar antes de seguir</i> faz a casa perguntar (por exemplo, "A porta ficou destrancada.
+    Trancar?"), com Sim e Não nos celulares e no Telegram de quem responde; vale a primeira resposta, e os passos de
+    baixo só acontecem com o Sim. Sem resposta no tempo escolhido, a rotina para ali. Por segurança, uma rotina tranca, mas nunca destranca porta nem abre
     portão. Com uma caixa de areia na casa, aparece também a rotina que avisa quando
     ela fica tempo demais sem uso; com um pote de ração, as que avisam quando ele não solta a ração de um horário ou fica
     tempo demais sem servir.</p>
@@ -521,6 +526,7 @@
     <li>A impressão em andamento na Casa, como no mordomo (2026-12-22)</li>
     <li>Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)</li>
     <li>Painel da casa com código (o administrador gera em Meu perfil, com o nome e o perfil; vale uma vez, por 15 minutos), sem as páginas de uma pessoa e com a agenda de quem pedir; os avisos e as perguntas com botões da casa nos celulares e no Telegram (script.solar_perguntar), valendo a primeira resposta, de onde vier, falados no painel da casa; no celular pessoal, as notificações com os botões mesmo com o app fechado (o serviço do app, ligado ao Solar pela rede de casa) e a presença pela conexão (2026-12-22)</li>
+    <li>Celular sem pontas soltas: a presença pelo app contada pelo Solar enquanto a conexão do app está aberta (o relógio do celular para quando o Android dorme; testado com o sono profundo forçado), o app reconecta assim que o Wi-Fi de casa volta, pede uma vez para sair da economia de bateria e mostra no menu quando o Android bloqueia as notificações; as telas novas chegam sozinhas ao celular (sem toque por 1 min, como no mordomo; o painel da casa também recarrega às 4h); a busca do app em duas voltas (a primeira às vezes perdia o Solar do código); e o passo <i>Perguntar antes de seguir</i> nas rotinas montadas na tela (Sim e Não nos celulares e no Telegram; os passos de depois só com o Sim) (2026-12-22)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>

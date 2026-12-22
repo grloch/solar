@@ -185,10 +185,14 @@ export function criarPainel(o) {
     res.write('retry: 3000\n\n');
     const c = { res, resumo: s.resumo };
     clientes.add(c);
+    // O app do celular pessoal (o Vigia) pede ?presenca=1: enquanto a conexão está aberta, o morador está em casa.
+    const presenca = /[?&]presenca=1(&|$)/.test(String(req.url)) && Boolean(s.sessao?.moradorId);
+    if (presenca) o.conexaoDoApp?.(s.sessao, c, true);
     const vivo = setInterval(() => res.write(': vivo\n\n'), 25000);
     req.on('close', () => {
       clearInterval(vivo);
       clientes.delete(c);
+      if (presenca) o.conexaoDoApp?.(s.sessao, c, false);
     });
   }
 

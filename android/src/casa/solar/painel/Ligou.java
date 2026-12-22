@@ -4,13 +4,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-// O aparelho ligou: abre o painel, se ele já conhece a casa e está no modo painel da casa. Do Android 10 em diante o sistema só deixa abrir assim
+// O aparelho ligou: no celular pessoal, volta a ouvir os avisos da casa (Vigia); no painel da casa, abre o painel, se ele já conhece a casa. Do Android 10 em diante o sistema só deixa abrir assim
 // quando o app é a tela inicial (menu do app, "Usar como tela inicial"); aí quem abre é o próprio sistema.
 public class Ligou extends BroadcastReceiver {
     @Override
     public void onReceive(Context contexto, Intent pedido) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(pedido.getAction())) return;
         android.content.SharedPreferences p = contexto.getSharedPreferences(Principal.PREFERENCIAS, Context.MODE_PRIVATE);
+        Vigia.conferir(contexto);
         // Só o painel da casa abre sozinho; no celular pessoal, o app é como outro qualquer.
         if (p.getString("endereco", null) == null || !Principal.PAINEL_DA_CASA.equals(p.getString("modo", null))) return;
         Intent abrir = new Intent(contexto, Principal.class);

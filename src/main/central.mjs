@@ -651,6 +651,11 @@ export async function naCentral(msg, prazo = 30000) {
 export function pessoas() {
   return [...estados.values()].filter((e) => e.entity_id.startsWith('person.')).map((e) => ({ entidade: e.entity_id, id: e.attributes?.id || '', estado: e.state }));
 }
+// Um pedido qualquer à central pela conexão viva (person/list, por exemplo).
+export async function pedir(msg) {
+  await conectar();
+  return chamar(msg);
+}
 // Um script da central que devolve resposta (script.solar_responder): { ok, ... }.
 export async function chamarScript(nome, variaveis) {
   await conectar();

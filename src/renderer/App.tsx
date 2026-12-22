@@ -7,7 +7,7 @@ import PaginaBluetooth from './midia/PaginaBluetooth';
 import Parede, { ehPainel } from './midia/Parede';
 import Avisos from './midia/Avisos';
 import { useVoltaParaCasa } from './midia/Volta';
-import { useMenuNoApp } from './midia/MenuDoApp';
+import { saiuNoApp, useMenuNoApp } from './midia/MenuDoApp';
 import MenuGrande, { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR, type BlocoDoMenu } from './midia/MenuGrande';
 import Recados from './midia/Recados';
 import Previa from './mordomo/Previa';
@@ -381,7 +381,7 @@ export default function App() {
       {!config?.instalado ? <Instalador estado={estado} icone={icone} pronto={iniciar} /> : (
         <>
           {entrar && <Login key={pedido?.usuario || ''} nomeCasa={config.casa} icone={icone} usuario={pedido?.usuario || ''} rede={rede} aviso={!pedido ? '' : rede ? 'O seu acesso não vale mais. Entre de novo.' : 'A casa precisa que um administrador entre de novo para reconectar.'} entrou={() => { setEntradas((n) => n + 1); iniciar(); }} />}
-          {config.sessao && <Console key={`${entradas}:${config.sessao.nome}`} config={config} versao={estado.versao} icone={icone} faixa={faixa} visivel={!pedido} sair={async () => { await chamar('sessao:sair'); iniciar(); }} />}
+          {config.sessao && <Console key={`${entradas}:${config.sessao.nome}`} config={config} versao={estado.versao} icone={icone} faixa={faixa} visivel={!pedido} sair={async () => { await chamar('sessao:sair'); saiuNoApp(); iniciar(); }} />}
         </>
       )}
     </>

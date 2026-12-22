@@ -76,6 +76,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
 - [x] No Computador do celular, a casa (a central e a assistente) com o estado de cada uma e o Reiniciar; no Bluetooth, o Esquecer (despareia pelo Pairing do Windows, que serve também para os aparelhos LE, como mouses e teclados). Os dois só de administrador e com confirmação (2026-12-22)
 - [x] A impressão em andamento na Casa (peça, %, barra, término e camada; tocar abre a impressora), e no celular deitado o "Agora na casa" no alto da direita (2026-12-22)
 - [x] Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)
+- [x] Painel da casa com código (o administrador gera em Meu perfil, com o nome e o perfil; vale uma vez, por 15 minutos), sem as páginas de uma pessoa e com a agenda de quem pedir; os avisos e as perguntas com botões da casa nos celulares e no Telegram (script.solar_perguntar), valendo a primeira resposta, de onde vier, falados no painel da casa; no celular pessoal, as notificações com os botões mesmo com o app fechado (o serviço do app, ligado ao Solar pela rede de casa) e a presença pela conexão (2026-12-22)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -92,14 +93,16 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Testado num aparelho (Android 11) em 2026-12-22. O APK sai
      na Action junto dos instaladores e o Solar o serve na rede de casa (`/app.apk`, com o código QR em Meu perfil) desde
      2026-12-22; a chave de assinatura nos segredos do repositório (SOLAR_ANDROID_CHAVE_B64 e SOLAR_ANDROID_SENHA) (2026-12-22)
-   - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
+   - [x] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
      escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
      aparece e é falado no painel da casa (no celular pessoal, só aparece), e responder num fecha a pergunta no outro. No celular pessoal, em casa,
      os avisos chegam também como notificação do Android, com os botões das perguntas, mesmo com o app fechado: um serviço
      do app fica ligado ao Solar pela rede de casa (sem Google nem Firebase; o Android pede uma notificação fixa de
      "conectado à casa"); fora de casa, segue o Telegram. A mesma conexão serve de presença: o celular do morador ligado ao Solar
      pela rede de casa diz que ele chegou (mais firme que o ARP, que mente), e a queda dela por alguns minutos, que saiu; vai
-     pelo mesmo `solar_presenca` da varredura e soma com ela
+     pelo mesmo `solar_presenca` da varredura e soma com ela. Feito em 2026-12-22: o código vale uma vez por 15 minutos; o
+     painel da casa vê os avisos de quem está em casa; no app, o Vigia (serviço em primeiro plano) e, no menu, os avisos com o
+     app fechado e o "Contar que estou em casa", os dois ligados no celular pessoal (2026-12-22)
    - [ ] O avatar (o companion do mordomo, sem o que é da casa dele) e o botão do app trocando entre ele e a tela do Solar
    - [x] O que ficou das telas do celular: o visualizador do som, o encerrar programa, os tempos do protetor e da noite,
      reiniciar a central ou a assistente pelo Computador e esquecer um aparelho Bluetooth (2026-12-22, ver Feito)

@@ -34,7 +34,7 @@ export const CANAIS_DO_CELULAR = new Set([
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
-  'avisos:ler', 'avisos:responder',
+  'avisos:ler', 'avisos:responder', 'presenca:sinal', 'presenca:app',
 ]);
 // Os avisos que vão ao celular (os da janela que fazem sentido lá).
 export const EVENTOS_DO_CELULAR = new Set(['casa:item', 'casa:recarregar', 'casa:ligada', 'casa:ligando', 'casa:desligando', 'sessao:mudou', 'computador:espectro', 'aviso:novo', 'aviso:fim']);

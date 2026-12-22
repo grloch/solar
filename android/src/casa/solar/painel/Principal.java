@@ -173,9 +173,25 @@ public class Principal extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        Vigia.telaAberta = true; // com a tela à vista, os avisos aparecem na página, sem notificação
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        Vigia.telaAberta = false;
         CookieManager.getInstance().flush(); // o login do morador fica guardado
+    }
+
+    // Os avisos com o app fechado (Vigia): o Android 13 em diante pede a permissão das notificações, uma vez.
+    void pedirNotificacoes() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || ehPainel() || !preferencias.getBoolean("avisos", true)) return;
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+        if (preferencias.getBoolean("pediuNotificacoes", false)) return;
+        preferencias.edit().putBoolean("pediuNotificacoes", true).commit();
+        requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);
     }
 
     @Override
@@ -474,7 +490,9 @@ public class Principal extends Activity {
     void guardarEAbrir(String base) {
         endereco = base;
         String modo = modoEscolhido != null ? modoEscolhido[0] : preferencias.getString("modo", MEU_CELULAR);
-        preferencias.edit().putString("endereco", base).putString("modo", modo).commit();
+        boolean outraCasa = !base.equals(preferencias.getString("endereco", null));
+        preferencias.edit().putString("endereco", base).putString("modo", modo).putBoolean("logado", !outraCasa && preferencias.getBoolean("logado", false)).commit();
+        Vigia.conferir(this);
         if (!PAINEL_DA_CASA.equals(modo) && ehTelaInicial()) trocarTelaInicial(); // a tela inicial é coisa do painel
         aplicarModo();
         abrirPainel();
@@ -695,6 +713,8 @@ public class Principal extends Activity {
         if (!painel && ehTelaInicial()) trocarTelaInicial();
         aplicarModo();
         mostrarBotao();
+        Vigia.conferir(this);
+        if (!painel) pedirNotificacoes();
     }
 
     // Tela inicial: o botão Home volta ao Solar e o aparelho abre nele ao ligar. O Android pergunta qual usar.
@@ -759,10 +779,35 @@ public class Principal extends Activity {
             return ehTelaInicial();
         }
 
-        // "recarregar", "tela-inicial", "modo" ou "trocar-casa": as opções do menu do app.
+        // "recarregar", "tela-inicial", "modo", "trocar-casa", "avisos" ou "presenca": as opções do menu do app.
         @JavascriptInterface
         public void acao(final String qual) {
             runOnUiThread(new AcaoDoMenu(String.valueOf(qual)));
+        }
+
+        // A página diz se alguém entrou (true) ou saiu (false): no celular pessoal, o Vigia ouve os avisos enquanto
+        // houver login.
+        @JavascriptInterface
+        public void sessao(final boolean entrou) {
+            preferencias.edit().putBoolean("logado", entrou).commit();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Vigia.conferir(Principal.this);
+                    if (entrou) pedirNotificacoes();
+                }
+            });
+        }
+
+        // Os avisos como notificação com o app fechado, e a presença pela conexão (só no celular pessoal).
+        @JavascriptInterface
+        public boolean avisos() {
+            return preferencias.getBoolean("avisos", true);
+        }
+
+        @JavascriptInterface
+        public boolean presenca() {
+            return preferencias.getBoolean("presenca", true);
         }
     }
 
@@ -789,6 +834,11 @@ public class Principal extends Activity {
                 trocarModo();
             } else if (qual.equals("trocar-casa")) {
                 mostrarConexao(null);
+            } else if (qual.equals("avisos") || qual.equals("presenca")) {
+                boolean ligar = !preferencias.getBoolean(qual, true);
+                preferencias.edit().putBoolean(qual, ligar).commit();
+                Vigia.conferir(Principal.this);
+                if (ligar && qual.equals("avisos")) pedirNotificacoes();
             }
         }
     }

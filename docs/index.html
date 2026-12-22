@@ -107,6 +107,20 @@
       (de noite, por um minuto). Com o Spotify aberto, nenhum dos dois liga. Aviso novo tira o protetor. Os minutos do
       protetor (ou nunca) e as horas da noite (ou desligada) se ajustam em cada painel: menu, Configurações,
       <i>Protetor e noite</i>.</li>
+    <li><b>Painel da casa</b> (o celular na parede, que não é de ninguém): no computador, um administrador abre <i>Meu
+      perfil</i>, <i>Painel no celular</i>, <i>Painéis da casa</i>, dá um nome (Sala, Cozinha) e escolhe o perfil, que
+      diz o que o painel vê e comanda. O Solar mostra um código de 8 letras, que vale uma vez, por 15 minutos: no celular,
+      toque em <i>Painel da casa: entrar com código</i> e digite. O painel não mostra o que é de uma pessoa (Hoje, Lazer,
+      Spotify); a agenda dele junta a de quem ligar <i>Mostrar a minha agenda no painel da casa</i> em <i>Meu perfil</i>,
+      com os feriados. <i>Tirar</i> desliga o painel na hora.</li>
+    <li><b>Avisos e perguntas</b>: o que a casa avisa (as rotinas, a central) aparece no alto da tela do celular de quem
+      recebe, e as perguntas abrem uma janela com os botões; a mesma pergunta vai ao Telegram, e vale a primeira
+      resposta, de onde vier (as outras somem e o Telegram mostra quem respondeu). O painel da casa mostra e fala os
+      avisos de quem está em casa. Com o app do Android no modo <i>Meu celular</i>, os avisos chegam como notificação,
+      com os botões das perguntas, mesmo com o app fechado, enquanto o celular está no Wi-Fi de casa (o Android mostra a
+      notificação fixa "Conectado à casa", que dá para esconder nas configurações dele); fora de casa, ficam no Telegram.
+      A mesma conexão conta que você está em casa: sem ela por 10 minutos, a casa entende que você saiu. As duas coisas
+      se desligam no menu, <i>Configurações</i>.</li>
     <li>Também no modo <i>Painel da casa</i>, como no mordomo, o painel volta sozinho à Casa: 30 segundos sem toque numa
       página comum, 2 minutos no Tempo, na Agenda, no Lazer e no Histórico, 5 minutos no Computador e, no Spotify, 5 minutos
       depois de a música parar (tocando, fica). Janela aberta e o menu fecham com 90 segundos sem toque, e a agenda rolada
@@ -506,6 +520,7 @@
     <li>No celular, reiniciar a central ou a assistente pelo Computador e esquecer um aparelho Bluetooth (2026-12-22)</li>
     <li>A impressão em andamento na Casa, como no mordomo (2026-12-22)</li>
     <li>Sem chave de licença: o Solar é livre. A instalação não pede chave, o Solar não confere mais a lista de licenças nem para a assistente (casa que estava parada volta ao abrir); a casa ganha um código próprio na instalação, que vai no anúncio da rede (2026-12-22)</li>
+    <li>Painel da casa com código (o administrador gera em Meu perfil, com o nome e o perfil; vale uma vez, por 15 minutos), sem as páginas de uma pessoa e com a agenda de quem pedir; os avisos e as perguntas com botões da casa nos celulares e no Telegram (script.solar_perguntar), valendo a primeira resposta, de onde vier, falados no painel da casa; no celular pessoal, as notificações com os botões mesmo com o app fechado (o serviço do app, ligado ao Solar pela rede de casa) e a presença pela conexão (2026-12-22)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>
@@ -521,7 +536,7 @@
   <h3>Próximo (em ordem)</h3>
   <ol>
     <li><b>App do Android</b> (também no Android 5): o painel do celular num app, com a conexão ao Solar da casa, como painel fixo da casa (tela cheia e
-      sempre acesa) ou no celular pessoal (como um app comum), os avisos e as perguntas no painel e no Telegram, o avatar.</li>
+      sempre acesa) ou no celular pessoal (como um app comum); falta o avatar.</li>
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um

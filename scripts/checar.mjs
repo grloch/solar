@@ -147,7 +147,17 @@ ok(presenca.map((x) => x.device_tracker[0].default_entity_id).join() === 'device
 ok(presenca.every((x) => x.device_tracker[0].attributes.desde) && !JSON.stringify(presenca).includes('presenca_rede.last_changed') && fs.readFileSync(path.join(raiz, 'pacote', 'homeassistant', 'blueprints', 'automation', 'solar', 'chegada_acender.yaml'), 'utf8').includes("state_attr(sinal_rede, 'desde')"), 'presença: "desde quando" vem do atributo, porque a central renova o last_changed a cada notícia');
 ok(semRastreadoresAntigos('bia:\n  name: bia\n  track: true\n\ntv_sala:\n  name: TV\n\npresenca_rede:\n  name: x\n', [{ pessoa: 'bia' }]) === 'tv_sala:\n  name: TV\n', 'presença: sai do arquivo antigo só o que é do Solar');
 const { semCelular } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
-ok(semCelular([{ nome: 'Bia', celular_mac: '02-00-00-00-00-0A' }, { nome: 'Leo' }, { nome: 'Rui', celular_mac: '02:00' }]).join() === 'Leo,Rui', 'presença: avisa quem está sem celular ou com o MAC errado');
+ok(semCelular([{ nome: 'Bia', celular_mac: '02-00-00-00-00-0A' }, { nome: 'Leo' }, { nome: 'Rui', celular_mac: '02:00' }, { nome: 'Ana', presencaApp: true }]).join() === 'Leo,Rui', 'presença: avisa quem está sem celular ou com o MAC errado (quem conta pelo app está coberto)');
+const peloApp = JSON.parse(pacoteDaPresenca([{ nome: 'Ana', pessoa: 'ana', presencaApp: true }, { nome: 'Leo', pessoa: 'leo' }]).split('template: ')[1]);
+ok(peloApp.map((x) => x.device_tracker[0].default_entity_id).join() === 'device_tracker.presenca_rede,device_tracker.ana', 'presença: quem conta pelo app do Android ganha o rastreador, sem o MAC');
+{
+  const { rastreadorNaPessoa } = await import(new URL('../src/main/moradores.mjs', import.meta.url));
+  const pedidos = [];
+  const ws = async (m) => (pedidos.push(m), m.type === 'person/list' ? { storage: [{ id: 'ana', name: 'Ana', user_id: 'u1', device_trackers: ['device_tracker.outro'] }] } : {});
+  const mudou = await rastreadorNaPessoa(ws, { pessoa: 'ana', presencaApp: true });
+  const atualizada = pedidos.find((p) => p.type === 'person/update');
+  ok(mudou && atualizada.device_trackers.join() === 'device_tracker.outro,device_tracker.ana' && atualizada.user_id === 'u1', 'presença: o rastreador do app entra na Pessoa sem tirar os outros');
+}
 const tresColunas = montar({ faz: [{ tipo: 'quadro', apagar: ['light.sala', 'switch.cafeteira'], acender: [], brilho: 50 }] });
 ok(tresColunas.actions.map((a) => a.action).join() === 'light.turn_off,homeassistant.turn_off' && recusaRotina({ faz: [{ tipo: 'quadro', apagar: ['lock.porta'], acender: [] }] }) && recusaRotina({ faz: [{ tipo: 'quadro', apagar: [], acender: [] }] }), 'rotinas: apagar e acender vários');
 const tempoFora = (espera) => montar({ quando: [{ tipo: 'presenca', quem: [{ id: 'person.ana', estado: 'fora' }], espera }] }).triggers[0].for.minutes;

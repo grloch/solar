@@ -131,9 +131,11 @@ export function pacoteDasPessoas(moradores) {
   ].join('\n');
 }
 
-// Sem um MAC que a assistente aceite (a mesma regra do presenca.mjs), a casa não sabe se a pessoa está em casa.
+// Sem um MAC que a assistente aceite (a mesma regra do presenca.mjs), nem o app do Android contando a presença
+// (presencaApp), a casa não sabe se a pessoa está em casa.
 const temCelular = (m) => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(String(m.celular_mac || '').trim().toLowerCase().replace(/-/g, ':'));
-export const semCelular = (moradores) => moradores.filter((m) => !temCelular(m)).map((m) => m.nome);
+export const temPresenca = (m) => Boolean(m.celular_mac) || m.presencaApp === true;
+export const semCelular = (moradores) => moradores.filter((m) => !temCelular(m) && m.presencaApp !== true).map((m) => m.nome);
 
 // Rastreadores da presença: device_tracker.<pessoa> para cada celular cadastrado e o sinal de vida da varredura.
 // A assistente só conta quem respondeu (evento solar_presenca); quem decide "saiu" é a central, quando passa o
@@ -176,7 +178,7 @@ export function pacoteDaPresenca(moradores) {
   const limpo = (n) => String(n || '').replace(/[{}]/g, '').trim();
   const itens = [
     rastreador(SINAL_DA_REDE, 'Varredura da rede', 'mdi:radar'),
-    ...moradores.filter((m) => m.celular_mac && /^[a-z0-9_]+$/.test(m.pessoa || '') && m.pessoa !== SINAL_DA_REDE).map((m) => rastreador(m.pessoa, `Celular: ${limpo(m.nome) || m.pessoa}`, 'mdi:cellphone')),
+    ...moradores.filter((m) => temPresenca(m) && /^[a-z0-9_]+$/.test(m.pessoa || '') && m.pessoa !== SINAL_DA_REDE).map((m) => rastreador(m.pessoa, `Celular: ${limpo(m.nome) || m.pessoa}`, 'mdi:cellphone')),
   ];
   // JSON é YAML válido, e nada do que a pessoa escreveu escapa das aspas.
   return `# Gerado pelo Solar a cada vez que os moradores são salvos: não edite.\ntemplate: ${JSON.stringify(itens, null, 2)}\n`;
@@ -310,6 +312,8 @@ export const PREFERENCIAS = {
   feriadosCidades: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^\d{7}\|[^|]{1,60}\|[A-Z]{2}$/.test(s)))].slice(0, 10),
   // A agenda do morador também no painel da casa (o celular na parede): vem desligada, porque a agenda é de cada um.
   agendaNoPainel: (v) => (v === true ? true : undefined),
+  // O app do Android conta que o morador está em casa (a conexão dele com o Solar): ganha um rastreador como o do MAC.
+  presencaApp: (v) => (v === true ? true : undefined),
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');
@@ -393,6 +397,19 @@ export function moradoresParaTela(moradores, euUserId, perfis = PERFIS) {
 // Pessoa ligada ao login e ao rastreador do celular (device_tracker.<pessoa>, que a presença da
 // casa cria a partir do MAC). Quem já existe é atualizado (perfil, nome, celular).
 // donoUserId: o usuário que fez a instalação, ligado ao primeiro administrador.
+// O rastreador da presença na Pessoa de um morador (o app passou a contar, ou deixou), sem mexer no resto dela.
+export async function rastreadorNaPessoa(chamarWs, m) {
+  const existentes = await chamarWs({ type: 'person/list' });
+  const pessoa = [...(existentes.storage || [])].find((p) => p.id === m.pessoa);
+  if (!pessoa) return false;
+  const rastreador = `device_tracker.${m.pessoa}`;
+  const outros = (pessoa.device_trackers || []).filter((t) => t !== rastreador);
+  const novos = temPresenca(m) ? [...outros, rastreador] : outros;
+  if (JSON.stringify(novos) === JSON.stringify(pessoa.device_trackers || [])) return false;
+  await chamarWs({ type: 'person/update', person_id: pessoa.id, name: pessoa.name, user_id: pessoa.user_id || null, device_trackers: novos, picture: pessoa.picture || null });
+  return true;
+}
+
 export async function sincronizarPessoas(chamarWs, moradores, { donoUserId, perfis = PERFIS } = {}) {
   const usuarios = await chamarWs({ type: 'config/auth/list' });
   for (const m of moradores) {
@@ -418,7 +435,7 @@ export async function sincronizarPessoas(chamarWs, moradores, { donoUserId, perf
   const existentes = await chamarWs({ type: 'person/list' });
   const pessoas = [...(existentes.storage || []), ...(existentes.config || [])];
   for (const m of moradores) {
-    const rastreadores = m.celular_mac ? [`device_tracker.${m.pessoa}`] : [];
+    const rastreadores = temPresenca(m) ? [`device_tracker.${m.pessoa}`] : [];
     const pessoa = pessoas.find((p) => p.id === m.pessoa) || pessoas.find((p) => m.ha_user_id && p.user_id === m.ha_user_id);
     if (!pessoa) {
       const criada = await chamarWs({ type: 'person/create', name: m.nome, user_id: m.ha_user_id || null, device_trackers: rastreadores });

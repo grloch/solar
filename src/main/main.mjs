@@ -29,7 +29,7 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS } from './moradores.mjs';
+import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import * as integ from './integracoes.mjs';
@@ -1838,6 +1838,56 @@ ipcMain.handle('avisos:responder', async (_e, id, valor) => {
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: `A central não respondeu: ${e.message}` };
+  }
+});
+
+// ---------- Presença pelo app do Android ----------
+// O app, no celular pessoal (o Vigia), manda um sinal a cada minuto enquanto está ligado ao Solar pela rede de casa:
+// o morador está em casa. Vai pelo mesmo evento da varredura da rede (solar_presenca), e soma com ela: sem sinal
+// por 10 minutos, a central dá "fora". Na primeira vez, o morador ganha o rastreador (presencaApp, como o do MAC).
+const PRESENCA_DO_APP_S = 600;
+const sinaisDoApp = new Map(); // morador -> último sinal repassado
+async function presencaPeloApp(m, ligar) {
+  const c = lerConfig();
+  if (Boolean(m.presencaApp) === ligar) return;
+  await definirPreferencias(c.destino, m.id, { presencaApp: ligar });
+  moradoresCache = null;
+  const lista = await lerMoradores(c.destino);
+  if (await lerDaCasa(c.destino, PRESENCA).catch(() => '')) await escreverNaCasa(c.destino, PRESENCA, pacoteDaPresenca(lista));
+  await central.pedir({ type: 'call_service', domain: 'template', service: 'reload' }).catch(() => {});
+  const novo = lista.find((x) => x.id === m.id);
+  if (novo) await rastreadorNaPessoa((msg) => central.pedir(msg), novo);
+}
+async function moradorDoApp() {
+  const s = sessaoAtual();
+  if (!peloCelular() || !s?.moradorId || rede.ehRede(lerConfig())) return null;
+  await contexto();
+  const m = moradoresCache.find((x) => x.id === s.moradorId);
+  return m && /^[a-z0-9_]+$/.test(m.pessoa || '') ? m : null;
+}
+ipcMain.handle('presenca:sinal', async () => {
+  try {
+    const m = await moradorDoApp();
+    if (!m) return { ok: false };
+    if (Date.now() - (sinaisDoApp.get(m.id) || 0) < 45e3) return { ok: true };
+    sinaisDoApp.set(m.id, Date.now());
+    if (!m.presencaApp) await presencaPeloApp(m, true);
+    await central.dispararEvento('solar_presenca', { quem: m.pessoa, segundos: PRESENCA_DO_APP_S });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+// A pessoa desligou "Contar que estou em casa" no app: o rastreador dela sai (o do MAC, se houver, fica).
+ipcMain.handle('presenca:app', async (_e, ligar) => {
+  try {
+    const m = await moradorDoApp();
+    if (!m) return { ok: false };
+    sinaisDoApp.delete(m.id);
+    await presencaPeloApp(m, Boolean(ligar));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
   }
 });
 

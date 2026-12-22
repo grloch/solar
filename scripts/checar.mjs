@@ -173,7 +173,9 @@ ok(recusaRotina({ nome: ' ' }) && recusaRotina({ quando: [] }) && recusaRotina({
 
 // 10. As regras da tela Rotinas (TypeScript sem React): o que abre é o que fica gravado.
 // As telas importam o idioma (e o dicionário): o esbuild junta tudo num arquivo só. Os testes conferem os textos em português.
-if (typeof globalThis.navigator === 'undefined') globalThis.navigator = { language: 'pt-BR', languages: ['pt-BR'] };
+// As telas nos testes em português (as frases conferidas são as do dicionário). O Node 21 em diante já tem um navigator,
+// com o idioma do sistema (inglês na Action): troca por um em português.
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'pt-BR', languages: ['pt-BR'] }, configurable: true, writable: true });
 const { build } = await import('esbuild');
 const carregarTs = async (arq) => {
   const r = await build({ entryPoints: [arq], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });

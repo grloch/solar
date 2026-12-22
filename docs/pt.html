@@ -84,7 +84,8 @@
       "Procurando o Solar da casa" e não avança até ele voltar.</li>
     <li>Para instalar o app do Android: no computador, <i>Meu perfil</i>, <i>Painel no celular</i>, leia o código QR do
       app com a câmera do celular, no Wi-Fi de casa, e abra o arquivo baixado (o Android pede, uma vez, para permitir a
-      instalação pelo navegador).</li>
+      instalação pelo navegador). Depois disso, o app se atualiza pelo próprio Solar: quando o Solar da casa ganha uma
+      versão nova, o app avisa ao abrir, baixa dele e abre a instalação (a pessoa só confirma).</li>
     <li>No Android, o app do Solar (do Android 5 em diante) acha o Solar na rede sozinho e pergunta como o aparelho será
       usado: <i>Meu celular</i> (como um app comum) ou <i>Painel da casa</i> (tela cheia, sempre acesa, abre ao ligar). O ☰ abre um menu de blocos com ícone (as páginas, na ordem que a
       pessoa escolhe em <i>Meu perfil</i>, <i>Menu do celular</i>, no computador, arrastando os blocos ou pelas setas, com o <i>Voltar ao padrão</i>), e o último,
@@ -447,7 +448,9 @@
   <h2 id="atualizacao">Atualização</h2>
   <p>O Solar se atualiza sozinho pelos Releases: baixa a versão nova, avisa e instala ao reiniciar. Na volta,
     atualiza a casa (contêineres e o pacote do Solar no Home Assistant). As automações, os scripts e o
-    <code>configuration.yaml</code> da casa não são tocados.</p>
+    <code>configuration.yaml</code> da casa não são tocados. O app do Android também se atualiza pelo Solar da casa.</p>
+  <p><i>Abrir o Solar quando o computador ligar</i>, em Meu perfil, Este computador (no computador da casa, só um
+    administrador muda): o Solar abre minimizado e liga a casa, sem ninguém precisar clicar.</p>
   <h3>Reparar, instalar do zero ou desinstalar (Windows)</h3>
   <p>Se o Solar estiver aberto, o instalador pergunta: <b>Repetir</b> (depois de fechar), <b>Fechar e avançar</b>
     (o instalador pede ao Solar para fechar, para a casa desligar direito, e força se ele não fechar em 30 segundos)
@@ -533,6 +536,7 @@
     <li>Painel da casa com código (o administrador gera em Meu perfil, com o nome e o perfil; vale uma vez, por 15 minutos), sem as páginas de uma pessoa e com a agenda de quem pedir; os avisos e as perguntas com botões da casa nos celulares e no Telegram (script.solar_perguntar), valendo a primeira resposta, de onde vier, falados no painel da casa; no celular pessoal, as notificações com os botões mesmo com o app fechado (o serviço do app, ligado ao Solar pela rede de casa) e a presença pela conexão (2026-12-22)</li>
     <li>Celular sem pontas soltas: a presença pelo app contada pelo Solar enquanto a conexão do app está aberta (o relógio do celular para quando o Android dorme; testado com o sono profundo forçado), o app reconecta assim que o Wi-Fi de casa volta, pede uma vez para sair da economia de bateria e mostra no menu quando o Android bloqueia as notificações; as telas novas chegam sozinhas ao celular (sem toque por 1 min, como no mordomo; o painel da casa também recarrega às 4h); a busca do app em duas voltas (a primeira às vezes perdia o Solar do código); e o passo <i>Perguntar antes de seguir</i> nas rotinas montadas na tela (Sim e Não nos celulares e no Telegram; os passos de depois só com o Sim) (2026-12-22)</li>
     <li>Idiomas: inglês (o padrão), português e espanhol, escolhidos por cada morador em Meu perfil (Automático segue o idioma do aparelho), no computador, no celular, nos avisos, no bot do Telegram, no app do Android e no instalador do Windows; a documentação também nos três (2026-12-22)</li>
+    <li>Atualizações sem ninguém mexer (versão 1.0.0): o app do Android pergunta ao Solar da casa se há versão nova, baixa dele e abre a instalação (do Android 5 ao 14); a atualização automática do Solar no Windows não para mais na pergunta de Reparar; e a opção de abrir o Solar quando o computador liga (Meu perfil, Este computador) (2026-12-22)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>

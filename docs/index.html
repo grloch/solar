@@ -84,7 +84,8 @@
       "Looking for the house Solar" and doesn't move on until it comes back.</li>
     <li>To install the Android app: on the computer, <i>My profile</i>, <i>Phone panel</i>, scan the app's QR code with
       the phone's camera, on the home Wi-Fi, and open the downloaded file (Android asks, once, to allow installing from
-      the browser).</li>
+      the browser). After that, the app updates through Solar itself: when the home's Solar gets a new version, the
+      app says so when it opens, downloads it from Solar and opens the installer (you just confirm).</li>
     <li>On Android, the Solar app (Android 5 and later) finds Solar on the network by itself and asks how the device
       will be used: <i>My phone</i> (like a regular app) or <i>House panel</i> (full screen, always on, opens at boot).
       The ☰ opens a menu of blocks with icons (the pages, in the order each person chooses in <i>My profile</i>,
@@ -469,7 +470,9 @@
   <h2 id="atualizacao">Updates</h2>
   <p>Solar updates itself from the Releases: it downloads the new version, notifies you and installs on restart. When it
     comes back, it updates the house (containers and the Solar package in Home Assistant). The house's automations,
-    scripts and <code>configuration.yaml</code> aren't touched.</p>
+    scripts and <code>configuration.yaml</code> aren't touched. The Android app also updates through the home's Solar.</p>
+  <p><i>Open Solar when the computer starts</i>, in My profile, This computer (on the home computer, only an
+    administrator can change it): Solar opens minimized and starts the house, with no one having to click.</p>
   <h3>Repair, install from scratch or uninstall (Windows)</h3>
   <p>If Solar is open, the installer asks: <b>Retry</b> (after closing it), <b>Close and continue</b> (the installer asks
     Solar to close, so the house shuts down properly, and forces it if it doesn't close in 30 seconds) or

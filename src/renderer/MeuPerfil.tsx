@@ -258,6 +258,32 @@ function PainelNoCelular() {
   );
 }
 
+// Abrir o Solar quando o computador liga (minimizado; a casa liga junto). Só no Solar instalado e no computador.
+function EsteComputador() {
+  const [d, setD] = useState<{ pode: boolean; ligado: boolean; mexe: boolean } | null>(null);
+  const [msg, avisar] = useMensagem();
+  useEffect(() => void chamar<Resposta & { pode: boolean; ligado: boolean; mexe: boolean }>('inicio:ler').then(setD, () => setD(null)), []);
+  if (!d?.pode) return null;
+  const mudar = async (sim: boolean) => {
+    const r = await chamar<Resposta & { ligado: boolean }>('inicio:mudar', sim).catch((e) => ({ ok: false, mensagem: limparErro(e), ligado: d.ligado }));
+    setD({ ...d, ligado: r.ligado });
+    avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+  };
+  return (
+    <section className="grupo" id="este-computador">
+      <h3>{t('Este computador')}</h3>
+      <div className="vinculo-linha">
+        <span>
+          {t('Abrir o Solar quando o computador ligar')}
+          <small className="apagado">{' '}{d.mexe ? t('Ele abre minimizado e liga a casa, sem ninguém precisar clicar.') : t('Ele abre minimizado e liga a casa, sem ninguém precisar clicar. Quem muda é um administrador.')}</small>
+        </span>
+        <Chave nome={t('Abrir o Solar quando o computador ligar')} ligada={d.ligado} travada={!d.mexe} mudar={mudar} />
+      </div>
+      <Msg m={msg} />
+    </section>
+  );
+}
+
 interface PainelDaCasa { id: string; nome: string; rotuloPerfil: string; entrou: boolean }
 // Os painéis da casa (o celular na parede, que não é de ninguém): o administrador gera um código com o nome e o perfil,
 // e o celular entra com ele, em vez de um usuário e senha. O código vale uma vez, por alguns minutos.
@@ -492,6 +518,7 @@ export default function MeuPerfil() {
       <MeuSpotify />
       <MeuIdioma />
       <MeuFundo />
+      {!NO_CELULAR && <EsteComputador />}
       {!NO_CELULAR && <PainelNoCelular />}
       {!NO_CELULAR && <MenuDoCelular admin={p.admin} />}
       <MinhasAgendas rede={dados.rede} />

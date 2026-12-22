@@ -45,6 +45,7 @@ import { criarEventos } from './eventos.mjs';
 import * as spotifyApi from './spotify.mjs';
 import { criarComputador } from './computador.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
+import { abriuAoLigar, iniciaComSistema, iniciarComSistema, podeIniciarComSistema } from './inicio.mjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import dns from 'node:dns/promises';
 
@@ -118,8 +119,13 @@ function pintarJanela() {
   if (process.platform !== 'darwin') janela.setTitleBarOverlay({ color, symbolColor, height: ALTURA_BARRA });
 }
 
+// Aberto porque o computador ligou: a primeira janela nasce minimizada (a casa liga do mesmo jeito).
+let minimizada = abriuAoLigar();
 function criarJanela() {
+  const comecarMinimizada = minimizada;
+  minimizada = false;
   janela = new BrowserWindow({
+    show: !comecarMinimizada,
     width: 1280,
     height: 820,
     minWidth: 900,
@@ -137,6 +143,7 @@ function criarJanela() {
     webPreferences: { preload: renderer('preload.cjs'), contextIsolation: true, nodeIntegration: false },
   });
   janela.loadFile(renderer('dist/index.html')); // gerado do React por "npm run telas"
+  if (comecarMinimizada) janela.once('ready-to-show', () => janela?.minimize());
   // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
@@ -2118,6 +2125,17 @@ soAdmin('painel:ligar', async (_e, ligar) => {
   return { ok: true, mensagem: t('Painel do celular ligado.') };
 });
 
+// Abrir o Solar quando o computador liga. No computador da casa, só um administrador muda (é o que liga a casa sozinha);
+// num Solar só conectado pela rede, quem está usando o computador.
+ipcMain.handle('inicio:ler', async () => ({ ok: true, pode: podeIniciarComSistema() && !peloCelular(), ligado: iniciaComSistema(), mexe: rede.ehRede(lerConfig()) || (await souAdmin()) }));
+ipcMain.handle('inicio:mudar', async (_e, sim) => {
+  if (peloCelular()) throw new Error(t('Isso se faz no computador.'));
+  if (!rede.ehRede(lerConfig()) && !(await souAdmin())) throw new Error(t('Só um administrador pode fazer isso.'));
+  if (!podeIniciarComSistema()) throw new Error(t('Só no Solar instalado (no de desenvolvimento, não).'));
+  iniciarComSistema(Boolean(sim));
+  return { ok: true, ligado: iniciaComSistema(), mensagem: sim ? t('O Solar vai abrir quando o computador ligar.') : t('O Solar não abre mais sozinho.') };
+});
+
 ipcMain.handle('sessao:sair', () => {
   salvarConfig({ sessao: null });
   pintarJanela();
@@ -2192,6 +2210,23 @@ async function ligarCasa() {
   if (url) vigiarPresenca(config);
   // Aparelhos que ganharam nome desde a última vez (ligados no interruptor): identificador pelo nome.
   if (url) setTimeout(() => acessoAdmin().then(({ url: u, token }) => integ.renomearPeloAparelho(u, token)).catch(() => {}), 60000);
+  if (url) reanimarIntegracoes();
+}
+
+// As integrações que falharam ao ligar a casa (a central subiu antes da internet: Tuya e Xiaomi sem aparelhos):
+// recarregadas a cada minuto, até carregarem ou por 10 minutos.
+function reanimarIntegracoes(vez = 1) {
+  setTimeout(async () => {
+    let restam = 1;
+    try {
+      const { url, token } = await acessoAdmin();
+      restam = await integ.reanimarEntradas(url, token);
+      if (restam) console.log(`integrações: ${restam} sem carregar; recarregando (tentativa ${vez})`);
+    } catch {
+      // central ainda sem responder: tenta de novo
+    }
+    if (restam && vez < 10) reanimarIntegracoes(vez + 1);
+  }, 60e3);
 }
 
 // Presença no Mac (presenca.mjs): a casa neste Mac, quem varre a rede é o Solar.

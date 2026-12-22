@@ -1023,6 +1023,10 @@
   "en": "Open Solar",
   "es": "Abrir Solar"
  },
+ "Abrir o Solar quando o computador ligar": {
+  "en": "Open Solar when the computer starts",
+  "es": "Abrir Solar cuando se encienda la computadora"
+ },
  "Abrir o Tempo": {
   "en": "Open Weather",
   "es": "Abrir el Tiempo"
@@ -1656,7 +1660,7 @@
   "es": "Actualizando la casa a la versión {para}..."
  },
  "Atualizar": {
-  "en": "Refresh",
+  "en": "Update",
   "es": "Actualizar"
  },
  "Atualizar a lista": {
@@ -1742,6 +1746,10 @@
  "Baixando a central da casa": {
   "en": "Downloading the house hub",
   "es": "Descargando la central de la casa"
+ },
+ "Baixando a versão nova do app...": {
+  "en": "Downloading the new app version...",
+  "es": "Descargando la nueva versión de la app..."
  },
  "Baixar o volume": {
   "en": "Lower the volume",
@@ -2675,6 +2683,10 @@
   "en": "Keep the app running while the phone sleeps",
   "es": "Dejar la app encendida con el celular dormido"
  },
+ "Depois": {
+  "en": "Later",
+  "es": "Después"
+ },
  "Depois de {m} min sem toque": {
   "en": "After {m} min without touch",
   "es": "Después de {m} min sin toque"
@@ -3002,6 +3014,14 @@
  "ela não respondeu. O Solar que cuida da casa está aberto?": {
   "en": "it didn't respond. Is the Solar that runs the house open?",
   "es": "no respondió. ¿El Solar que cuida la casa está abierto?"
+ },
+ "Ele abre minimizado e liga a casa, sem ninguém precisar clicar.": {
+  "en": "It opens minimized and starts the home, with no one having to click.",
+  "es": "Se abre minimizado y enciende la casa, sin que nadie tenga que hacer clic."
+ },
+ "Ele abre minimizado e liga a casa, sem ninguém precisar clicar. Quem muda é um administrador.": {
+  "en": "It opens minimized and starts the home, with no one having to click. Only an administrator can change this.",
+  "es": "Se abre minimizado y enciende la casa, sin que nadie tenga que hacer clic. Solo un administrador lo cambia."
  },
  "Ele está sem conexão: veja se está ligado e no Wi-Fi.": {
   "en": "It's offline: check that it's on and on the Wi-Fi.",
@@ -4971,6 +4991,10 @@
   "en": "Couldn't update the presence: {erro}",
   "es": "No pude actualizar la presencia: {erro}"
  },
+ "Não consegui baixar a versão nova do app. Tento de novo mais tarde.": {
+  "en": "Couldn't download the new app version. I'll try again later.",
+  "es": "No pude descargar la nueva versión de la app. Lo intentaré más tarde."
+ },
  "Não consegui baixar as imagens: {erro}": {
   "en": "Couldn't download the images: {erro}",
   "es": "No pude descargar las imágenes: {erro}"
@@ -5919,6 +5943,10 @@
   "en": "the house Solar didn't respond (it needs to be open)",
   "es": "el Solar de la casa no respondió (tiene que estar abierto)"
  },
+ "O Solar da casa tem a versão {nova} do app (este aparelho está com a {atual}). Atualizar agora?": {
+  "en": "The home's Solar has version {nova} of the app (this device has {atual}). Update now?",
+  "es": "El Solar de la casa tiene la versión {nova} de la app (este dispositivo tiene la {atual}). ¿Actualizar ahora?"
+ },
  "O Solar ganhou uma novidade (o play começa a última música ouvida) que pede mais uma permissão do Spotify.": {
   "en": "Solar has something new (play starts the last song you heard) that needs one more Spotify permission.",
   "es": "Solar tiene una novedad (el play empieza la última canción escuchada) que pide un permiso más de Spotify."
@@ -5926,6 +5954,14 @@
  "O Solar instala o Home Assistant e a assistente em contêineres. A casa funciona enquanto o Solar estiver aberto: fechar o Solar desliga tudo.": {
   "en": "Solar installs Home Assistant and the assistant in containers. The house works while Solar is open: closing Solar turns everything off.",
   "es": "Solar instala Home Assistant y el asistente en contenedores. La casa funciona mientras Solar esté abierto: cerrar Solar apaga todo."
+ },
+ "O Solar não abre mais sozinho.": {
+  "en": "Solar no longer opens by itself.",
+  "es": "Solar ya no se abre solo."
+ },
+ "O Solar vai abrir quando o computador ligar.": {
+  "en": "Solar will open when the computer starts.",
+  "es": "Solar se abrirá cuando se encienda la computadora."
  },
  "O Solar volta ao começo da instalação. A casa (contêineres e dados) continua no destino.": {
   "en": "Solar goes back to the start of the installation. The house (containers and data) stays on the destination.",
@@ -7843,6 +7879,10 @@
   "en": "Only at this time",
   "es": "Solo en este horario"
  },
+ "Só no Solar instalado (no de desenvolvimento, não).": {
+  "en": "Only in the installed Solar (not in the development one).",
+  "es": "Solo en el Solar instalado (no en el de desarrollo)."
+ },
  "Só o próprio morador vê e muda.": {
   "en": "Only the resident sees and changes it.",
   "es": "Solo el propio residente lo ve y lo cambia."
@@ -8618,6 +8658,10 @@
  "Versão do Solar:": {
   "en": "Solar version:",
   "es": "Versión de Solar:"
+ },
+ "Versão nova do app": {
+  "en": "New app version",
+  "es": "Nueva versión de la app"
  },
  "Vesgo": {
   "en": "Cross-eyed",

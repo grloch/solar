@@ -85,7 +85,9 @@
       muestra "Buscando el Solar de la casa" y no avanza hasta que vuelva.</li>
     <li>Para instalar la app de Android: en la computadora, <i>Mi perfil</i>, <i>Panel en el celular</i>, lea el código
       QR de la app con la cámara del celular, en el Wi-Fi de casa, y abra el archivo descargado (Android pide, una vez,
-      permitir la instalación desde el navegador).</li>
+      permitir la instalación desde el navegador). Después, la app se actualiza por el propio Solar: cuando el Solar de
+      la casa recibe una versión nueva, la app avisa al abrirse, la descarga de él y abre la instalación (solo hay que
+      confirmar).</li>
     <li>En Android, la app de Solar (de Android 5 en adelante) encuentra Solar en la red sola y pregunta cómo se va a
       usar el aparato: <i>Mi celular</i> (como una app común) o <i>Panel de la casa</i> (pantalla completa, siempre
       encendida, abre al encender). El ☰ abre un menú de bloques con íconos (las páginas, en el orden que cada uno elige
@@ -483,7 +485,9 @@
   <h2 id="atualizacao">Actualización</h2>
   <p>Solar se actualiza solo por los Releases: descarga la versión nueva, avisa e instala al reiniciar. Al volver,
     actualiza la casa (contenedores y el paquete de Solar en Home Assistant). Las automatizaciones, los scripts y el
-    <code>configuration.yaml</code> de la casa no se tocan.</p>
+    <code>configuration.yaml</code> de la casa no se tocan. La app de Android también se actualiza por el Solar de la casa.</p>
+  <p><i>Abrir Solar cuando se encienda la computadora</i>, en Mi perfil, Esta computadora (en la computadora de la casa,
+    solo un administrador lo cambia): Solar se abre minimizado y enciende la casa, sin que nadie tenga que hacer clic.</p>
   <h3>Reparar, instalar desde cero o desinstalar (Windows)</h3>
   <p>Si Solar está abierto, el instalador pregunta: <b>Reintentar</b> (después de cerrarlo), <b>Cerrar y continuar</b>
     (el instalador le pide a Solar que cierre, para que la casa se apague bien, y lo fuerza si no cierra en 30 segundos)

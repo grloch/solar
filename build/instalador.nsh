@@ -119,6 +119,11 @@
       Goto solar_fim
     ${EndIf}
   !endif
+  ; A atualização automática (o Solar baixou a versão nova e roda o instalador com --updated /S, já fechado): sem
+  ; perguntas. Sem isso, a pergunta de Reparar ficava sem resposta no modo silencioso e o instalador cancelava.
+  ${If} ${isUpdated}
+    Goto solar_fim
+  ${EndIf}
 
   ReadRegStr $R5 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $R5 == ""

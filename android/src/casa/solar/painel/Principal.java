@@ -1,6 +1,7 @@
 package casa.solar.painel;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -40,10 +41,13 @@ import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
@@ -83,6 +87,9 @@ public class Principal extends Activity {
     static final int SOL = Color.parseColor("#f5a524");
     static final int ERRO = Color.parseColor("#f2555a");
     static final long BOTAO_SOME_MS = 5000;
+    static final String APK = "application/vnd.android.package-archive";
+    static final long CONFERIR_APP_MS = 30 * 60 * 1000L; // de quanto em quanto tempo perguntar ao Solar se há app novo
+    static final long DEPOIS_MS = 24 * 60 * 60 * 1000L; // "Depois": não pergunta da mesma versão por um dia
 
     SharedPreferences preferencias;
     FrameLayout raiz;
@@ -180,6 +187,10 @@ public class Principal extends Activity {
     protected void onResume() {
         super.onResume();
         Vigia.telaAberta = true; // com a tela à vista, os avisos aparecem na página, sem notificação
+        if (web != null) {
+            retomarInstalacao();
+            conferirApp();
+        }
     }
 
     @Override
@@ -716,6 +727,7 @@ public class Principal extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 if (!falhou) mostrarCortina(false);
+                if (!falhou) conferirApp();
             }
         });
         raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -842,6 +854,204 @@ public class Principal extends Activity {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException e) {
             return "0";
+        }
+    }
+
+    // ---------- Atualizar o app pelo Solar da casa ----------
+    // O Solar serve o APK da versão dele (/app.apk) e diz qual é (/app.json). Ao abrir e ao voltar para o app (no
+    // máximo a cada meia hora), o app pergunta; se a do Solar é mais nova, oferece atualizar, baixa dele mesmo e abre a
+    // instalação (o Android sempre pede a confirmação). Só para a frente: um Solar mais velho nunca rebaixa o app.
+
+    long conferiuApp;
+    boolean atualizando;
+
+    // "0.1.17" -> 117, a mesma conta do versionCode (scripts/android.mjs).
+    static int codigoDe(String versao) {
+        Matcher m = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)").matcher(versao == null ? "" : versao);
+        if (!m.find()) return 0;
+        return Integer.parseInt(m.group(1)) * 10000 + Integer.parseInt(m.group(2)) * 100 + Integer.parseInt(m.group(3));
+    }
+
+    static String lerTexto(String url, int espera) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(espera);
+            c.setReadTimeout(espera * 2);
+            if (c.getResponseCode() != 200) return null;
+            InputStream in = c.getInputStream();
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1024];
+            for (int n; (n = in.read(buf)) > 0 && b.size() < 4096; ) b.write(buf, 0, n);
+            return b.toString("UTF-8");
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    void conferirApp() {
+        final String base = endereco;
+        long agora = System.currentTimeMillis();
+        if (base == null || atualizando || agora - conferiuApp < CONFERIR_APP_MS) return;
+        conferiuApp = agora;
+        final String atual = versaoDoApp();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String texto = lerTexto(base + "app.json", 5000);
+                if (texto == null) return;
+                final String nova;
+                try {
+                    nova = new JSONObject(texto).optString("versao", "");
+                } catch (Exception e) {
+                    return;
+                }
+                if (codigoDe(nova) <= codigoDe(atual)) return;
+                if (nova.equals(preferencias.getString("depois", "")) && System.currentTimeMillis() - preferencias.getLong("depoisEm", 0) < DEPOIS_MS) return;
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        perguntarAtualizar(base, atual, nova);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    void perguntarAtualizar(final String base, String atual, final String nova) {
+        if (atualizando || isFinishing()) return;
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle(T.t("Versão nova do app"))
+                .setMessage(T.t("O Solar da casa tem a versão {nova} do app (este aparelho está com a {atual}). Atualizar agora?", "nova", nova, "atual", atual))
+                .setPositiveButton(T.t("Atualizar"), new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int qual) {
+                        baixarApp(base, nova);
+                    }
+                })
+                .setNegativeButton(T.t("Depois"), new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int qual) {
+                        preferencias.edit().putString("depois", nova).putLong("depoisEm", System.currentTimeMillis()).commit();
+                    }
+                })
+                .show();
+    }
+
+    // Do Android 7 em diante o APK fica na pasta do app e vai ao instalador pelo Pacote (content://); antes dele, o
+    // instalador só lê um arquivo que ele alcança (file://), na pasta do app no armazenamento.
+    File destinoDoApk() {
+        if (android.os.Build.VERSION.SDK_INT >= 24) return Pacote.arquivo(this);
+        File pasta = getExternalFilesDir(null);
+        return pasta == null ? null : new File(pasta, Pacote.ARQUIVO);
+    }
+
+    void baixarApp(final String base, final String nova) {
+        final File destino = destinoDoApk();
+        if (destino == null) { // sem armazenamento: o navegador baixa e o Android instala
+            abrirNoNavegador(base + "app.apk");
+            return;
+        }
+        atualizando = true;
+        final AlertDialog baixando = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setMessage(T.t("Baixando a versão nova do app..."))
+                .setCancelable(false)
+                .show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = baixar(base + "app.apk", destino);
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        atualizando = false;
+                        try {
+                            baixando.dismiss();
+                        } catch (RuntimeException e) {
+                            // a tela já fechou
+                        }
+                        if (ok) {
+                            preferencias.edit().putString("instalar", nova).putLong("instalarEm", System.currentTimeMillis()).commit();
+                            instalar(destino);
+                        }
+                        else Toast.makeText(Principal.this, T.t("Não consegui baixar a versão nova do app. Tento de novo mais tarde."), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // Baixa para um arquivo .parcial e só então troca: um APK pela metade nunca vai ao instalador.
+    static boolean baixar(String url, File destino) {
+        HttpURLConnection c = null;
+        File parcial = new File(destino.getPath() + ".parcial");
+        try {
+            File pasta = destino.getParentFile();
+            if (pasta != null && !pasta.isDirectory() && !pasta.mkdirs()) return false;
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(30000);
+            if (c.getResponseCode() != 200) return false;
+            InputStream in = c.getInputStream();
+            FileOutputStream out = new FileOutputStream(parcial);
+            long total = 0;
+            byte[] buf = new byte[16384];
+            byte[] inicio = new byte[2];
+            try {
+                for (int n; (n = in.read(buf)) > 0; ) {
+                    if (total < 2) System.arraycopy(buf, 0, inicio, (int) total, (int) Math.min(n, 2 - total));
+                    out.write(buf, 0, n);
+                    total += n;
+                    if (total > 64L * 1024 * 1024) return false;
+                }
+            } finally {
+                out.close();
+            }
+            // Um APK é um zip (começa com PK) e não é minúsculo.
+            if (total < 10000 || inicio[0] != 'P' || inicio[1] != 'K') return false;
+            destino.delete();
+            return parcial.renameTo(destino);
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) c.disconnect();
+            parcial.delete();
+        }
+    }
+
+    // Ligar "Fontes desconhecidas" (Android 5 a 7) fecha o instalador em alguns aparelhos: voltando ao app logo
+    // depois, ele abre a instalação de novo, uma vez. Já atualizado (ou passado o tempo), o APK baixado é apagado.
+    void retomarInstalacao() {
+        String pendente = preferencias.getString("instalar", "");
+        if (pendente.isEmpty()) return;
+        File apk = destinoDoApk();
+        boolean recente = System.currentTimeMillis() - preferencias.getLong("instalarEm", 0) < 10 * 60 * 1000L;
+        preferencias.edit().remove("instalar").remove("instalarEm").commit();
+        if (recente && apk != null && apk.isFile() && codigoDe(pendente) > codigoDe(versaoDoApp())) instalar(apk);
+        else if (apk != null) apk.delete();
+    }
+
+    void instalar(File apk) {
+        Uri uri = android.os.Build.VERSION.SDK_INT >= 24
+                ? Uri.parse("content://" + getPackageName() + ".pacote/" + Pacote.ARQUIVO)
+                : Uri.fromFile(apk);
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, APK);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(i); // do Android 8 em diante, na primeira vez, ele pede para liberar a instalação por este app
+        } catch (RuntimeException e) {
+            abrirNoNavegador(endereco + "app.apk");
+        }
+    }
+
+    void abrirNoNavegador(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show();
         }
     }
 

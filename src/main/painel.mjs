@@ -223,11 +223,20 @@ export function criarPainel(o) {
     fs.createReadStream(alvo).pipe(res);
   }
 
+  // A versão do APK que o Solar tem (o nome dele é solar-<versão>.apk), para o app saber se há uma mais nova e se
+  // atualizar por /app.apk. Sem o APK em mãos, versao vem vazia.
+  async function versaoDoApp(res) {
+    const alvo = await Promise.resolve(o.apk?.()).catch(() => null);
+    const versao = (alvo && /solar-(\d+\.\d+\.\d+)\.apk$/.exec(path.basename(alvo))?.[1]) || '';
+    json(res, 200, { ok: true, versao, tamanho: versao ? fs.statSync(alvo).size : 0 });
+  }
+
   const servidor = http.createServer((req, res) => {
     const url = String(req.url || '/');
     if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
     if (req.method === 'GET' && (url === '/app.apk' || url.startsWith('/app.apk?'))) return void app(res);
+    if (req.method === 'GET' && url === '/app.json') return void versaoDoApp(res);
     if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80), dev: Boolean(o.dev) });
     if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
     res.writeHead(405);

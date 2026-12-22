@@ -60,6 +60,15 @@ export const entradas = (url, token, dominio) => api(url, token, `config/config_
 export async function recarregarEntradas(url, token, dominio) {
   for (const e of await entradas(url, token, dominio)) await api(url, token, `config/config_entries/entry/${e.entry_id}/reload`, {});
 }
+// A central ligou antes da internet (o computador acabou de ligar, a rede do WSL ainda subindo): a conta que falhou
+// ao carregar (setup_error) não tenta de novo sozinha, e os aparelhos dela somem. Recarrega as que falharam;
+// devolve quantas ainda estão com erro (para tentar de novo mais tarde).
+export async function reanimarEntradas(url, token) {
+  const todas = await api(url, token, 'config/config_entries/entry');
+  const caidas = (Array.isArray(todas) ? todas : []).filter((e) => e.state === 'setup_error' && !e.disabled_by);
+  for (const e of caidas) await api(url, token, `config/config_entries/entry/${e.entry_id}/reload`, {}).catch(() => {});
+  return caidas.length;
+}
 // Desconectar: tira a integração da central (os aparelhos dela somem; nada muda no app da marca).
 export const removerEntrada = (url, token, id) => api(url, token, `config/config_entries/entry/${encodeURIComponent(id)}`, null, 'DELETE');
 

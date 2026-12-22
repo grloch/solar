@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Pedir para o app ficar fora da economia de bateria (o pedido abre a pergunta do Android; a pessoa decide). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Atualizar o app pelo Solar da casa: abrir a instalação do APK novo (a pessoa confirma). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="@string/nome"
@@ -54,9 +56,18 @@
 
         <receiver android:name=".Responder" android:exported="false" />
 
+        <!-- O APK da versão nova, para o instalador ler (Pacote.java). -->
+        <provider
+            android:name=".Pacote"
+            android:authorities="casa.solar.painel.pacote"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver android:name=".Ligou" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- Depois de atualizado, o Vigia volta sozinho. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

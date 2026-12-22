@@ -86,7 +86,7 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      trocáveis no menu), as opções do aparelho no menu ☰ da página (recarregar, tela inicial do aparelho, trocar de casa; antes de entrar, num botão no canto), e voz do
      Android para a página. As telas passam a ser geradas para o Chrome 87 (o WebView do Android 5 para
      por volta do 95), com o que falta em `antigos.ts`. O painel passa a vir ligado e o Solar pede ao Windows, uma vez, a regra do firewall
-     (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Falta: testar a conexão num aparelho, o APK
+     (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Testado num aparelho (Android 11) em 2026-12-22. Falta: o APK
      na Action e o Solar servindo o APK (um código QR em Meu perfil para instalar)
    - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
      escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
@@ -97,10 +97,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      pela rede de casa diz que ele chegou (mais firme que o ARP, que mente), e a queda dela por alguns minutos, que saiu; vai
      pelo mesmo `solar_presenca` da varredura e soma com ela
    - [ ] O avatar (o companion do mordomo, sem o que é da casa dele) e o botão do app trocando entre ele e a tela do Solar
-   - [ ] O que ficou das telas do celular: o visualizador do som na página do Spotify (o espectro do que toca no computador),
-     encerrar programa e reiniciar contêiner pelo Computador (com confirmação), esquecer um aparelho Bluetooth, e os minutos
+   - [ ] O que ficou das telas do celular (o visualizador do som no Spotify saiu em 2026-12-22, ver Feito): encerrar programa e reiniciar contêiner pelo Computador (com confirmação), esquecer um aparelho Bluetooth, e os minutos
      do protetor e as horas da noite ajustáveis
-2. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Feito também: Xiaomi e as outras da central pelo assistente genérico. Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), as que entram pela conta da marca e pedem uma credencial de aplicativo na central (Spotify, Google...)
+2. [ ] **Integrações pelo Solar** (aba Integrações, `integracoes.mjs`). Feito: Tuya (Xtend Tuya instalada pelo Solar, código de usuário + QR code do app, chaves da casa) e Bambu Lab (IP e número de série achados na rede, mais o código de acesso do visor). Feito também: Xiaomi e as outras da central pelo assistente genérico. Falta: cadastro próprio do Solar na Tuya (hoje o app mostra "Home Assistant" ao autorizar), as que entram pela conta da marca e pedem uma credencial de aplicativo na central (Google...; o Spotify o Solar já faz direto, sem a central, desde 2026-12-22)
 3. [ ] **HA sem as telas dele** (a tela Casa já é do Solar; falta o resto): telas do Solar para cômodos, aparelhos, automações por blueprint, histórico e
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)

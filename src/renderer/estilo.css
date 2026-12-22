@@ -1272,6 +1272,8 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 @media (max-width: 760px) { .com-indice { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; } .indice button { font-size: 13px; padding: 6px 8px; } }
 /* Só para leitores de tela. */
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.painel-app { margin-top: 18px; padding-top: 18px; border-top: 1px solid rgb(var(--tinta) / 0.08); }
+.painel-app h4 { margin: 0 0 6px; }
 .pc-casa ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .pc-casa li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgb(var(--tinta) / 0.08); }
 .pc-casa li > span { display: flex; flex-direction: column; }

@@ -88,8 +88,9 @@ Também na documentação: https://grloch.github.io/solar/#roadmap (manter os do
      trocáveis no menu), as opções do aparelho no menu ☰ da página (recarregar, tela inicial do aparelho, trocar de casa; antes de entrar, num botão no canto), e voz do
      Android para a página. As telas passam a ser geradas para o Chrome 87 (o WebView do Android 5 para
      por volta do 95), com o que falta em `antigos.ts`. O painel passa a vir ligado e o Solar pede ao Windows, uma vez, a regra do firewall
-     (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Testado num aparelho (Android 11) em 2026-12-22. Falta: o APK
-     na Action e o Solar servindo o APK (um código QR em Meu perfil para instalar)
+     (só a porta, só a rede de casa): quem usa não precisa mexer no Windows. Testado num aparelho (Android 11) em 2026-12-22. O APK sai
+     na Action junto dos instaladores e o Solar o serve na rede de casa (`/app.apk`, com o código QR em Meu perfil) desde
+     2026-12-22; falta pôr a chave de assinatura nos segredos do repositório (SOLAR_ANDROID_CHAVE_B64 e SOLAR_ANDROID_SENHA)
    - [ ] Login de painel da casa (o aparelho não é de um morador: um código que o administrador gera, com o perfil
      escolhido) e os avisos e as perguntas com botões nos dois lugares (o painel e o Telegram), como no mordomo: o aviso
      aparece e é falado no painel da casa (no celular pessoal, só aparece), e responder num fecha a pergunta no outro. No celular pessoal, em casa,

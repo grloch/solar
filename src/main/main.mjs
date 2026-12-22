@@ -1809,6 +1809,7 @@ async function ligarPainel() {
   if (painel || !c?.instalado || rede.ehRede(c) || c.painel?.ligado === false) return;
   painel = criarPainel({
     pasta: renderer('dist'),
+    apk: () => apkDoApp(),
     porta: portaDoPainel(),
     casa: () => lerConfig().casa,
     dev: DEV,
@@ -1848,6 +1849,34 @@ async function desligarPainel() {
   painel = null;
   await p?.fechar();
 }
+// O APK do app do Android desta versão: o que a Action anexou ao release (guardado na pasta do Solar) ou, no
+// desenvolvimento, o do npm run android. Servido pelo painel em /app.apk, para instalar pelo código QR de Meu perfil.
+const APK_DO_RELEASE = (v) => `https://github.com/grloch/solar/releases/download/v${v}/solar-${v}.apk`;
+let apkPedido = null; // { em, promessa }
+async function apkDoApp() {
+  const versao = app.getVersion();
+  const local = path.join(aqui, '..', '..', 'dist-android', `solar-${versao}.apk`);
+  if (DEV && fs.existsSync(local)) return local;
+  const guardado = path.join(app.getPath('userData'), 'android', `solar-${versao}.apk`);
+  if (fs.existsSync(guardado)) return guardado;
+  if (apkPedido && Date.now() - apkPedido.em < 30 * 60e3) return apkPedido.promessa; // sem o APK: tenta de novo em meia hora
+  const promessa = (async () => {
+    try {
+      const r = await fetch(APK_DO_RELEASE(versao), { signal: AbortSignal.timeout(60e3) });
+      if (!r.ok) return null;
+      const dados = Buffer.from(await r.arrayBuffer());
+      if (dados.length < 10e3 || dados.subarray(0, 2).toString() !== 'PK') return null; // um APK é um zip
+      fs.mkdirSync(path.dirname(guardado), { recursive: true });
+      fs.writeFileSync(guardado + '.parcial', dados);
+      fs.renameSync(guardado + '.parcial', guardado);
+      return guardado;
+    } catch {
+      return null;
+    }
+  })();
+  apkPedido = { em: Date.now(), promessa };
+  return promessa;
+}
 ipcMain.handle('painel:ler', async () => {
   const c = lerConfig();
   const pode = !rede.ehRede(c);
@@ -1860,6 +1889,9 @@ ipcMain.handle('painel:ler', async () => {
     admin: await souAdmin(),
     enderecos: lista,
     qr: lista[0] ? await QRCode.toDataURL(lista[0], { margin: 1, width: 240 }) : '',
+    // O app do Android pelo próprio Solar: o código QR leva ao /app.apk do painel (só com o APK desta versão em mãos).
+    qrDoApp: lista[0] && (await Promise.race([apkDoApp(), new Promise((r) => setTimeout(() => r(null), 8000))])) ? await QRCode.toDataURL(`${lista[0].replace(/\/$/, '')}/app.apk`, { margin: 1, width: 240 }) : '',
+    enderecoDoApp: lista[0] ? `${lista[0].replace(/\/$/, '')}/app.apk` : '',
     celulares: Object.keys(c.celulares || {}).length,
     semFirewall: ligado && Boolean(c.painel?.firewallRecusado), // o Windows ainda barra os celulares
   };

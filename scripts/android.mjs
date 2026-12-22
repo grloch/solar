@@ -69,6 +69,8 @@ function chave() {
     if (!process.env.SOLAR_ANDROID_SENHA) throw new Error('Falta SOLAR_ANDROID_SENHA.');
     return { arquivo: process.env.SOLAR_ANDROID_CHAVE, senha: process.env.SOLAR_ANDROID_SENHA };
   }
+  // Na Action, nunca uma chave nova: o APK assinado com outra chave não atualiza o app instalado.
+  if (process.env.CI) throw new Error('Falta a chave de assinatura (SOLAR_ANDROID_CHAVE e SOLAR_ANDROID_SENHA).');
   const pasta = path.join(os.homedir(), '.solar');
   const arquivo = path.join(pasta, 'android.jks');
   const arqSenha = path.join(pasta, 'android.senha');

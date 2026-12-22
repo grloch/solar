@@ -188,10 +188,22 @@ export function criarPainel(o) {
     fs.createReadStream(alvo).pipe(res);
   }
 
+  // O app do Android, para instalar pelo código QR de Meu perfil: o Solar guarda o APK da versão dele (o.apk).
+  async function app(res) {
+    const alvo = await Promise.resolve(o.apk?.()).catch(() => null);
+    if (!alvo) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:18px sans-serif;padding:24px;background:#121212;color:#eee"><p>O app do Android desta versão do Solar ainda não está disponível. Tente de novo mais tarde.</p></body>');
+    }
+    res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="solar.apk"', 'Content-Length': fs.statSync(alvo).size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(alvo).pipe(res);
+  }
+
   const servidor = http.createServer((req, res) => {
     const url = String(req.url || '/');
     if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
+    if (req.method === 'GET' && (url === '/app.apk' || url.startsWith('/app.apk?'))) return void app(res);
     if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80), dev: Boolean(o.dev) });
     if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
     res.writeHead(405);

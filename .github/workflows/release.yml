@@ -31,3 +31,41 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+  # O app do Android (scripts/android.mjs, só as ferramentas do SDK), anexado ao mesmo release depois dos instaladores:
+  # o Solar instalado baixa de lá e serve na rede de casa (/app.apk, com o código QR em Meu perfil). A assinatura é
+  # sempre a mesma chave, nos segredos do repositório (SOLAR_ANDROID_CHAVE_B64, o .jks em base64, e SOLAR_ANDROID_SENHA);
+  # sem eles, o APK fica de fora e o resto do release segue.
+  android:
+    needs: instaladores
+    runs-on: ubuntu-latest
+    env:
+      CHAVE_B64: ${{ secrets.SOLAR_ANDROID_CHAVE_B64 }}
+    steps:
+      - if: env.CHAVE_B64 == ''
+        run: echo '::warning::Sem a chave de assinatura do Android nos segredos (SOLAR_ANDROID_CHAVE_B64), o APK fica de fora deste release.'
+      - if: env.CHAVE_B64 != ''
+        uses: actions/checkout@v4
+      - if: env.CHAVE_B64 != ''
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: env.CHAVE_B64 != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: env.CHAVE_B64 != ''
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" "platforms;android-34" > /dev/null
+      - if: env.CHAVE_B64 != ''
+        run: |
+          echo "$CHAVE_B64" | base64 -d > "$RUNNER_TEMP/android.jks"
+          node scripts/android.mjs
+          rm -f "$RUNNER_TEMP/android.jks"
+        env:
+          SOLAR_ANDROID_CHAVE: ${{ runner.temp }}/android.jks
+          SOLAR_ANDROID_SENHA: ${{ secrets.SOLAR_ANDROID_SENHA }}
+      - if: env.CHAVE_B64 != '' && startsWith(github.ref, 'refs/tags/v')
+        run: gh release upload "$GITHUB_REF_NAME" dist-android/solar-*.apk --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

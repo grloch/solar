@@ -166,6 +166,8 @@ interface Painel {
   admin: boolean;
   enderecos: string[];
   qr: string;
+  qrDoApp?: string;
+  enderecoDoApp?: string;
   celulares: number;
 }
 // O painel no celular: o Solar da casa serve as telas na rede de casa (ligado por padrão; um administrador pode
@@ -205,6 +207,16 @@ function PainelNoCelular() {
             {p.enderecos.length ? <ul className="painel-enderecos">{p.enderecos.map((e) => <li key={e}><code>{e}</code></li>)}</ul> : <p className="apagado">Este computador não está em nenhuma rede agora.</p>}
             <p className="apagado">Entre com o seu usuário e a sua senha da casa. Para a parede, use um app de quiosque (como o Fully Kiosk) com esse endereço. {p.celulares ? `${p.celulares} ${p.celulares === 1 ? 'celular entrou' : 'celulares entraram'}.` : ''}</p>
             {p.admin && <div className="acoes esquerda"><button id="painel-desligar" onClick={() => ligar(false)}>Desligar (os celulares saem)</button></div>}
+          </div>
+        </div>
+      )}
+      {p.ligado && p.qrDoApp && (
+        <div className="painel-celular painel-app">
+          <img src={p.qrDoApp} alt="Código QR para baixar o app do Android" className="qr" />
+          <div>
+            <h4>O app do Android</h4>
+            <p>Leia o código com a câmera do celular (no Wi-Fi de casa) e abra o arquivo baixado para instalar. Do Android 5 em diante.</p>
+            <p className="apagado">Na primeira vez, o Android pede para permitir a instalação pelo navegador ("Instalar apps desconhecidos"): permita só para ele. Ou abra no celular: <code>{p.enderecoDoApp}</code></p>
           </div>
         </div>
       )}

@@ -29,7 +29,7 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa } from './moradores.mjs';
+import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa, RESUMO_PADRAO } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import { usarIdioma, idiomaAgora, t, nt } from './traduzir.mjs';
@@ -1434,7 +1434,7 @@ async function lerEventosPorTras() {
 // Os streamings que a pessoa assina (Lazer), a ordem do menu do celular e os gráficos do som. Ficam no moradores.json, como o
 // local: no Solar conectado pela rede, só se lê.
 let filaDePreferencias = Promise.resolve();
-const cidadesDe = (m) => ({ feriadosCidades: (m.feriadosCidades || []).map(lerCidade), agendaNoPainel: m.agendaNoPainel === true });
+const cidadesDe = (m) => ({ feriadosCidades: (m.feriadosCidades || []).map(lerCidade), agendaNoPainel: m.agendaNoPainel === true, resumoDoDia: m.resumoDoDia || RESUMO_PADRAO });
 const somDe = (m) => ({ graficosDoSom: m.graficosDoSom !== false, estiloDoSom: m.estiloDoSom || 'barras', somNoProtetor: m.somNoProtetor === true });
 ipcMain.handle('perfil:preferencias', async (_e, mudar) => {
   try {

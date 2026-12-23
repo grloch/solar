@@ -307,6 +307,7 @@ export async function definirLocal(destino, id, local) {
 
 // O que cada morador escolhe: os streamings que assina (Lazer), a ordem do menu do celular e os gráficos do som.
 // Não é segredo: fica no moradores.json, como o local. Lista vazia (ou o padrão) apaga.
+export const RESUMO_PADRAO = { manha: '06:00', noite: null };
 export const PREFERENCIAS = {
   streamings: (v) => [...new Set((Array.isArray(v) ? v : []).map(String).filter((s) => /^[a-z0-9]{2,20}$/.test(s)))].slice(0, 30),
   // A ordem dos blocos do menu do celular (ids das páginas), escolhida no computador. Vazia: a ordem padrão.
@@ -324,6 +325,13 @@ export const PREFERENCIAS = {
   presencaApp: (v) => (v === true ? true : undefined),
   // O idioma escolhido em Meu perfil, para a assistente (o Telegram); sem ele, o do Telegram da pessoa.
   idioma: (v) => (['en', 'pt', 'es'].includes(v) ? v : undefined),
+  // O resumo do dia (hoje/BomDia.tsx): de manhã, o de hoje; à noite, o de amanhã; cada um com a hora ou null (desligado).
+  // Sem nada gravado vale o padrão (de manhã às 6h, à noite desligado).
+  resumoDoDia: (v) => {
+    const hora = (x, padrao) => (x === null || x === false ? null : /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x)) ? String(x) : padrao);
+    const r = { manha: hora(v?.manha, RESUMO_PADRAO.manha), noite: hora(v?.noite, RESUMO_PADRAO.noite) };
+    return r.manha === RESUMO_PADRAO.manha && r.noite === RESUMO_PADRAO.noite ? undefined : r;
+  },
 };
 export async function definirPreferencias(destino, id, mudar) {
   const dados = JSON.parse((await ler(destino, 'moradores.json')) || '{"moradores":[]}');

@@ -11,6 +11,7 @@ import LigarTelegram from './LigarTelegram';
 import MinhasAgendas from './agenda/MinhasAgendas';
 import MeusFeriados from './agenda/MeusFeriados';
 import LocalDoTempo, { type Local } from './tempo/LocalDoTempo';
+import { RESUMO_MUDOU, RESUMO_PADRAO, type Quando, type ResumoEscolhido } from './hoje/BomDia';
 import { chamar, fundoDe, limparErro, NO_CELULAR, useMensagem, type Config, type Fundo, type Resposta } from './solar';
 import { tb } from './rico';
 import { t, seguirIdioma, IDIOMA_DO_APARELHO, IDIOMAS } from './idioma';
@@ -83,6 +84,52 @@ function MeuFundo() {
           </div>
         );
       })}
+      <Msg m={msg} />
+    </section>
+  );
+}
+
+// O resumo do dia (hoje/BomDia.tsx): de manhã, o de hoje; à noite, o de amanhã; cada um ligado ou não e com a hora.
+// Vale em todos os aparelhos da pessoa (fica com ela, no Solar da casa).
+function MeuResumo({ rede }: { rede: boolean }) {
+  const [escolha, setEscolha] = useState<ResumoEscolhido | null>(null);
+  const [horas, setHoras] = useState<ResumoEscolhido>(RESUMO_PADRAO); // a última hora de cada um, para religar com ela
+  const [msg, avisar] = useMensagem();
+  useEffect(() => void chamar<Resposta & { resumoDoDia?: ResumoEscolhido }>('perfil:preferencias').then((r) => {
+    const e = (r.ok && r.resumoDoDia) || RESUMO_PADRAO;
+    setEscolha(e);
+    setHoras({ manha: e.manha || '06:00', noite: e.noite || '21:00' });
+  }, () => setEscolha(RESUMO_PADRAO)), []);
+  const gravar = async (nova: ResumoEscolhido) => {
+    setEscolha(nova);
+    const r = await chamar<Resposta & { resumoDoDia?: ResumoEscolhido }>('perfil:preferencias', { resumoDoDia: nova }).catch((e) => ({ ok: false, mensagem: limparErro(e), resumoDoDia: undefined }));
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    avisar('');
+    if (r.resumoDoDia) setEscolha(r.resumoDoDia);
+    window.dispatchEvent(new Event(RESUMO_MUDOU));
+  };
+  const linhas: [Quando, string, string][] = [
+    ['manha', t('De manhã'), t('O seu dia de hoje: o tempo, os compromissos, as tarefas e o que pede atenção.')],
+    ['noite', t('À noite'), t('O seu dia de amanhã, para se preparar antes de dormir.')],
+  ];
+  return (
+    <section className="grupo" id="meu-resumo">
+      <h3>{t('Resumo do dia')}</h3>
+      <p className="apagado">{t('Aparece sozinho na primeira vez que você usa o Solar depois da hora escolhida, uma vez por dia, no computador e no celular.')}</p>
+      {linhas.map(([q, titulo, ajuda]) => {
+        const ligado = Boolean(escolha?.[q]);
+        return (
+          <div key={q} className="fundo-linha">
+            <div><b>{titulo}</b><small className="apagado">{ajuda}</small></div>
+            <div className="linha resumo-linha">
+              <input type="time" aria-label={t('Hora: {titulo}', { titulo })} value={escolha?.[q] || horas[q] || ''} disabled={!escolha || !ligado || rede}
+                onChange={(e) => { const v = e.target.value; if (!/^\d{2}:\d{2}$/.test(v) || !escolha) return; setHoras({ ...horas, [q]: v }); void gravar({ ...escolha, [q]: v }); }} />
+              <Chave nome={titulo} ligada={ligado} travada={!escolha || rede} mudar={(sim) => escolha && void gravar({ ...escolha, [q]: sim ? horas[q] || RESUMO_PADRAO.manha : null })} />
+            </div>
+          </div>
+        );
+      })}
+      {rede && <p className="apagado">{t('Isso se faz no Solar que cuida da casa.')}</p>}
       <Msg m={msg} />
     </section>
   );
@@ -521,6 +568,7 @@ export default function MeuPerfil() {
       {!NO_CELULAR && <EsteComputador />}
       {!NO_CELULAR && <PainelNoCelular />}
       {!NO_CELULAR && <MenuDoCelular admin={p.admin} />}
+      <MeuResumo rede={dados.rede} />
       <MinhasAgendas rede={dados.rede} />
       <MeusFeriados />
       <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />

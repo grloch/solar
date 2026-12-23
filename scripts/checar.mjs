@@ -1221,6 +1221,12 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const ufs = new Set(['sc']);
   ok(JSON.stringify(ev.noRaio('Vila Nova, SC', raio, ufs)) === '{"cidade":"Vila Nova","km":7}' && !ev.noRaio('Vila Nova, SP', raio, ufs) && !ev.noRaio('Rio de Janeiro, RJ', raio, ufs) && !ev.noRaio('Evento Online', raio, ufs) && ev.noRaio('Serra Alta, sc', raio, ufs)?.km === 14, 'eventos: só os de cidade no raio, com a distância dela');
   ok(JSON.stringify(mo.PREFERENCIAS.streamings(['netflix', 'netflix', 'X Y', 'prime'])) === '["netflix","prime"]', 'séries e filmes: as preferências chegam limpas');
+  {
+    const r = mo.PREFERENCIAS.resumoDoDia;
+    ok(r({ manha: '06:00', noite: null }) === undefined && r(undefined) === undefined, 'resumo do dia: o padrão (de manhã às 6h) não se grava');
+    ok(JSON.stringify(r({ manha: null, noite: '21:30' })) === '{"manha":null,"noite":"21:30"}', 'resumo do dia: desligar a manhã e ligar a noite');
+    ok(JSON.stringify(r({ manha: '25:00', noite: 'x; rm' })) === undefined || r({ manha: '25:00', noite: 'x' }) === undefined, 'resumo do dia: hora que não é hora volta ao padrão');
+  }
 }
 
 // Spotify (spotify.mjs) e o computador da casa (computador.mjs): as partes que não falam com a rede nem com o Windows.

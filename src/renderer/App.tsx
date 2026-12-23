@@ -14,6 +14,7 @@ import Previa from './mordomo/Previa';
 import PaginaAgenda from './agenda/PaginaAgenda';
 import PaginaTempo from './tempo/PaginaTempo';
 import PaginaHoje from './hoje/PaginaHoje';
+import BomDia from './hoje/BomDia';
 import PaginaSeries from './series/PaginaSeries';
 import PaginaHistorico from './historico/PaginaHistorico';
 import PaginaImpressora from './impressora/PaginaImpressora';
@@ -356,6 +357,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'sobre' && <Sobre />}
         {aba === 'avatares' && <Avatares />}
       </section>
+      <BomDia nome={painelDaCasa ? undefined : sessao.nome} quem={sessao.moradorId || sessao.painelId || sessao.nome} irHoje={sublinks.some((p) => p.id === 'hoje') ? () => abrir('m:hoje') : undefined} />
       {NO_CELULAR && <Parede nome={sessao.nome} aba={aba} />}
       {NO_CELULAR && <Avisos fala={painelDaCasa || ehPainel()} />}
     </div>

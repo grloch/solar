@@ -815,6 +815,10 @@
   "en": "A change here applies only to this device. A resident who follows the profile changes along with it; sets are changed in Profiles, on the side bar.",
   "es": "El cambio aquí vale solo para este aparato. El residente que sigue el perfil cambia junto con él; los conjuntos se cambian en Perfiles, en la barra lateral."
  },
+ "À noite": {
+  "en": "In the evening",
+  "es": "Por la noche"
+ },
  "A ordem dos blocos do menu (☰) no celular: arraste cada um até o lugar, ou use as setas. Configurações fica sempre no fim. Uma página que você não vê some de lá sozinha.": {
   "en": "The order of the menu blocks (☰) on the phone: drag each one into place, or use the arrows. Settings always stays at the end. A page you can't see disappears from there by itself.",
   "es": "El orden de los bloques del menú (☰) en el celular: arrastre cada uno hasta su lugar, o use las flechas. Configuración queda siempre al final. Una página que usted no ve desaparece de allí sola."
@@ -1227,6 +1231,14 @@
   "en": "Calendar deleted.",
   "es": "Agenda borrada."
  },
+ "Agenda livre amanhã.": {
+  "en": "Nothing on the calendar tomorrow.",
+  "es": "Agenda libre mañana."
+ },
+ "Agenda livre hoje.": {
+  "en": "Nothing on the calendar today.",
+  "es": "Agenda libre hoy."
+ },
  "Agendas": {
   "en": "Calendars",
   "es": "Agendas"
@@ -1375,6 +1387,10 @@
   "en": "tomorrow at {hora}",
   "es": "mañana a las {hora}"
  },
+ "Amanhã, {data}": {
+  "en": "Tomorrow, {data}",
+  "es": "Mañana, {data}"
+ },
  "Amarelo": {
   "en": "Yellow",
   "es": "Amarillo"
@@ -1490,6 +1506,10 @@
  "Aparece no Home Assistant e nas mensagens.": {
   "en": "Shows up in Home Assistant and in the messages.",
   "es": "Aparece en Home Assistant y en los mensajes."
+ },
+ "Aparece sozinho na primeira vez que você usa o Solar depois da hora escolhida, uma vez por dia, no computador e no celular.": {
+  "en": "Shows up on its own the first time you use Solar after the chosen time, once a day, on the computer and on the phone.",
+  "es": "Aparece solo la primera vez que usas Solar después de la hora elegida, una vez al día, en la computadora y en el celular."
  },
  "aparelho": {
   "en": "device",
@@ -1807,6 +1827,10 @@
   "en": "Good evening",
   "es": "Buenas noches"
  },
+ "Boa noite, {nome}": {
+  "en": "Good evening, {nome}",
+  "es": "Buenas noches, {nome}"
+ },
  "Boa tarde": {
   "en": "Good afternoon",
   "es": "Buenas tardes"
@@ -1826,6 +1850,10 @@
  "Bom dia": {
   "en": "Good morning",
   "es": "Buenos días"
+ },
+ "Bom dia, {nome}": {
+  "en": "Good morning, {nome}",
+  "es": "Buenos días, {nome}"
  },
  "Bot próprio (opcional)": {
   "en": "Own bot (optional)",
@@ -2154,6 +2182,14 @@
  "Chuva forte": {
   "en": "Heavy rain",
   "es": "Lluvia fuerte"
+ },
+ "Chuva perto das {hora}. Leve guarda-chuva.": {
+  "en": "Rain around {hora}. Take an umbrella.",
+  "es": "Lluvia cerca de las {hora}. Lleva paraguas."
+ },
+ "Chuva prevista para amanhã. Leve guarda-chuva.": {
+  "en": "Rain expected tomorrow. Take an umbrella.",
+  "es": "Lluvia prevista para mañana. Lleva paraguas."
  },
  "Chuva provável às {horaMinuto}": {
   "en": "Rain likely at {horaMinuto}",
@@ -2647,6 +2683,10 @@
   "en": "Late at night, only the clock, very dim.",
   "es": "De madrugada, solo el reloj, bien tenue."
  },
+ "De manhã": {
+  "en": "In the morning",
+  "es": "Por la mañana"
+ },
  "Dê um nome ao painel (por exemplo, Sala).": {
   "en": "Give the panel a name (for example, Living room).",
   "es": "Dele un nombre al panel (por ejemplo, Sala)."
@@ -2958,6 +2998,14 @@
  "Dúvida": {
   "en": "Doubt",
   "es": "Duda"
+ },
+ "E {n} abertas sem data.": {
+  "en": "And {n} open with no date.",
+  "es": "Y {n} abiertas sin fecha."
+ },
+ "E 1 aberta sem data.": {
+  "en": "And 1 open with no date.",
+  "es": "Y 1 abierta sin fecha."
  },
  "É como ela se apresenta no bot, no painel e na voz.": {
   "en": "It's how it introduces itself in the bot, on the panel and by voice.",
@@ -4079,6 +4127,10 @@
   "en": "Time, what's left today and the calendar, moving around",
   "es": "Hora, lo que falta hoy y la agenda, cambiando de lugar"
  },
+ "Hora: {titulo}": {
+  "en": "Time: {titulo}",
+  "es": "Hora: {titulo}"
+ },
  "hóspede": {
   "en": "guest",
   "es": "huésped"
@@ -4714,6 +4766,10 @@
  "Meu Telegram": {
   "en": "My Telegram",
   "es": "Mi Telegram"
+ },
+ "mín. {min}° / máx. {max}°": {
+  "en": "low {min}° / high {max}°",
+  "es": "mín. {min}° / máx. {max}°"
  },
  "Minha música no Solar de casa": {
   "en": "My music on the home Solar",
@@ -5379,6 +5435,14 @@
   "en": "No open tasks.",
   "es": "Ninguna tarea abierta."
  },
+ "Nenhuma tarefa para amanhã.": {
+  "en": "No tasks for tomorrow.",
+  "es": "Ninguna tarea para mañana."
+ },
+ "Nenhuma tarefa para hoje.": {
+  "en": "No tasks for today.",
+  "es": "Ninguna tarea para hoy."
+ },
  "Neste computador": {
   "en": "On this computer",
   "es": "En esta computadora"
@@ -5934,6 +5998,14 @@
  "O seu acesso: {toLowerCase}.": {
   "en": "Your access: {toLowerCase}.",
   "es": "Su acceso: {toLowerCase}."
+ },
+ "O seu dia de amanhã, para se preparar antes de dormir.": {
+  "en": "Your day tomorrow, to get ready before bed.",
+  "es": "Tu día de mañana, para prepararte antes de dormir."
+ },
+ "O seu dia de hoje: o tempo, os compromissos, as tarefas e o que pede atenção.": {
+  "en": "Your day today: the weather, appointments, tasks and what needs attention.",
+  "es": "Tu día de hoy: el tiempo, los compromisos, las tareas y lo que pide atención."
  },
  "o site da marca devolveu um erro no login": {
   "en": "the brand's site returned an error at sign-in",
@@ -7171,6 +7243,10 @@
   "en": "How many days",
   "es": "Cuántos días"
  },
+ "Quase tudo em ordem por aqui.": {
+  "en": "Almost everything is in order here.",
+  "es": "Casi todo en orden por aquí."
+ },
  "Quem": {
   "en": "Who",
   "es": "Quién"
@@ -7439,6 +7515,18 @@
   "en": "Strange response from Solar.",
   "es": "Respuesta extraña de Solar."
  },
+ "Resumo de amanhã": {
+  "en": "Tomorrow's summary",
+  "es": "Resumen de mañana"
+ },
+ "Resumo de hoje": {
+  "en": "Today's summary",
+  "es": "Resumen de hoy"
+ },
+ "Resumo do dia": {
+  "en": "Daily summary",
+  "es": "Resumen del día"
+ },
  "Reuniões recusadas e canceladas": {
   "en": "Declined and canceled meetings",
   "es": "Reuniones rechazadas y canceladas"
@@ -7638,6 +7726,14 @@
  "sem chuva": {
   "en": "no rain",
   "es": "sin lluvia"
+ },
+ "Sem chuva prevista para amanhã.": {
+  "en": "No rain expected tomorrow.",
+  "es": "Sin lluvia prevista para mañana."
+ },
+ "Sem chuva prevista para hoje.": {
+  "en": "No rain expected today.",
+  "es": "Sin lluvia prevista para hoy."
  },
  "Sem cômodo": {
   "en": "No room",
@@ -8359,6 +8455,10 @@
   "en": "All good: Docker {docker}, Compose {compose} ({arquitetura}).",
   "es": "Todo bien: Docker {docker}, Compose {compose} ({arquitetura})."
  },
+ "Tudo em ordem por aqui.": {
+  "en": "Everything is in order here.",
+  "es": "Todo en orden por aquí."
+ },
  "Tudo em ordem.": {
   "en": "All in order.",
   "es": "Todo en orden."
@@ -8543,6 +8643,10 @@
   "en": "They apply to the next cleaning, of the whole house or of the rooms.",
   "es": "Valen para la próxima limpieza, de toda la casa o de los ambientes."
  },
+ "Valeu, fechar": {
+  "en": "Thanks, close",
+  "es": "Gracias, cerrar"
+ },
  "Valor": {
   "en": "Value",
   "es": "Valor"
@@ -8618,6 +8722,10 @@
  "Ver no TMDB": {
   "en": "See on TMDB",
   "es": "Ver en TMDB"
+ },
+ "Ver o dia": {
+  "en": "See the day",
+  "es": "Ver el día"
  },
  "Ver os detalhes": {
   "en": "See the details",

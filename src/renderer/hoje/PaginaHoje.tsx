@@ -12,6 +12,7 @@ import { useAtencao, type Atencao } from '../casa/atencao';
 import { hora, inicioDoDia, maisDias, useAgenda, useAgora, type Evento } from '../agenda/dados';
 import { useJanelasDaAgenda } from '../agenda/Lista';
 import { t, LOCAL } from '../idioma';
+import { ResumoDoDia, type Quando } from './BomDia';
 
 const DESFAZER_MS = 3000;
 const LER_MS = 5 * 60e3;
@@ -32,7 +33,7 @@ type Lista = Resposta & { tarefas: Tarefa[]; semToken?: boolean; rede?: boolean;
 const PRIORIDADES: [number, string][] = [[4, t('Urgente')], [3, t('Alta')], [2, t('Média')], [1, t('Normal')]];
 const todoistDaTarefa = (id: string) => `https://app.todoist.com/app/task/${encodeURIComponent(id)}`;
 
-const diaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const diaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const diaCurto = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 // "2026-12-21T14:30" (o campo datetime-local) a partir de um instante, na hora daqui.
 const campoDeHora = (iso: string) => {
@@ -48,7 +49,7 @@ function extras(tarefa2: Tarefa) {
   return partes.join(' · ');
 }
 // Vencimento curto: "atrasada", "hoje 10:00", "amanhã", "15/12".
-function vence(due: string): { texto: string; atrasada: boolean } {
+export function vence(due: string): { texto: string; atrasada: boolean } {
   const comHora = due.length > 10;
   const quando = comHora ? new Date(due) : null;
   const dia = quando ? diaLocal(quando) : due;
@@ -83,7 +84,7 @@ function somaDoDia(eventos: Evento[], dia: number) {
 }
 
 // aoEditar: o botão direito na linha também abre a edição (pedido do usuário; o botão Editar fica sempre à vista).
-function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onClick, titulo, aoEditar }: { icone: NomeIcone; texto: string; hora?: string; detalhe?: string; urgente?: boolean; feito?: boolean; children?: React.ReactNode; onClick?: () => void; titulo?: string; aoEditar?: () => void }) {
+export function Linha({ icone, texto, hora: h, detalhe, urgente, feito, children, onClick, titulo, aoEditar }: { icone: NomeIcone; texto: string; hora?: string; detalhe?: string; urgente?: boolean; feito?: boolean; children?: React.ReactNode; onClick?: () => void; titulo?: string; aoEditar?: () => void }) {
   const corpo = (
     <>
       <Icone nome={icone} />
@@ -300,6 +301,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
   const { janelas, abrir } = useJanelasDaAgenda(dados);
   const casa = useCasa();
   const daCasa = useAtencao();
+  const [resumo, setResumo] = useState<Quando | null>(null);
   // Episódio novo hoje das séries acompanhadas (Lazer), como no mordomo.
   const [episodios, setEpisodios] = useState<{ id: number; nome: string; temporada: number; episodio: number; hora?: string; aprox?: boolean }[]>([]);
   useEffect(() => {
@@ -320,6 +322,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
   return (
     <Tela id="hoje">
       <Topo><h2>{t('Hoje')}</h2></Topo>
+      <div className="acoes esquerda"><button onClick={() => setResumo('manha')}>{t('Resumo de hoje')}</button><button onClick={() => setResumo('noite')}>{t('Resumo de amanhã')}</button></div>
       <div className="hoje">
         <div>
           <section className="hoje-secao">
@@ -352,6 +355,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
         </section>
       </div>
       {janelas}
+      {resumo && <ResumoDoDia quando={resumo} fechar={() => setResumo(null)} />}
     </Tela>
   );
 }

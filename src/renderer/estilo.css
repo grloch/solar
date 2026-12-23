@@ -1491,6 +1491,20 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .avatares-botoes button:hover { border-color: var(--borda); }
 .avatares-botoes button.ligado { background: var(--texto); color: var(--fundo); }
 
+/* Resumo da manhã (o "Bom dia", hoje/BomDia.tsx) */
+.bom-dia { overflow-y: auto; min-height: 0; }
+.bom-dia-data { margin: 0 0 2px; font-size: 20px; font-weight: 600; }
+.bom-dia > .apagado { margin: 0 0 22px; }
+.bom-dia-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.bom-dia-tempo { display: flex; align-items: center; gap: 14px; }
+.bom-dia-tempo .icone { width: 40px; height: 40px; color: var(--sol); flex: none; }
+.bom-dia-tempo p { margin: 0 0 4px; }
+.bom-dia-tempo b { font-size: 22px; }
+.resumo-linha { align-items: center; gap: 12px !important; }
+.resumo-linha input[type='time'] { width: auto; }
+.bom-dia-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+@media (max-width: 760px) { .bom-dia-colunas { grid-template-columns: 1fr; gap: 0; } }
+
 /* Tema claro (fundo branco): as cores escritas direto acima, que só servem no escuro. */
 :root[data-fundo='branco'] {
   .lateral { background: rgb(0 0 0 / 0.03); }

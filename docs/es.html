@@ -84,6 +84,11 @@
       estado, avanzado y las cámaras en vivo quedan en la computadora.</li>
     <li>Funciona con Solar abierto en la computadora de la casa y el celular en el Wi-Fi de casa. Sin él, el celular
       muestra "Buscando el Solar de la casa" y no avanza hasta que vuelva.</li>
+    <li>El inicio de sesión y las pantallas van cifrados (HTTPS), con un certificado del propio Solar: la app de Android
+      guarda su huella en la primera conexión y después solo acepta ese. En el navegador, el celular avisa que el
+      certificado no es conocido; acéptelo una vez. Si Solar se reinstala, elíjalo de nuevo en <i>Cambiar de casa</i>.</li>
+    <li>Quien se equivoca de contraseña 8 veces en 10 minutos espera un poco para intentar de nuevo (en el celular, en la
+      computadora y en la central abierta por la red).</li>
     <li>Para instalar la app de Android: en la computadora, <i>Mi perfil</i>, <i>Panel en el celular</i>, lea el código
       QR de la app con la cámara del celular, en el Wi-Fi de casa, y abra el archivo descargado (Android pide, una vez,
       permitir la instalación desde el navegador). Después, la app se actualiza por el propio Solar: cuando el Solar de
@@ -247,11 +252,15 @@
     suyos</b>: quedan en un archivo propio, fuera del registro de la casa, y ni el administrador los ve ni los cambia.
     Solar muestra solo si están completos. Quien los completa es el propio residente, por el enlace personal que manda
     el asistente.</p>
+  <p>Esos secretos y los de la casa (las <a href="#chaves">claves</a>) quedan <b>cifrados</b> en la computadora o en la
+    Raspberry de la casa. La clave que los abre queda solo con el Solar que cuida la casa, guardada por el sistema (en
+    Windows, junto a la cuenta de quien usa la computadora); el asistente la recibe al encenderse y no la guarda. Una copia
+    de la carpeta de la casa no lleva nada legible.</p>
   <div class="nota">Límite honesto: el asistente necesita usar esos secretos (por ejemplo, para leer el correo), así que
-    quedan en la computadora o en la Raspberry de la casa. Solar no los muestra ni deja tocarlos, pero quien tiene acceso
-    de administrador al propio aparato (la contraseña del sistema) técnicamente puede llegar a los archivos. Por eso,
-    prefiera siempre <b>contraseñas de aplicación</b> (que se pueden revocar en cualquier momento) en lugar de la
-    contraseña principal.</div>
+    quien tiene acceso de administrador al propio aparato con la casa encendida técnicamente puede llegar a ellos. Por
+    eso, prefiera siempre <b>contraseñas de aplicación</b> (que se pueden revocar en cualquier momento) en lugar de la
+    contraseña principal. Si el Solar de la casa se reinstala desde cero (sin sus datos), los secretos guardados ya no
+    abren: cada uno los completa de nuevo.</div>
   <p>La casa queda <b>vacía</b> cuando ningún residente está en casa (sensor <code>binary_sensor.casa_vazia</code>); las
     rutinas de "salí de casa" usan eso.</p>
 

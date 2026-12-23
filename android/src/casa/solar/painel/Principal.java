@@ -33,6 +33,8 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.SslErrorHandler;
+import android.net.http.SslError;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -121,7 +123,7 @@ public class Principal extends Activity {
     class TentarDeNovo implements Runnable {
         @Override
         public void run() {
-            if (web != null && falhou) web.loadUrl(endereco);
+            if (web != null && falhou) abrirPagina();
         }
     }
 
@@ -542,6 +544,7 @@ public class Principal extends Activity {
             for (int n; (n = in.read(buf)) > 0 && b.size() < 4096; ) b.write(buf, 0, n);
             JSONObject j = new JSONObject(b.toString("UTF-8"));
             if (!j.optBoolean("solar")) return null;
+            if (j.optBoolean("seguro")) Seguro.SEGUROS.add(base);
             String nome = j.optString("casa", "");
             if (nome.isEmpty()) nome = "Solar";
             return j.optBoolean("dev") ? nome + " (desenvolvimento)" : nome;
@@ -573,6 +576,7 @@ public class Principal extends Activity {
 
     void guardarEAbrir(String base) {
         endereco = base;
+        Seguro.recomecar(this, base); // escolhido agora: a marca do certificado dele recomeça
         String modo = modoEscolhido != null ? modoEscolhido[0] : preferencias.getString("modo", MEU_CELULAR);
         boolean outraCasa = !base.equals(preferencias.getString("endereco", null));
         preferencias.edit().putString("endereco", base).putString("modo", modo).putBoolean("logado", !outraCasa && preferencias.getBoolean("logado", false)).commit();
@@ -705,7 +709,7 @@ public class Principal extends Activity {
             @Override
             @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                if (url.startsWith(endereco)) return false;
+                if (doSolar(url)) return false;
                 // Link de fora (Sympla, streaming, mapa...): abre no navegador do aparelho.
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
@@ -718,11 +722,25 @@ public class Principal extends Activity {
             @Override
             @SuppressWarnings("deprecation")
             public void onReceivedError(WebView v, int codigo, String descricao, String url) {
-                if (url != null && !url.startsWith(endereco)) return;
+                if (url != null && !doSolar(url)) return;
                 falhou = true;
                 mostrarCortina(true);
                 h.removeCallbacks(tentarDeNovo);
                 h.postDelayed(tentarDeNovo, 5000);
+            }
+
+            // O certificado do Solar não é de nenhuma autoridade: vale o que o app guardou dele (Seguro.java).
+            @Override
+            public void onReceivedSslError(WebView v, SslErrorHandler pedido, SslError erro) {
+                if (doSolar(erro.getUrl()) && Seguro.confia(Principal.this, erro.getUrl(), erro.getCertificate())) {
+                    pedido.proceed();
+                    return;
+                }
+                pedido.cancel();
+                if (!doSolar(erro.getUrl())) return;
+                falhou = true;
+                mostrarCortina(true);
+                Toast.makeText(Principal.this, T.t("O Solar respondeu com outro certificado. Se ele foi reinstalado, escolha-o de novo em Trocar de casa."), Toast.LENGTH_LONG).show();
             }
 
             @Override
@@ -776,7 +794,36 @@ public class Principal extends Activity {
         });
         mostrarBotao();
 
-        web.loadUrl(endereco);
+        abrirPagina();
+    }
+
+    // As telas pelo HTTPS quando o Solar fala HTTPS (Seguro.java). Endereço guardado antes desta versão do app: pergunta
+    // ao Solar antes de abrir, para o login não ir nenhuma vez sem cifra.
+    void abrirPagina() {
+        if (web == null || endereco == null) return;
+        if (Seguro.conhecido(this, endereco)) {
+            web.loadUrl(Seguro.base(this, endereco));
+            return;
+        }
+        final String base = endereco;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                casaEm(base, 3000);
+                Seguro.marcarSeguro(Principal.this, base, Seguro.SEGUROS.contains(base));
+                h.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (web != null && base.equals(endereco)) web.loadUrl(Seguro.base(Principal.this, base));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    // Um endereço das telas do Solar (pelo http:// guardado ou pelo https:// dele).
+    boolean doSolar(String url) {
+        return url != null && endereco != null && (url.startsWith(endereco) || url.startsWith(endereco.replaceFirst("^http://", "https://")));
     }
 
     static String diaDe(int somar) {
@@ -853,7 +900,7 @@ public class Principal extends Activity {
             @Override
             public void onClick(View v) {
                 foraPelaPagina = false;
-                if (web != null) web.loadUrl(endereco);
+                if (web != null) abrirPagina();
             }
         });
         Button trocar = botaoDe(T.t("Trocar de casa"), false);
@@ -905,10 +952,10 @@ public class Principal extends Activity {
             public boolean onMenuItemClick(android.view.MenuItem item) {
                 switch (item.getItemId()) {
                     case 1:
-                        if (web != null && falhou) web.loadUrl(endereco);
+                        if (web != null && falhou) abrirPagina();
                         return true;
                     case 2:
-                        if (web != null) web.loadUrl(endereco);
+                        if (web != null) abrirPagina();
                         return true;
                     case 3:
                         trocarTelaInicial();
@@ -1287,7 +1334,7 @@ public class Principal extends Activity {
         @Override
         public void run() {
             if (qual.equals("recarregar")) {
-                if (web != null) web.loadUrl(endereco);
+                if (web != null) abrirPagina();
             } else if (qual.equals("tela-inicial")) {
                 if (ehPainel()) trocarTelaInicial();
             } else if (qual.equals("modo")) {

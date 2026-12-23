@@ -219,6 +219,74 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   await ouvindo(ponte);
   ok((await rede.casaEm(`127.0.0.1:${ponte.address().port}`)).id === achadas[0].id, 'rede: o repasse do Windows leva até a central');
   rede.fecharParaRede();
+  // O repasse conta as senhas erradas no login da central e passa o WebSocket inteiro.
+  {
+    const net = await import('node:net');
+    const central = http.createServer((q, r) => {
+      let b = '';
+      q.on('data', (x) => (b += x));
+      q.on('end', () => {
+        r.setHeader('Content-Type', 'application/json');
+        if (q.url.startsWith('/auth/login_flow/')) return r.end(JSON.parse(b).password === 'certa' ? '{"type":"create_entry","result":"x"}' : '{"type":"form","errors":{"base":"invalid_auth"}}');
+        r.end(JSON.stringify({ caminho: q.url, metodo: q.method, corpo: b }));
+      });
+    });
+    central.on('upgrade', (q, sock) => {
+      sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
+      sock.on('data', (x) => sock.write(`eco:${x}`));
+    });
+    central.listen(0, '127.0.0.1');
+    await ouvindo(central);
+    const p2 = rede.repassar('127.0.0.1', 0, central.address().port);
+    await ouvindo(p2);
+    const base = `http://127.0.0.1:${p2.address().port}`;
+    const login = (senha) => fetch(`${base}/auth/login_flow/abc`, { method: 'POST', body: JSON.stringify({ username: 'ana', password: senha }) });
+    const comum = await fetch(`${base}/api/states?x=1`, { method: 'POST', body: 'oi' }).then((r) => r.json());
+    ok(comum.caminho === '/api/states?x=1' && comum.metodo === 'POST' && comum.corpo === 'oi', 'rede: o repasse leva o pedido como veio');
+    ok((await login('certa')).status === 200, 'rede: o login certo passa pelo repasse');
+    for (let i = 0; i < 8; i++) await login('errada');
+    const barrado = await login('certa');
+    ok(barrado.status === 429 && /\d/.test((await barrado.json()).message), 'rede: oito senhas erradas na central esperam (com os minutos)');
+    ok((await fetch(`${base}/api/states`)).status === 200, 'rede: a espera é só do login, o resto da central segue');
+    rede.limiteDaCentral.acertou('127.0.0.1');
+    rede.limiteDaCentral.acertou('::ffff:127.0.0.1');
+    const eco = await new Promise((fim) => {
+      const sock = net.connect(p2.address().port, '127.0.0.1', () => sock.write('GET /api/websocket HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'));
+      let r = '';
+      sock.on('data', (x) => {
+        r += x;
+        if (r.includes('\r\n\r\n') && !r.includes('eco:')) sock.write('ping');
+        if (r.includes('eco:ping')) {
+          sock.destroy();
+          fim(r);
+        }
+      });
+      setTimeout(() => fim(r), 3000);
+    });
+    ok(eco.startsWith('HTTP/1.1 101') && eco.includes('eco:ping'), 'rede: o WebSocket da central passa pelo repasse');
+    rede.fecharParaRede();
+    central.close();
+    central.closeAllConnections();
+  }
+  {
+    const { criarLimite } = await import(new URL('../src/main/limite.mjs', import.meta.url));
+    let agora = 0;
+    const l = criarLimite({ vezes: 3, minutos: 10, agora: () => agora });
+    l.errou('a');
+    l.errou('a');
+    ok(!l.espera('a'), 'limite: dois erros ainda tentam');
+    l.errou('a');
+    ok(l.espera('a') === 10 && !l.espera('b'), 'limite: o terceiro erro espera dez minutos, só quem errou');
+    agora = 6 * 60e3;
+    ok(l.espera('a') === 4, 'limite: a espera diminui com o tempo');
+    agora = 10 * 60e3 + 1;
+    ok(!l.espera('a'), 'limite: passou a janela, tenta de novo');
+    l.errou('a');
+    l.errou('a');
+    l.acertou('a');
+    l.errou('a');
+    ok(!l.espera('a'), 'limite: acertar zera os erros');
+  }
   s.close();
   s.closeAllConnections();
   ok(['{', '{"solar":1,"id":"x","casa":"a"}', '<html>'].every((t) => !rede.conferirAnuncio(t)), 'rede: anúncio estranho é ignorado');
@@ -366,6 +434,45 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const soCor = { state: 'on', attributes: { supported_color_modes: ['hs'], color_mode: 'hs', hs_color: [1, 2], brightness: 255 } };
   ok(dadosDaLuz(branca, { tom: 'quente' }).color_temp_kelvin === 2700 && Array.isArray(dadosDaLuz(soCor, { tom: 'frio' }).hs_color) && dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['brightness'] } }, { tom: 'frio' }) === null, 'luzes: tons de branco em kelvin, ou um branco de cor');
   ok(dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['onoff'] } }, { brilho: 50 }) === null && dadosDaLuz({ state: 'on', attributes: { supported_color_modes: ['brightness'] } }, { cor: [1, 1] }) === null, 'luzes: a que não faz o ajuste fica de fora');
+}
+
+// Segredos cifrados na casa: o .env e os de cada morador (cofre.mjs), e a assistente abrindo com a chave do ambiente.
+{
+  const ler2 = (...a) => fs.readFileSync(path.join(raiz, ...a), 'utf8').replace(/\r/g, '');
+  ok(ler2('src', 'main', 'cofre.mjs') === ler2('pacote', 'assistente', 'cofre.mjs'), 'cofre: o da assistente é o mesmo do Solar (copiar src/main/cofre.mjs)');
+  const { cifrar, decifrar, cifrado, chaveDe, novaChave } = await import(new URL('../src/main/cofre.mjs', import.meta.url));
+  const hex = novaChave();
+  const chave = chaveDe(hex);
+  const c = cifrar('token-inventado-123', chave);
+  ok(cifrado(c) && !c.includes('token-inventado') && decifrar(c, chave) === 'token-inventado-123', 'cofre: cifra e abre com a mesma chave');
+  ok(cifrar('x', chave) !== cifrar('x', chave), 'cofre: o mesmo texto não se repete cifrado');
+  let recusou = false;
+  try {
+    decifrar(c, chaveDe(novaChave()));
+  } catch {
+    recusou = true;
+  }
+  ok(recusou, 'cofre: outra chave não abre');
+  ok(decifrar('{"a":1}', null) === '{"a":1}', 'cofre: o que não está cifrado passa como veio (a casa de antes)');
+  ok(!chaveDe('curta') && !chaveDe('') && chaveDe(hex)?.length === 32, 'cofre: só aceita a chave inteira');
+  ok(/^[A-Za-z0-9:_-]+$/.test(c), 'cofre: o cifrado vai no .env sem aspas');
+  const { PUBLICAS } = await import(new URL('../src/main/env.mjs', import.meta.url));
+  ok(PUBLICAS.has('TZ') && PUBLICAS.has('COMPOSE_FILE') && PUBLICAS.has('SOLAR_CASA'), 'cofre: o fuso, os arquivos do compose e o nome da casa ficam legíveis no .env');
+  ok(!PUBLICAS.has('HA_TOKEN') && !PUBLICAS.has('TELEGRAM_TOKEN') && !PUBLICAS.has('TUYA_SENHA') && !PUBLICAS.has('QUALQUER_OUTRA'), 'cofre: os segredos e o que o Solar não conhece vão cifrados');
+  // A assistente: abre o ambiente ao carregar, tira a chave dele e lê o arquivo de um morador.
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'solar-cofre-'));
+  fs.mkdirSync(path.join(pasta, 'segredos'));
+  fs.writeFileSync(path.join(pasta, 'segredos', 'ana.json'), cifrar(JSON.stringify({ todoist_token: 'abc' }), chave) + '\n');
+  fs.writeFileSync(path.join(pasta, 'segredos', 'bia.json'), JSON.stringify({ todoist_token: 'antigo' }));
+  const script = `const c = await import(${JSON.stringify(new URL('../pacote/assistente/casa.mjs', import.meta.url).href)});
+    console.log(JSON.stringify({ token: process.env.TELEGRAM_TOKEN, chave: process.env.SOLAR_CHAVE ?? null, ana: c.segredosDe({ id: 'ana' }), bia: c.segredosDe({ id: 'bia' }) }));`;
+  const rodou = (env) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, SOLAR_PASTA: pasta, ...env }, encoding: 'utf8' }).trim().split('\n').pop());
+  const com = rodou({ SOLAR_CHAVE: hex, TELEGRAM_TOKEN: cifrar('bot-inventado', chave) });
+  ok(com.token === 'bot-inventado' && com.chave === null, 'cofre: a assistente abre o .env e tira a chave do ambiente');
+  ok(com.ana.todoist_token === 'abc' && com.bia.todoist_token === 'antigo', 'cofre: a assistente lê os segredos cifrados e os de antes');
+  const sem = rodou({ SOLAR_CHAVE: '', TELEGRAM_TOKEN: cifrar('bot-inventado', chave) });
+  ok(!sem.token && !sem.ana.todoist_token, 'cofre: sem a chave, a assistente fica sem os segredos (e não usa o cifrado como token)');
+  fs.rmSync(pasta, { recursive: true, force: true });
 }
 
 // 15. Comandos do bot: cada morador vê e comanda só o que as permissões deixam.
@@ -992,7 +1099,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const quem = await (await fetch(`http://127.0.0.1:${porta}/api/casa`)).json();
   const doCelularTs = fs.readFileSync(path.join(raiz, 'src', 'renderer', 'celular.ts'), 'utf8').match(/const EVENTOS = \[([^\]]*)\]/)?.[1].match(/'[^']+'/g).map((x) => x.slice(1, -1)) || [];
   ok(doCelularTs.length === pn.EVENTOS_DO_CELULAR.size && doCelularTs.every((e) => pn.EVENTOS_DO_CELULAR.has(e)), 'painel: o celular escuta os mesmos eventos que o Solar manda (celular.ts e painel.mjs)');
-  ok(quem.solar === true && quem.casa === 'Casa de Teste' && quem.dev === false && Object.keys(quem).length === 3, 'painel: /api/casa diz só que é um Solar, o nome da casa e se é o do código (o app do Android acha assim)');
+  ok(quem.solar === true && quem.casa === 'Casa de Teste' && quem.dev === false && quem.seguro === false && Object.keys(quem).length === 4, 'painel: /api/casa diz só que é um Solar, o nome da casa, se é o do código e se fala HTTPS (o app do Android acha assim)');
   {
     const pedidos = [];
     const falso = (existe, aceita) => (cmd, args) => (pedidos.push([cmd, ...args].join(' ')), { status: cmd === 'netsh' ? (existe ? 0 : 1) : aceita ? 0 : 1 });
@@ -1056,6 +1163,41 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok((await pedir('casa:painel', [], cookie)).status === 401, 'painel: morador removido, o celular dele sai');
   await (await pedir('sessao:sair', [], cookie)).text();
   await p.fechar();
+  {
+    // HTTPS na mesma porta: o certificado do próprio Solar; pelo HTTP, só o que o app de antes precisa.
+    const { gerarCertificado, marcaDe } = await import(new URL('../src/main/certificado.mjs', import.meta.url));
+    const https = await import('node:https');
+    const cert = gerarCertificado();
+    const x509 = new (await import('node:crypto')).X509Certificate(cert.cert);
+    ok(x509.verify(x509.publicKey) && /^[0-9a-f]{64}$/.test(marcaDe(cert.cert)) && new Date(x509.validTo).getFullYear() >= new Date().getFullYear() + 19, 'certificado: assinado por ele mesmo, com a marca de 64 letras, por 20 anos');
+    const ps = pn.criarPainel({ pasta, porta: 0, casa: () => 'Casa', certificado: () => cert, tratador: () => null, comSessao: (s, fn) => fn(), entrar: async (u, s) => {
+      if (s !== 'certa') throw new Error('x');
+      return { moradorId: 'm1', nome: 'Ana', perfil: 'morador' };
+    }, entrarPainel: async () => { throw new Error('x'); }, lerSessoes: () => ({}), gravarSessoes: () => {}, estado: () => ({}) });
+    const pt = await ps.pronto();
+    const seguro = (caminho, { metodo = 'GET', corpo } = {}) => new Promise((ok2, falha) => {
+      const q = https.request({ host: '127.0.0.1', port: pt, path: caminho, method: metodo, rejectUnauthorized: false, headers: corpo ? { 'Content-Type': 'application/json' } : {} }, (res) => {
+        let b = '';
+        res.on('data', (x) => (b += x));
+        res.on('end', () => ok2({ status: res.statusCode, corpo: b, cookies: res.headers['set-cookie'] || [], marca: marcaDoPedido }));
+      });
+      let marcaDoPedido = '';
+      q.on('socket', (sk) => sk.on('secureConnect', () => (marcaDoPedido = sk.getPeerCertificate().fingerprint256.replace(/:/g, '').toLowerCase())));
+      q.on('error', falha);
+      q.end(corpo ? JSON.stringify(corpo) : undefined);
+    });
+    const casaHttp = await fetch(`http://127.0.0.1:${pt}/api/casa`);
+    const versao = await fetch(`http://127.0.0.1:${pt}/app.json`);
+    const pagina = await fetch(`http://127.0.0.1:${pt}/`, { redirect: 'manual' });
+    const login = await fetch(`http://127.0.0.1:${pt}/api/chamar`, { method: 'POST', redirect: 'manual', body: '{}' });
+    ok((await casaHttp.clone().json()).seguro === true, 'painel: com o certificado, /api/casa diz que fala HTTPS');
+    ok(casaHttp.status === 200 && versao.status === 200 && pagina.status === 308 && pagina.headers.get('location') === `https://127.0.0.1:${pt}/` && login.status === 308, 'painel: pelo HTTP, só achar o Solar e o app; o resto vai para o HTTPS');
+    const tela = await seguro('/');
+    const entrou = await seguro('/api/chamar', { metodo: 'POST', corpo: { canal: 'sessao:entrar', args: [{ usuario: 'ana', senha: 'certa' }] } });
+    ok(tela.status === 200 && tela.corpo.includes('oi') && tela.marca === marcaDe(cert.cert), 'painel: as telas pelo HTTPS, com o certificado do Solar');
+    ok(JSON.parse(entrou.corpo).valor.ok && entrou.cookies.length && entrou.cookies.every((c) => /; Secure/.test(c)), 'painel: o login pelo HTTPS volta com o cookie só para o HTTPS');
+    await ps.fechar();
+  }
   fsx.rmSync(pasta, { recursive: true, force: true });
 }
 

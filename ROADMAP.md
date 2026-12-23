@@ -88,6 +88,7 @@ Também na documentação: https://grloch.github.io/solar/pt.html#roadmap (mante
 - [x] Lembrete do Duolingo de cada morador (do mordomo): com o usuário em Meu perfil, o Solar lê o perfil público a cada 15 min e, da hora escolhida (padrão 20:00) até as 23 h, se a lição do dia falta, lembra uma vez pelo Telegram e no celular; fez depois, o aviso sai do celular. A página Hoje mostra a lição e a sequência (2026-12-23)
 - [x] Quem sai fica lembrado por 12 h (computador e celular): a entrada oferece *Entrar de novo como*, sem a senha; no computador, a casa da rede deixada por *Conectar em outra casa* também, e voltar a ela entra direto. No app do celular, sem conexão com o Solar, uma tela com o dia guardado da última vez em casa (hoje e amanhã) e os botões *Tentar de novo* e *Trocar de casa*, sempre à vista (2026-12-23)
 - [x] Gmail de cada morador, só leitura: em Meu perfil (E-mail), um passo a passo de 3 minutos liga a conta pela senha de app do Google (o Solar lê pelo IMAP, sem marcar nada como lido); quem não tem senha de app segue pelo outro jeito, o próprio app no Google Cloud. Os não lidos da caixa de entrada (o que não foi arquivado, de qualquer guia) aparecem na Casa, na Hoje e no resumo do dia (2026-12-23)
+- [x] Segurança, o que ficou da revisão de 2026-12-22: o painel do celular pelo HTTPS (um certificado do próprio Solar, `certificado.mjs`; o app do Android guarda a marca dele na primeira conexão e só aceita esse, `Seguro.java`; pelo HTTP, só o que o app de antes precisa para achar o Solar e se atualizar); o limite de tentativas de senha (8 erros em 10 minutos esperam) no celular, no computador e na central aberta pela rede (o repasse do Windows entende HTTP e conta por quem tenta, `limite.mjs`); e o `.env` e os segredos dos moradores cifrados na casa (`cofre.mjs`), com a chave só no Solar que cuida dela (a assistente a recebe ao ligar; o Solar do código usa a do instalado) (2026-12-23)
 - [x] Documentação no GitHub Pages (https://grloch.github.io/solar/)
 - [x] Teste de instalação de ponta a ponta (`scripts/teste-instalar.mjs`), 23 conferências passando
 
@@ -125,21 +126,26 @@ Também na documentação: https://grloch.github.io/solar/pt.html#roadmap (mante
    backup; a interface do HA fica em "Avançado". Refazer as telas do painel junto (o Solar como lugar para
    testar tudo)
 4. [ ] **Link pessoal do morador**: a assistente manda (bot) um link de uso único onde o morador preenche os
-   segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador; cifrar os arquivos de
-   segredos em repouso
+   segredos dele (e-mail, Todoist, agendas, bot próprio) sem passar pelo administrador (os arquivos já vão cifrados
+   desde 2026-12-23)
 5. [ ] **Acabamento**
    - [ ] Impressora 3D, o que ficou do mordomo: o vídeo acelerado (timelapse) pelo Telegram durante a impressão
    - [ ] Robô aspirador, o que ficou do mordomo: o aviso quando ele pede uma peça ou um tanque, e os lembretes de limpar o robô (15 dias) e os tanques (7 dias) com "Feito"
-   - [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar; ou login do Solar separado do HA para quem não é admin, ou políticas por entidade no HA
    - [ ] Fixar a versão do HA no pacote e só atualizar depois de testar
-   - [ ] Capturas das telas na documentação (`scripts/captura.mjs`)
-   - [ ] Solar no próprio Raspberry (Linux arm64, abrindo sozinho com a tela ou sem tela): hoje, por SSH, fechar
-     o Solar no computador desliga a casa do Raspberry
-   - [ ] Mac com processador Intel (hoje só Apple Silicon)
    - [ ] Assinatura dos instaladores (Apple e Microsoft) para atualizar sem aviso
    - [ ] Electron atual (precisa do Node 22 na máquina de desenvolvimento)
    - [ ] Reparar, do zero e desinstalar tudo no Mac e no Linux
-   - [ ] Segurança, o que ficou da revisão de 2026-12-22: limite de tentativas de senha na central pela rede (o repasse faz tudo chegar como se viesse do próprio computador, e o bloqueio por endereço do HA barraria o Solar); HTTPS no painel do celular (hoje quem já está no Wi-Fi pode ver a senha no login); e cifrar o `.env` e os segredos dos moradores no disco (junto do link pessoal)
+
+## Para depois (decidido em 2026-12-23)
+
+- [ ] Permissões também na central: hoje quem abre a central direto (login do HA) escapa das regras do Solar. Caminhos
+  levantados: barrar a interface da central pela rede para quem não é administrador (resolve o caso comum, não quem
+  chama a API com a senha), ou login do Solar separado do HA para quem não é admin, com o Solar de outro computador
+  passando pelo Solar da casa, como o celular
+- [ ] Solar no próprio Raspberry (Linux arm64, abrindo sozinho com a tela ou sem tela): hoje, por SSH, fechar
+  o Solar no computador desliga a casa do Raspberry
+- [ ] Mac com processador Intel (hoje só Apple Silicon)
+- [ ] Capturas das telas na documentação (`scripts/captura.mjs`)
 
 ## Para estudar (sem data)
 

@@ -29,7 +29,7 @@ import { ler as lerDaCasa, escrever as escreverNaCasa } from './executor.mjs';
 import QRCode from 'qrcode';
 import { renovarCasa, scriptEntrar, acharUrl, responde, entrarComSenha, comWebSocket, trocarSenha } from './ha.mjs';
 import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mudarAcesso, TIPOS, perfisDaCasa } from './permissoes.mjs';
-import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa, RESUMO_PADRAO } from './moradores.mjs';
+import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa, RESUMO_PADRAO, usarChave } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
 import { usarIdioma, idiomaAgora, noIdioma, t, nt } from './traduzir.mjs';
@@ -42,6 +42,8 @@ import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from 
 import { criarQuadro, quemVe, paraTela } from './avisos.mjs';
 import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO, gerarCodigo, resumoDoCodigo, MINUTOS_DO_CODIGO, HORAS_LEMBRADO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
+import { criarLimite } from './limite.mjs';
+import { gerarCertificado } from './certificado.mjs';
 import * as spotifyApi from './spotify.mjs';
 import * as gmailApi from './gmail.mjs';
 import * as duolingo from './duolingo.mjs';
@@ -55,6 +57,8 @@ const { autoUpdater } = updater;
 // Modo de desenvolvimento (npm run dev, scripts/dev.mjs): roda junto com o instalado e nunca desliga a
 // casa ao sair (ele fecha e abre a cada arquivo salvo de src/main).
 const DEV = process.env.SOLAR_DEV === '1';
+// Os segredos dos moradores, cifrados na casa com a chave deste Solar (cofre.mjs, config.mjs).
+usarChave((destino) => pilha.chaveParaGravar(destino));
 // SOLAR_DEPURAR=<porta> npm run dev: as telas do Solar do código ficam abertas à depuração nessa porta (só no próprio computador).
 if (DEV && /^\d+$/.test(process.env.SOLAR_DEPURAR || '')) app.commandLine.appendSwitch('remote-debugging-port', process.env.SOLAR_DEPURAR);
 // Só no modo dev, para testar várias impressoras com uma: SOLAR_COPIA_IMPRESSORA=1 mostra uma cópia de cada, só
@@ -1920,8 +1924,12 @@ soAdmin('permissoes:salvar', async (_e, novas) => {
 
 // Entrar no Solar com o login da central: confere a senha na central (sem a tela dela) e descobre
 // de qual morador é. Administrador: o acesso dele passa a ser o acesso da casa.
+// Quem erra a senha demais neste computador espera, como no celular (painel.mjs) e na central pela rede (rede.mjs).
+const tentativasAqui = criarLimite({ vezes: 8, minutos: 10 });
 ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
   const c = lerConfig();
+  const espera = tentativasAqui.espera('computador');
+  if (espera) return { ok: false, mensagem: t('Muitas tentativas. Espere {minutos} minutos.', { minutos: espera }) };
   try {
     const login = String(usuario || '').trim().toLowerCase();
     const tokens = await entrarComSenha(c.haUrl, login, senha || '');
@@ -1947,8 +1955,10 @@ ipcMain.handle('sessao:entrar', async (_e, { usuario, senha }) => {
       salvarConfig({ haUsuario: login, haClientId: tokens.clientId });
       central.desconectar();
     }
+    tentativasAqui.acertou('computador');
     return { ok: true, sessao };
   } catch (e) {
+    if (e.senhaErrada) tentativasAqui.errou('computador');
     return { ok: false, mensagem: e.message };
   }
 });
@@ -2375,6 +2385,15 @@ async function ligarPainel() {
     },
     registrar: (...a) => console.log(...a),
     conexaoDoApp,
+    // O certificado do HTTPS, gerado uma vez e guardado com os segredos deste Solar: o app do celular guarda a marca
+    // dele na primeira conexão, e um certificado novo faria o app recusar o Solar.
+    certificado: () => {
+      const guardado = lerSegredos().painelTls;
+      if (guardado?.cert && guardado?.key) return guardado;
+      const novo = gerarCertificado({ nome: `Solar ${lerConfig().casa || ''}`.trim() });
+      salvarSegredos({ painelTls: novo });
+      return novo;
+    },
   });
   if (!lerConfig().painel?.firewallRecusado) liberarPainelNoFirewall().catch(() => {});
 }
@@ -2587,6 +2606,8 @@ async function ligarCasa() {
   if (!config?.instalado) return;
   if (rede.ehRede(config)) return acompanharRede();
   enviar('casa:ligando', {});
+  // A casa recebeu o pacote de outro Solar da mesma versão (o do código): o que ainda está legível passa a cifrado.
+  await pilha.cifrarCasa(config.destino).catch((e) => console.log('segredos cifrados:', e.message));
   const r = await pilha.acao(config.destino, 'subir');
   if (r.codigo !== 0) return enviar('casa:ligada', { erro: r.erro || r.saida || t('O Docker não respondeu.') });
   const url = await acharUrl(config.destino, { minutos: 3 });

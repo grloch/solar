@@ -19,7 +19,8 @@ app.whenReady().then(async () => {
   const { instalarCasa, salvarMoradoresCasa } = await import('../src/main/fluxo.mjs');
   const { lerConfig, lerSegredos } = await import('../src/main/config.mjs');
   const { renovarCasa, comWebSocket } = await import('../src/main/ha.mjs');
-  const { lerMoradores } = await import('../src/main/moradores.mjs');
+  const { lerMoradores, usarChave } = await import('../src/main/moradores.mjs');
+usarChave((d) => pilha.chaveParaGravar(d)); // como no main: os segredos dos moradores vão cifrados
   const pilha = await import('../src/main/pilha.mjs');
   const porta = Number(process.env.SOLAR_TESTE_PORTA || 8124);
   try {
@@ -53,6 +54,8 @@ app.whenReady().then(async () => {
     const env = await pilha.lerEnvDaCasa(destino);
     passo('.env: chaves da casa', ['SOLAR_CASA', 'ASSISTENTE_NOME', 'TUYA_ENDPOINT', 'ALGO_NOVO', 'HA_TOKEN', 'SOLAR_PORTA_HA'].every((k) => env[k]), Object.keys(env).join(' '));
     passo('.env: chave pessoal foi para o morador', !env.TELEGRAM_CHAT);
+    const envBruto = (await (await import('../src/main/executor.mjs')).ler(destino, '.env')) || '';
+    passo('.env: o token da central vai cifrado, o fuso legível', /^HA_TOKEN=cifrado:1:/m.test(envBruto) && /^TZ=[A-Za-z]/m.test(envBruto));
     const moradores = await lerMoradores(destino);
     passo('moradores.json: primeiro morador com o chat', moradores.length === 1 && moradores[0].telegram_chat === '123456', moradores.map((m) => `${m.nome} → person.${m.pessoa}`).join(', '));
 
@@ -78,11 +81,11 @@ app.whenReady().then(async () => {
     const { rodar } = await import('../src/main/executor.mjs');
     const arq = await rodar(destino, 'cat "$HOME/solar/moradores.json"; stat -c "%a %n" "$HOME/solar/segredos" "$HOME/solar/segredos/"*');
     passo('segredos fora do moradores.json, um arquivo por morador', !arq.saida.includes('telegram_token') && (arq.saida.match(/^600 /gm) || []).length === 2 && /^700 /m.test(arq.saida), arq.saida.split('\n').filter((l) => /^[67]00 /.test(l)).join('; '));
-    const segBia = await rodar(destino, `cat "$HOME/solar/segredos/${daCasa[1].id}.json"`);
-    passo('admin não grava segredo de outro morador', !segBia.saida.includes('token-de-teste'), segBia.saida.replace(/\s+/g, ' '));
+    passo('admin não grava segredo de outro morador', !daCasa[1].telegram_token);
     const segDono = await salvarMoradoresCasa([{ id: daCasa[0].id, nome: daCasa[0].nome, todoist_token: 'meu-token' }, { id: daCasa[1].id, nome: daCasa[1].nome }]);
     const meu = await rodar(destino, `cat "$HOME/solar/segredos/${daCasa[0].id}.json"`);
-    passo('dono grava o próprio segredo', segDono.ok && meu.saida.includes('meu-token'));
+    const meuAberto = (await lerMoradores(destino)).find((m) => m.id === daCasa[0].id);
+    passo('dono grava o próprio segredo, cifrado', segDono.ok && meuAberto?.todoist_token === 'meu-token' && meu.saida.startsWith('cifrado:1:') && !meu.saida.includes('meu-token'));
     const semAdmin = await salvarMoradoresCasa(daCasa.map((m) => ({ id: m.id, nome: m.nome, perfil: 'morador' })));
     passo('sem administrador é recusado', !semAdmin.ok, semAdmin.mensagem);
     const bps = Object.keys(res.bps).filter((k) => k.startsWith('solar/'));

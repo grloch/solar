@@ -83,6 +83,11 @@
       integrations, status, advanced and the live cameras stay on the computer.</li>
     <li>It works with Solar open on the house computer and the phone on the home Wi-Fi. Without it, the phone shows
       "Looking for the house Solar" and doesn't move on until it comes back.</li>
+    <li>The login and the screens go encrypted (HTTPS), with a certificate of Solar's own: the Android app keeps its
+      fingerprint on the first connection and then only accepts that one. In a browser, the phone warns that the
+      certificate isn't known; accept it once. If Solar is reinstalled, choose it again in <i>Switch house</i>.</li>
+    <li>Whoever gets the password wrong 8 times in 10 minutes waits a little before trying again (on the phone, on the
+      computer and on the hub opened over the network).</li>
     <li>To install the Android app: on the computer, <i>My profile</i>, <i>Phone panel</i>, scan the app's QR code with
       the phone's camera, on the home Wi-Fi, and open the downloaded file (Android asks, once, to allow installing from
       the browser). After that, the app updates through Solar itself: when the home's Solar gets a new version, the
@@ -241,10 +246,14 @@
     kept in a file of their own, outside the house records, and not even the administrator sees or changes them. Solar
     only shows whether they're filled in. The resident fills them in themselves, through the personal link the
     assistant sends.</p>
-  <div class="nota">Honest limit: the assistant needs to use these secrets (for example, to read email), so they're kept
-    on the house computer or Raspberry. Solar doesn't show them or let anyone change them, but whoever has administrator
-    access to the device itself (the system password) can technically reach the files. So always prefer <b>app
-    passwords</b> (which can be revoked at any time) instead of the main password.</div>
+  <p>These secrets and the house's (the <a href="#chaves">keys</a>) are kept <b>encrypted</b> on the house computer or
+    Raspberry. The key that opens them stays only with the Solar that runs the house, kept by the system (on Windows,
+    with the account of whoever uses the computer); the assistant receives it when it starts and doesn't store it. A copy
+    of the house folder carries nothing readable.</p>
+  <div class="nota">Honest limit: the assistant needs to use these secrets (for example, to read email), so whoever has
+    administrator access to the device itself while the house is on can technically reach them. So always prefer
+    <b>app passwords</b> (which can be revoked at any time) instead of the main password. If the house Solar is
+    reinstalled from scratch (without its data), the stored secrets no longer open: each person fills them in again.</div>
   <p>The house is <b>empty</b> when no resident is home (sensor <code>binary_sensor.casa_vazia</code>); the "left home"
     routines use it.</p>
 

@@ -221,14 +221,14 @@ public class Vigia extends Service {
 
     // Ouve /api/eventos até a conexão cair. Devolve o código HTTP (0 sem conexão).
     int ouvir() {
-        String base = endereco();
+        String base = Seguro.base(this, endereco());
         String c = base == null ? null : cookie(base);
         if (base == null || c == null) return 401;
         HttpURLConnection con = null;
         boolean presenca = preferencias(this).getBoolean("presenca", true);
         presencaNaConexao = presenca;
         try {
-            con = (HttpURLConnection) new URL(base + (presenca ? "api/eventos?presenca=1" : "api/eventos")).openConnection();
+            con = Seguro.abrir(this, base + (presenca ? "api/eventos?presenca=1" : "api/eventos"));
             con.setConnectTimeout(8000);
             con.setReadTimeout(70000); // o Solar manda um sinal a cada 25 s
             con.setRequestProperty("Cookie", c);
@@ -280,12 +280,13 @@ public class Vigia extends Service {
     }
 
     // POST /api/chamar { canal, args } com o login do aparelho. Devolve o "valor" da resposta (ou null).
-    static JSONObject chamar(String base, String canal, JSONArray args) {
+    static JSONObject chamar(Context contexto, String endereco, String canal, JSONArray args) {
+        String base = Seguro.base(contexto, endereco);
         String c = cookie(base);
         if (c == null) return null;
         HttpURLConnection con = null;
         try {
-            con = (HttpURLConnection) new URL(base + "api/chamar").openConnection();
+            con = Seguro.abrir(contexto, base + "api/chamar");
             con.setConnectTimeout(8000);
             con.setReadTimeout(40000);
             con.setDoOutput(true);

@@ -83,6 +83,11 @@
       avançado e as câmeras ao vivo ficam no computador.</li>
     <li>Funciona com o Solar aberto no computador da casa e o celular no Wi-Fi de casa. Sem ele, o celular mostra
       "Procurando o Solar da casa" e não avança até ele voltar.</li>
+    <li>O login e as telas vão cifrados (HTTPS), com um certificado do próprio Solar: o app do Android guarda a marca dele
+      na primeira conexão e depois só aceita esse. No navegador, o celular avisa que o certificado não é conhecido; aceite
+      uma vez. Se o Solar for reinstalado, escolha-o de novo em <i>Trocar de casa</i>.</li>
+    <li>Quem erra a senha 8 vezes em 10 minutos espera um pouco para tentar de novo (no celular, no computador e na
+      central aberta pela rede).</li>
     <li>Para instalar o app do Android: no computador, <i>Meu perfil</i>, <i>Painel no celular</i>, leia o código QR do
       app com a câmera do celular, no Wi-Fi de casa, e abra o arquivo baixado (o Android pede, uma vez, para permitir a
       instalação pelo navegador). Depois disso, o app se atualiza pelo próprio Solar: quando o Solar da casa ganha uma
@@ -232,10 +237,14 @@
   <p>Senhas e tokens de cada morador (senha do e-mail, Todoist, agendas, bot próprio) são <b>só dele</b>: ficam num
     arquivo só dele, fora do cadastro da casa, e nem o administrador vê ou muda. No Solar aparece apenas se estão
     preenchidos. Quem preenche é o próprio morador, pelo link pessoal que a assistente manda.</p>
-  <div class="nota">Limite honesto: a assistente precisa usar esses segredos (por exemplo, para ler o e-mail), então eles
-    ficam no computador ou no Raspberry da casa. O Solar não mostra nem deixa mexer, mas quem tem acesso de
-    administrador ao próprio aparelho (a senha do sistema) tecnicamente consegue chegar aos arquivos. Por isso,
-    prefira sempre <b>senhas de app</b> (que podem ser revogadas a qualquer momento) no lugar da senha principal.</div>
+  <p>Esses segredos e os da casa (as <a href="#chaves">chaves</a>) ficam <b>cifrados</b> no computador ou no Raspberry
+    da casa. A chave que abre fica só com o Solar que cuida da casa, guardada pelo sistema (no Windows, junto da conta de
+    quem usa o computador); a assistente a recebe ao ligar e não a grava. Uma cópia da pasta da casa não leva nada legível.</p>
+  <div class="nota">Limite honesto: a assistente precisa usar esses segredos (por exemplo, para ler o e-mail), então quem
+    tem acesso de administrador ao próprio aparelho com a casa ligada tecnicamente consegue chegar a eles. Por isso,
+    prefira sempre <b>senhas de app</b> (que podem ser revogadas a qualquer momento) no lugar da senha principal. Se o
+    Solar da casa for reinstalado do zero (sem os dados dele), os segredos guardados não abrem mais: cada um preenche
+    de novo.</div>
   <p>A casa fica <b>vazia</b> quando nenhum morador está em casa (sensor <code>binary_sensor.casa_vazia</code>);
     as rotinas de "saí de casa" usam isso.</p>
 
@@ -556,6 +565,7 @@
     <li>Lembrete do Duolingo de cada morador (do mordomo): com o usuário em Meu perfil, o Solar lê o perfil público a cada 15 min e, da hora escolhida (padrão 20:00) até as 23 h, se a lição do dia falta, lembra uma vez pelo Telegram e no celular; fez depois, o aviso sai do celular. A página Hoje mostra a lição e a sequência (2026-12-23)</li>
     <li>Quem sai fica lembrado por 12 h (computador e celular): a entrada oferece <i>Entrar de novo como</i>, sem a senha; no computador, a casa da rede deixada por <i>Conectar em outra casa</i> também, e voltar a ela entra direto. No app do celular, sem conexão com o Solar, uma tela com o dia guardado da última vez em casa (hoje e amanhã) e os botões <i>Tentar de novo</i> e <i>Trocar de casa</i>, sempre à vista (2026-12-23)</li>
     <li>Gmail de cada morador, só leitura: em Meu perfil (E-mail), um passo a passo de 3 minutos liga a conta pela senha de app do Google (o Solar lê pelo IMAP, sem marcar nada como lido); quem não tem senha de app segue pelo outro jeito, o próprio app no Google Cloud. Os não lidos da caixa de entrada (o que não foi arquivado, de qualquer guia) aparecem na Casa, na Hoje e no resumo do dia (2026-12-23)</li>
+    <li>Segurança, o que ficou da revisão de 2026-12-22: o painel do celular pelo HTTPS, com um certificado do próprio Solar que o app do Android guarda na primeira conexão; o limite de tentativas de senha (8 erros em 10 minutos esperam) no celular, no computador e na central aberta pela rede; e o <code>.env</code> e os segredos dos moradores cifrados na casa, com a chave só no Solar que cuida dela (2026-12-23)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>
@@ -576,10 +586,16 @@
     <li><b>Telas próprias</b>: cômodos, aparelhos, integrações, rotinas, histórico e backup no Solar; a
       interface do Home Assistant fica em <i>Avançado</i>. O painel é refeito junto.</li>
     <li><b>Link pessoal do morador</b>: cada um preenche os próprios segredos (e-mail, agendas, tarefas) por um
-      link de uso único, sem passar pelo administrador; segredos cifrados no disco.</li>
-    <li><b>Acabamento</b>: versão do Home Assistant testada antes de atualizar, capturas das telas aqui, Solar no próprio Raspberry, Mac
-      com processador Intel, instaladores assinados, Electron atual, desinstalar, os avisos e lembretes do robô aspirador e, da revisão de segurança, o limite de tentativas de senha na central, HTTPS no painel do celular e o <code>.env</code> cifrado.</li>
+      link de uso único, sem passar pelo administrador (os arquivos já vão cifrados).</li>
+    <li><b>Acabamento</b>: versão do Home Assistant testada antes de atualizar, instaladores assinados, Electron atual,
+      desinstalar no Mac e no Linux, o vídeo acelerado da impressora 3D e os avisos e lembretes do robô aspirador.</li>
   </ol>
+  <h3>Para depois</h3>
+  <ul>
+    <li><b>Permissões também na central</b>: hoje quem abre a central direto, com o próprio login, escapa das regras do
+      Solar.</li>
+    <li><b>Solar no próprio Raspberry</b>, <b>Mac com processador Intel</b> e as <b>capturas das telas</b> aqui.</li>
+  </ul>
   <h3>Para estudar</h3>
   <ul>
     <li><b>Avatar no computador</b>: o avatar também na tela do Solar no computador, além do celular.</li>

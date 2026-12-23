@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { ler, escrever, rodar } from './executor.mjs';
 import { t, nt } from './traduzir.mjs';
+import { cifrar, decifrar, cifrado } from './cofre.mjs';
 
 // Perfis: o que cada morador pode no Home Assistant, no bot e nos avisos. "pode" é a lista que a
 // assistente consulta antes de atender um pedido (no bot e no painel). Estes são os de fábrica; os que
@@ -105,10 +106,41 @@ export async function lerMoradores(destino) {
   }
   for (const m of moradores) {
     try {
-      Object.assign(m, JSON.parse((await ler(destino, arqSegredos(m.id))) || '{}'));
+      Object.assign(m, await lerSegredosDe(destino, m.id));
     } catch {}
   }
   return moradores;
+}
+
+// O arquivo de segredos de cada morador vai cifrado (cofre.mjs), com a chave do Solar da casa. Quem a dá é o main
+// (usarChave: a chave para a casa, ou nada numa casa que ainda não cifra), porque este arquivo também roda nos testes,
+// sem o Electron; sem ela, grava e lê como antes.
+let chaveAtual = async () => null;
+export const usarChave = (f) => {
+  chaveAtual = f;
+};
+async function lerSegredosDe(destino, id) {
+  const bruto = (await ler(destino, arqSegredos(id)).catch(() => '')) || '';
+  return JSON.parse(decifrar(bruto, cifrado(bruto) ? await chaveAtual(destino) : null) || '{}');
+}
+// Grava os segredos de um morador. Sem a chave (o Solar do código antes de o instalado criar a dele), não regrava um
+// arquivo que já está cifrado: ele não abriu, e gravar por cima apagaria o que o morador preencheu.
+async function gravarSegredosDe(destino, id, dados) {
+  const chave = await chaveAtual(destino);
+  if (!chave && cifrado(await ler(destino, arqSegredos(id)).catch(() => ''))) return;
+  const texto = JSON.stringify(dados, null, 2) + '\n';
+  await escrever(destino, arqSegredos(id), chave ? cifrar(texto, chave) + '\n' : texto, { privado: true });
+}
+// Casa de antes de cifrar (ou com algum arquivo ainda legível): passa cada um para cifrado.
+export async function cifrarSegredos(destino) {
+  if (!(await chaveAtual(destino))) return;
+  const lista = (await rodar(destino, 'ls "$HOME/solar/segredos" 2>/dev/null')).saida.split('\n').filter((a) => /^[a-z0-9]+\.json$/i.test(a));
+  for (const a of lista) {
+    const id = a.slice(0, -'.json'.length);
+    const bruto = (await ler(destino, arqSegredos(id)).catch(() => '')) || '';
+    if (!bruto || cifrado(bruto)) continue;
+    await gravarSegredosDe(destino, id, JSON.parse(bruto));
+  }
 }
 
 // Um grupo na central para cada perfil, com as Pessoas dele (group.solar_perfil_<id>; o da Visita é
@@ -222,7 +254,7 @@ export async function salvarMoradores(destino, moradores) {
   await escrever(destino, 'moradores.json', JSON.stringify({ moradores: publicos }, null, 2) + '\n', { privado: true });
   for (const m of limpos) {
     const seus = Object.fromEntries(SEGREDOS.filter((k) => m[k]).map((k) => [k, m[k]]));
-    await escrever(destino, arqSegredos(m.id), JSON.stringify(seus, null, 2) + '\n', { privado: true });
+    await gravarSegredosDe(destino, m.id, seus);
   }
   // Morador que saiu da lista: o arquivo de segredos dele vai junto.
   const ids = new Set(limpos.map((m) => arqSegredos(m.id).slice('segredos/'.length)));
@@ -284,11 +316,17 @@ export async function ligarTelegram(destino, id, chat) {
 // Um segredo de um morador que não se digita (a conta do Spotify): grava só no arquivo dele. Vazio apaga.
 export async function definirSegredo(destino, id, chave, valor) {
   if (!SEGREDOS.includes(chave)) throw new Error(t('Segredo desconhecido.'));
-  const arq = arqSegredos(id);
-  const dados = JSON.parse((await ler(destino, arq).catch(() => '')) || '{}');
+  // Com a chave e o arquivo sem abrir, a chave antiga se perdeu (o Solar foi reinstalado): o que estava lá não volta.
+  let dados;
+  try {
+    dados = await lerSegredosDe(destino, id);
+  } catch {
+    if (!(await chaveAtual(destino))) throw new Error(t('Os segredos da casa estão cifrados pelo Solar instalado. Abra o Solar instalado uma vez e tente de novo.'));
+    dados = {};
+  }
   if (valor) dados[chave] = valor;
   else delete dados[chave];
-  await escrever(destino, arq, JSON.stringify(dados, null, 2) + '\n', { privado: true });
+  await gravarSegredosDe(destino, id, dados);
 }
 
 // O local do tempo de um morador (Meu perfil): null volta ao da casa. Não é segredo, fica no moradores.json.

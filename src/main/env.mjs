@@ -58,6 +58,9 @@ export const GRUPOS = [
 
 // Chaves que o próprio Solar cuida (não aparecem para editar).
 export const GERENCIADAS = ['HA_TOKEN', 'COMPOSE_FILE', 'COMPOSE_PROJECT_NAME', 'SOLAR_VERSAO', 'SOLAR_PORTA_HA'];
+// O que fica legível no .env: o que não é segredo (o compose lê algumas, como o fuso e os arquivos). Todo o resto,
+// inclusive o que o Solar não conhece, vai cifrado (cofre.mjs; a assistente abre ao ligar).
+export const PUBLICAS = new Set([...GRUPOS.flatMap((g) => g.campos.filter((c) => !c.segredo).map((c) => c.chave)), ...GERENCIADAS.filter((k) => k !== 'HA_TOKEN')]);
 
 export function lerEnv(texto) {
   const valores = {};

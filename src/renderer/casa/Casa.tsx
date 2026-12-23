@@ -98,12 +98,16 @@ function EmailsDaCasa() {
   const [r, setR] = useState<Emails | null>(null);
   useEffect(() => {
     let vivo = true;
-    const ler = () => void (!document.hidden && chamar<Emails>('gmail:ler').then((x) => vivo && setR(x), () => {}));
+    const ler = (forcar = false) => void (!document.hidden && chamar<Emails>('gmail:ler', { forcar }).then((x) => vivo && setR(x), () => {}));
     ler();
     const relogio = setInterval(ler, EMAILS_MS);
+    // quem abriu o e-mail no navegador e voltou vê a caixa como ficou, sem esperar a próxima volta
+    const voltou = () => ler(true);
+    window.addEventListener('focus', voltou);
     return () => {
       vivo = false;
       clearInterval(relogio);
+      window.removeEventListener('focus', voltou);
     };
   }, []);
   if (!r?.ok || r.semConta || r.rede) return null;

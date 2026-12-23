@@ -6,6 +6,7 @@
 // E as perguntas com botões (script.solar_perguntar): POST /pergunta { id, texto, opcoes: [{rotulo, valor}], para },
 // /pergunta/responder { id, resposta, origem, quem } (200 na primeira resposta, 409 depois) e /pergunta/fechar { id }.
 // Só escuta no próprio computador.
+import './chaves.mjs'; // antes de todos: abre os segredos do ambiente
 import dns from 'node:dns';
 import http from 'node:http';
 import { registrar, quemEstaEmCasa, AVISAR_ADMINS, moradores } from './casa.mjs';

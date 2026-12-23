@@ -9,12 +9,15 @@
 // GET /api/casa diz, sem login, que ali há um Solar, o nome da casa (como o anúncio da rede, rede.mjs) e se é o Solar do
 // código (dev): é por ele que o app do Android (android/) acha o Solar na rede de casa.
 import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { noIdioma, t } from './traduzir.mjs';
+import { criarLimite } from './limite.mjs';
 
 export const PORTA_PADRAO = 8133;
 export const DIAS_DA_SESSAO = 90;
@@ -127,7 +130,7 @@ export async function liberarNoFirewall(porta, rodar = rodarSemTravar) {
 // sessao, entrarPainel(codigo) -> sessao (o painel da casa: { painelId, nome, perfil }, sem morador), lerSessoes(), gravarSessoes(obj), estado(sessao) -> o 'estado' do celular, registrar(...) }.
 export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
-  const tentativas = new Map(); // endereço -> [quando] (senha errada)
+  const tentativas = criarLimite({ vezes: 8, minutos: 10 }); // senha ou código errado, por endereço
   const nomeDoCookie = cookieDaPorta(o.porta);
   const cookieLembrado = `${nomeDoCookie}_lembrado`;
   const tokenDe = (req) => lerCookie(req.headers.cookie, nomeDoCookie) || lerCookie(req.headers.cookie);
@@ -148,6 +151,8 @@ export function criarPainel(o) {
   const cookieDeSessao = (token) => `${nomeDoCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}`;
   const semCookie = (nome) => `${nome}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
   const json = (res, codigo, dados, extra = {}) => {
+    // Pelo HTTPS, o login só volta cifrado (Secure); os cookies de antes, sem a marca, seguem valendo.
+    if (extra['Set-Cookie'] && res.req?.socket?.encrypted) extra = { ...extra, 'Set-Cookie': [].concat(extra['Set-Cookie']).map((c) => `${c}; Secure`) };
     res.writeHead(codigo, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
     res.end(JSON.stringify(dados));
   };
@@ -180,16 +185,16 @@ export function criarPainel(o) {
     // Entrar: um morador, com o usuário e a senha dele, ou um painel da casa, com o código que um administrador gerou.
     if (canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') {
       const ip = req.socket.remoteAddress || '';
-      const recentes = (tentativas.get(ip) || []).filter((item) => Date.now() - item < 10 * 60e3);
-      if (recentes.length >= 8) return json(res, 200, { ok: true, valor: { ok: false, mensagem: t('Muitas tentativas. Espere alguns minutos.') } });
+      const espera = tentativas.espera(ip);
+      if (espera) return json(res, 200, { ok: true, valor: { ok: false, mensagem: t('Muitas tentativas. Espere {minutos} minutos.', { minutos: espera }) } });
       try {
         const sessao = canal === 'sessao:entrar' ? await o.entrar(args[0]?.usuario, args[0]?.senha) : await o.entrarPainel(args[0]?.codigo);
         const token = crypto.randomBytes(32).toString('base64url');
         gravar((l) => ({ ...l, [resumoDe(token)]: { sessao, em: Date.now() } }));
-        tentativas.delete(ip);
+        tentativas.acertou(ip);
         return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': [cookieDeSessao(token), semCookie(cookieLembrado)] });
       } catch (e) {
-        tentativas.set(ip, [...recentes, Date.now()]);
+        tentativas.errou(ip);
         return json(res, 200, { ok: true, valor: { ok: false, mensagem: e.message } });
       }
     }
@@ -279,7 +284,7 @@ export function criarPainel(o) {
     json(res, 200, { ok: true, versao, tamanho: versao ? fs.statSync(alvo).size : 0 });
   }
 
-  const servidor = http.createServer((req, res) => {
+  function responder(req, res) {
     const url = String(req.url || '/');
     if (req.method === 'POST' && url === '/api/chamar') {
       // Só as telas do próprio painel: o cookie SameSite não olha a porta, e outra página no mesmo endereço (a central,
@@ -290,10 +295,43 @@ export function criarPainel(o) {
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
     if (req.method === 'GET' && (url === '/app.apk' || url.startsWith('/app.apk?'))) return void app(res);
     if (req.method === 'GET' && url === '/app.json') return void versaoDoApp(res);
-    if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80), dev: Boolean(o.dev) });
+    if (req.method === 'GET' && url === '/api/casa') return json(res, 200, { solar: true, casa: String(o.casa?.() || '').slice(0, 80), dev: Boolean(o.dev), seguro: Boolean(cert) });
     if (req.method === 'GET' || req.method === 'HEAD') return arquivo(req, res);
     res.writeHead(405);
     res.end();
+  }
+
+  // HTTPS e HTTP na mesma porta (a regra do firewall e o endereço guardado no app não mudam): a primeira letra da
+  // conexão diz qual é (22: o começo do TLS). Pelo HTTP, só o que o app de antes precisa para achar o Solar e se
+  // atualizar (/api/casa, /app.json, /app.apk); o resto vai para o HTTPS, onde a senha e o login passam cifrados.
+  const cert = (() => {
+    try {
+      return o.certificado?.() || null;
+    } catch (e) {
+      o.registrar?.('painel: sem o certificado, fica só no HTTP:', e.message);
+      return null;
+    }
+  })();
+  const LIVRES = /^\/(api\/casa|app\.json|app\.apk)(\?|$)/;
+  const simples = http.createServer((req, res) => {
+    const url = String(req.url || '/');
+    if (!cert || LIVRES.test(url)) return responder(req, res);
+    res.writeHead(308, { Location: `https://${req.headers.host || `127.0.0.1:${o.porta}`}${url}`, 'Cache-Control': 'no-store' });
+    res.end();
+  });
+  const seguro = cert && https.createServer({ key: cert.key, cert: cert.cert }, responder);
+  seguro?.on('tlsClientError', () => {}); // o navegador que recusa o certificado fecha a conexão: nada a fazer
+  const conexoes = new Set();
+  const servidor = net.createServer((sock) => {
+    conexoes.add(sock);
+    sock.on('close', () => conexoes.delete(sock));
+    sock.on('error', () => {});
+    sock.once('data', (b) => {
+      sock.pause();
+      sock.unshift(b);
+      (b[0] === 22 && seguro ? seguro : simples).emit('connection', sock);
+      process.nextTick(() => sock.resume());
+    });
   });
   servidor.on('error', (e) => o.registrar?.('painel:', e.code === 'EADDRINUSE' ? `a porta ${o.porta} já está em uso; o painel do celular fica desligado` : e.message));
   servidor.listen(o.porta, '0.0.0.0');
@@ -338,7 +376,7 @@ export function criarPainel(o) {
       new Promise((r) => {
         for (const c of clientes) c.res.end();
         servidor.close(r);
-        servidor.closeAllConnections();
+        for (const sock of conexoes) sock.destroy();
       }),
   };
 }

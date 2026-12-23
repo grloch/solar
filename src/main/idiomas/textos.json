@@ -5183,10 +5183,6 @@
   "en": "High",
   "es": "Mucha"
  },
- "Muitas tentativas. Espere alguns minutos.": {
-  "en": "Too many attempts. Wait a few minutes.",
-  "es": "Demasiados intentos. Espere unos minutos."
- },
  "Museu": {
   "en": "Museum",
   "es": "Museo"
@@ -9754,5 +9750,17 @@
  "Duolingo: falta a lição de hoje.": {
   "en": "Duolingo: today's lesson is still missing.",
   "es": "Duolingo: falta la lección de hoy."
+ },
+ "Os segredos da casa estão cifrados pelo Solar instalado. Abra o Solar instalado uma vez e tente de novo.": {
+  "en": "The home's secrets are encrypted by the installed Solar. Open the installed Solar once and try again.",
+  "es": "Los secretos de la casa están cifrados por el Solar instalado. Abre el Solar instalado una vez y vuelve a intentarlo."
+ },
+ "Muitas tentativas. Espere {minutos} minutos.": {
+  "en": "Too many attempts. Wait {minutos} minutes.",
+  "es": "Demasiados intentos. Espera {minutos} minutos."
+ },
+ "O Solar respondeu com outro certificado. Se ele foi reinstalado, escolha-o de novo em Trocar de casa.": {
+  "en": "Solar answered with a different certificate. If it was reinstalled, choose it again in Switch house.",
+  "es": "Solar respondió con otro certificado. Si fue reinstalado, elígelo de nuevo en Cambiar de casa."
  }
 }

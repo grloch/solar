@@ -23,7 +23,7 @@ public class Responder extends BroadcastReceiver {
             public void run() {
                 try {
                     String base = Vigia.preferencias(contexto).getString("endereco", null);
-                    JSONObject r = base == null ? null : Vigia.chamar(base, "avisos:responder", new JSONArray().put(pedido.getStringExtra("id")).put(pedido.getStringExtra("valor")));
+                    JSONObject r = base == null ? null : Vigia.chamar(contexto, base, "avisos:responder", new JSONArray().put(pedido.getStringExtra("id")).put(pedido.getStringExtra("valor")));
                     String texto;
                     if (r == null) texto = T.t("Não deu para responder: o Solar da casa não respondeu (fora de casa? responda pelo Telegram).");
                     else if (r.optBoolean("ok")) texto = T.t("Respondido: {opcao}.", "opcao", rotulo);

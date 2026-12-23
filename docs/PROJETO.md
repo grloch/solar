@@ -120,6 +120,8 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
 | HA em contêiner com `network_mode: host` | Descoberta de aparelhos (mDNS) e presença por ARP precisam da rede da casa |
 | Sem `restart` nos contêineres | A casa é do Solar: fechar o programa desliga tudo, sem nada escondido rodando |
 | Segredos cifrados pelo sistema (`safeStorage`) | O token da central não fica legível no disco |
+| Segredos da casa cifrados com a chave do Solar (`cofre.mjs`, 2026-12-23) | O `.env` e os segredos dos moradores não ficam legíveis na pasta da casa nem nas cópias dela; a chave só no Solar que cuida da casa (reinstalar do zero perde os segredos, que cada um preenche de novo) |
+| Painel do celular em HTTPS com certificado próprio (2026-12-23) | A senha e o login não passam abertos no Wi-Fi; sem autoridade nenhuma, o app guarda a marca na primeira conexão (o navegador avisa uma vez) |
 | Permissões barradas no processo principal | A tela pode ser alterada; o `main` não |
 | Integrações pelo config flow da API | O morador não vê o HA, e o Solar reaproveita todas as integrações dele |
 | Instaladores só pela Action | Build local trava no Windows; a Action gera os três sistemas iguais |

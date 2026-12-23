@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rodar, escrever, ler, aspas } from './executor.mjs';
-import { lerEnv, escreverEnv } from './env.mjs';
-import { lerMoradores, pacoteDasPessoas, pacoteDaPresenca, semRastreadoresAntigos, PRESENCA } from './moradores.mjs';
-import { lerConfig } from './config.mjs';
+import { lerEnv, escreverEnv, PUBLICAS } from './env.mjs';
+import { lerMoradores, pacoteDasPessoas, pacoteDaPresenca, semRastreadoresAntigos, cifrarSegredos, PRESENCA } from './moradores.mjs';
+import { lerConfig, chaveDaCasa } from './config.mjs';
+import { chaveDe, cifrar, decifrar, cifrado } from './cofre.mjs';
 import { anunciar } from './rede.mjs';
 import { t } from './traduzir.mjs';
 
@@ -28,7 +29,11 @@ function arquivosDoPacote(dir = pastaPacote(), base = '') {
   return lista;
 }
 
-const compose = (destino, args, opcoes) => rodar(destino, `cd "$HOME/solar" && docker compose ${args}`, opcoes);
+// A chave dos segredos vai para a assistente pelo ambiente do compose (SOLAR_CHAVE, no docker-compose.yml), pela
+// entrada do comando: nunca na linha de comando nem num arquivo da casa. Vai em todo comando, porque um "up" sem ela
+// recriaria a assistente sem a chave.
+const compose = (destino, args, opcoes = {}) =>
+  rodar(destino, `read -r SOLAR_CHAVE; export SOLAR_CHAVE; cd "$HOME/solar" && docker compose ${args}`, { ...opcoes, entrada: `${chaveDaCasa() || ''}\n` });
 
 // Arquivos do compose conforme o destino: no Mac (Docker numa VM) a rede "host" não chega ao
 // computador, e com a 8123 ocupada o HA vai para outra porta; nos dois casos, portas publicadas. No Mac, também a
@@ -40,12 +45,34 @@ function arquivosCompose(destino) {
   return portaHa(destino) !== 8123 ? 'docker-compose.yml:docker-compose.portas.yml' : 'docker-compose.yml';
 }
 
+// A chave para gravar cifrado, só numa casa cuja assistente sabe abrir (o pacote com a SOLAR_CHAVE no compose): numa
+// casa ainda de antes da atualização, grava legível, como antes. A resposta "sim" fica guardada; o "não" se confere de novo.
+const prontas = new Set();
+export async function chaveParaGravar(destino) {
+  const k = JSON.stringify(destino || {});
+  if (!prontas.has(k) && String((await ler(destino, 'docker-compose.yml')) || '').includes('SOLAR_CHAVE')) prontas.add(k);
+  return prontas.has(k) ? chaveDe(chaveDaCasa()) : null;
+}
+
+// Os valores secretos do .env ficam cifrados (cofre.mjs). O que não abre (sem a chave) fica como veio: regravar o
+// .env não o perde.
 export async function lerEnvDaCasa(destino) {
-  return lerEnv((await ler(destino, '.env')) || '');
+  const valores = lerEnv((await ler(destino, '.env')) || '');
+  const cifrados = Object.keys(valores).filter((k) => cifrado(valores[k]));
+  const chave = cifrados.length ? chaveDe(chaveDaCasa()) : null;
+  for (const k of cifrados) {
+    try {
+      valores[k] = decifrar(valores[k], chave);
+    } catch {}
+  }
+  return valores;
 }
 
 export async function salvarEnvDaCasa(destino, valores) {
-  await escrever(destino, '.env', escreverEnv(valores), { privado: true });
+  const chave = await chaveParaGravar(destino);
+  const saida = { ...valores };
+  if (chave) for (const [k, v] of Object.entries(saida)) if (v && !PUBLICAS.has(k) && !cifrado(v)) saida[k] = cifrar(v, chave);
+  await escrever(destino, '.env', escreverEnv(saida), { privado: true });
 }
 
 // Copia o pacote para o destino. log(texto) acompanha.
@@ -138,6 +165,15 @@ export function medidorDoDownload(aviso) {
   };
 }
 
+// Casa de antes de cifrar (ou com algo ainda legível): o .env e os segredos dos moradores passam a ir cifrados. Na
+// atualização e ao abrir o Solar (a casa pode ter recebido o pacote de outro Solar da mesma versão).
+export async function cifrarCasa(destino) {
+  if (!(await chaveParaGravar(destino))) return;
+  const bruto = lerEnv((await ler(destino, '.env')) || '');
+  if (Object.entries(bruto).some(([k, v]) => v && !PUBLICAS.has(k) && !cifrado(v))) await salvarEnvDaCasa(destino, await lerEnvDaCasa(destino));
+  await cifrarSegredos(destino);
+}
+
 // Instala ou atualiza a casa: pacote, .env e contêineres. etapa(id, estado, extra) alimenta a tela
 // de progresso (preparar, baixar, ligar); log(texto) vai para os detalhes técnicos.
 export async function instalar(destino, valores, log, etapa = () => {}) {
@@ -155,6 +191,7 @@ export async function instalar(destino, valores, log, etapa = () => {}) {
   env.SOLAR_PORTA_HA = String(portaHa(destino));
   if (!env.TZ) env.TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
   await salvarEnvDaCasa(destino, env);
+  await cifrarCasa(destino).catch((e) => log(`Segredos cifrados: ${e.message}\n`));
 
   etapa('preparar', 'feito');
 

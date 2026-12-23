@@ -3,12 +3,14 @@
 // sendo instalado procura esse anúncio e se conecta à casa, em vez de instalar outra.
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import { ler, escrever, rodar } from './executor.mjs';
 import { lerMoradores } from './moradores.mjs';
 import { lerPermissoes } from './permissoes.mjs';
 import { t } from './traduzir.mjs';
+import { criarLimite } from './limite.mjs';
 
 const ANUNCIO = 'homeassistant/www/solar.json'; // a central serve em /local/solar.json, sem login
 const DADOS = 'homeassistant/solar/dados.yaml';
@@ -161,21 +163,74 @@ export async function abrirParaRede(destino, porta = PORTA) {
     if (!responde) repassar(ip, porta);
   }
 }
+// O repasse entende HTTP (e passa as conexões WebSocket direto): assim ele conta as senhas erradas no login da central
+// por quem tenta. A central não pode contar sozinha, porque pelo repasse tudo chega a ela como se viesse deste
+// computador, e o bloqueio por endereço dela barraria o próprio Solar.
+export const limiteDaCentral = criarLimite({ vezes: 8, minutos: 10 });
+const LOGIN_DA_CENTRAL = /^\/auth\/login_flow\/[^/?]+/;
 export function repassar(ip, porta, para = porta) {
-  const s = net.createServer((de) => {
-    if (!particular(de.remoteAddress || '') && ip !== '127.0.0.1') return de.destroy();
-    const casa = net.connect(para, '127.0.0.1');
+  const daRede = (de) => ip === '127.0.0.1' || particular(de);
+  const s = http.createServer((req, res) => {
+    const de = req.socket.remoteAddress || '';
+    if (!daRede(de)) return req.socket.destroy();
+    const login = req.method === 'POST' && LOGIN_DA_CENTRAL.test(String(req.url || ''));
+    const espera = login ? limiteDaCentral.espera(de) : 0;
+    if (espera) {
+      res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(espera * 60) });
+      return res.end(JSON.stringify({ message: t('Muitas tentativas. Espere {minutos} minutos.', { minutos: espera }) }));
+    }
+    const cabecalhos = { ...req.headers };
+    if (login) delete cabecalhos['accept-encoding']; // a resposta do login vem legível, para conferir
+    const ida = http.request({ host: '127.0.0.1', port: para, method: req.method, path: req.url, headers: cabecalhos }, (volta) => {
+      if (!login) {
+        res.writeHead(volta.statusCode || 502, volta.headers);
+        return void volta.pipe(res);
+      }
+      const partes = [];
+      volta.on('data', (b) => partes.push(b));
+      volta.on('end', () => {
+        const corpo = Buffer.concat(partes);
+        const texto = corpo.toString('utf8');
+        if (texto.includes('"invalid_auth"')) limiteDaCentral.errou(de);
+        else if (texto.includes('"create_entry"')) limiteDaCentral.acertou(de);
+        res.writeHead(volta.statusCode || 502, volta.headers);
+        res.end(corpo);
+      });
+      volta.on('error', () => res.destroy());
+    });
+    ida.on('error', () => {
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    });
+    req.pipe(ida);
+  });
+  // WebSocket (a API de tempo real da central): passa a conexão inteira, como veio.
+  s.on('upgrade', (req, de, cabeca) => {
+    if (!daRede(de.remoteAddress || '')) return de.destroy();
+    const casa = net.connect(para, '127.0.0.1', () => {
+      const linhas = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+      for (let i = 0; i < req.rawHeaders.length; i += 2) linhas.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+      casa.write(linhas.join('\r\n') + '\r\n\r\n');
+      if (cabeca?.length) casa.write(cabeca);
+      de.pipe(casa).pipe(de);
+    });
     const fim = () => { de.destroy(); casa.destroy(); };
     de.on('error', fim).on('close', fim);
     casa.on('error', fim).on('close', fim);
-    de.pipe(casa).pipe(de);
   });
+  // Sem prazo para o pedido: a central mantém alguns abertos (as câmeras, os eventos).
+  s.requestTimeout = 0;
+  s.timeout = 0;
   s.on('error', () => {}); // porta ocupada: a casa segue só neste computador
+  s.on('clientError', (_e, sock) => sock.destroy());
   s.listen(porta, ip);
   repasses.push(s);
   return s;
 }
 export function fecharParaRede() {
-  for (const s of repasses) s.close();
+  for (const s of repasses) {
+    s.close();
+    s.closeAllConnections?.();
+  }
   repasses = [];
 }

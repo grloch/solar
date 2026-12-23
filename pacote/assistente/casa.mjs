@@ -1,5 +1,6 @@
 // O que a assistente sabe da casa: o .env (pelo compose), os moradores (relidos a cada volta, porque o
 // Solar muda o cadastro com a casa ligada) e o acesso à central (HA), pela API REST.
+import { abrir } from './chaves.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { t } from './traduzir.mjs';
@@ -52,7 +53,14 @@ export function moradores() {
   const d = lerJson('moradores.json', []);
   return Array.isArray(d) ? d : d.moradores || [];
 }
-export const segredosDe = (m) => lerJson(`segredos/${m.id}.json`, {});
+// Os segredos de cada morador vão cifrados (chaves.mjs).
+export function segredosDe(m) {
+  try {
+    return JSON.parse(abrir(fs.readFileSync(path.join(PASTA, `segredos/${String(m.id).replace(/[^a-z0-9]/gi, '')}.json`), 'utf8')) || '{}');
+  } catch {
+    return {};
+  }
+}
 export const admins = () => moradores().filter((m) => m.perfil === 'admin');
 
 // Grupo do perfil na central (o mesmo de src/main/moradores.mjs).

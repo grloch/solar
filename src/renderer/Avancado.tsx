@@ -122,16 +122,9 @@ export function Docs() {
   return <div className="tela cheia" data-tela="docs">{!pronta && <Carregando />}{url && <iframe title={t('Documentação')} src={url} hidden={!pronta} onLoad={() => setPronta(true)} />}</div>;
 }
 
-export function Sobre() {
-  const [estado, setEstado] = useState<Estado | null>(null);
-  const carregar = useCallback(async () => setEstado(await chamar<Estado>('estado')), []);
-  useEffect(() => void carregar(), [carregar]);
-  const c = estado?.config || {};
-  const esquecer = async () => {
-    if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
-  };
-  const rede = c.destino?.tipo === 'rede';
-  // Procurar uma versão nova agora: achou, ela baixa sozinha e o botão vira "Reiniciar e atualizar".
+// Procurar uma versão nova agora: achou, ela baixa sozinha e o botão vira "Reiniciar e atualizar". Em Versão e na
+// tela Procurar atualizações (que já procura ao abrir).
+function useBusca() {
   const [busca, setBusca] = useState<{ estado: string; versao?: string; mensagem?: string } | null>(null);
   useEvento<{ estado: string; versao: string; mensagem?: string }>('atualizacao', (a) => setBusca((b) => (b || a.estado === 'pronta' ? a : b)));
   const procurar = async () => {
@@ -146,6 +139,42 @@ export function Sobre() {
     : busca.estado === 'baixando' ? t('Versão {versao} encontrada. Baixando...', { versao: busca.versao || '' })
     : busca.estado === 'pronta' ? t('Versão {versao} do Solar pronta.', { versao: busca.versao || '' })
     : busca.mensagem || t('Não consegui procurar agora. Confira a internet e tente de novo.');
+  const botao = busca?.estado === 'pronta'
+    ? <button className="primario" onClick={() => chamar('atualizacao:instalar')}>{t('Reiniciar e atualizar')}</button>
+    : <button disabled={busca?.estado === 'procurando' || busca?.estado === 'baixando'} onClick={procurar}>{t('Procurar atualizações')}</button>;
+  return { busca, situacao, botao, procurar };
+}
+
+export function Atualizacoes() {
+  const [versao, setVersao] = useState('');
+  const { busca, situacao, botao, procurar } = useBusca();
+  useEffect(() => {
+    void chamar<Estado>('estado').then((e) => setVersao(e.versao));
+    void procurar();
+  }, []);
+  return (
+    <Tela id="atualizacoes">
+      <Topo><h2>{t('Procurar atualizações')}</h2></Topo>
+      <div className="caixa">
+        <p><b>{t('Versão do Solar:')}</b> {versao}</p>
+        {situacao && <p className={busca?.estado === 'erro' ? 'erro' : ''} role="status">{situacao}</p>}
+        <p className="apagado">{t('O Solar também procura sozinho, ao abrir e a cada 6 horas, e instala a versão baixada ao sair.')}</p>
+      </div>
+      <div className="acoes esquerda">{botao}</div>
+    </Tela>
+  );
+}
+
+export function Sobre() {
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const carregar = useCallback(async () => setEstado(await chamar<Estado>('estado')), []);
+  useEffect(() => void carregar(), [carregar]);
+  const c = estado?.config || {};
+  const esquecer = async () => {
+    if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
+  };
+  const rede = c.destino?.tipo === 'rede';
+  const { busca, situacao, botao } = useBusca();
   if (!estado) return <Tela id="sobre"><Carregando /></Tela>;
   return (
     <Tela id="sobre">
@@ -158,9 +187,7 @@ export function Sobre() {
         {situacao && <p className={busca?.estado === 'erro' ? 'erro' : ''} role="status">{situacao}</p>}
       </div>
       <div className="acoes esquerda">
-        {busca?.estado === 'pronta'
-          ? <button className="primario" onClick={() => chamar('atualizacao:instalar')}>{t('Reiniciar e atualizar')}</button>
-          : <button disabled={busca?.estado === 'procurando' || busca?.estado === 'baixando'} onClick={procurar}>{t('Procurar atualizações')}</button>}
+        {botao}
         <button onClick={esquecer}>{t('Esquecer esta casa')}</button>
       </div>
     </Tela>

@@ -32,25 +32,39 @@ export interface Dados {
 
 const ATUALIZA_MS = 5 * 60e3;
 
+// O que já foi lido, por pessoa e intervalo: entrar de novo na página (ou trocar de visão e voltar) mostra na hora, sem
+// o "carregando", e só pede de novo depois de 5 minutos (ou no Atualizar).
+const lidas = new Map<string, { em: number; dados: Dados }>();
+const chaveDe = (de: number, ate: number) => `${quem || 'eu'}|${de}|${ate}`;
+
 // Os eventos entre de e ate (ms), lidos de novo a cada 5 minutos.
 export function useAgenda(de: number, ate: number) {
-  const [dados, setDados] = useState<Dados | null>(null);
+  const chave = chaveDe(de, ate);
+  const [dados, setDados] = useState<Dados | null>(() => lidas.get(chave)?.dados || null);
   const [erro, setErro] = useState('');
   const [vez, setVez] = useState(0);
   const [forcar, setForcar] = useState(false);
   useEffect(() => {
     let vivo = true;
-    chamar<Resposta & Dados>('agenda:eventos', { de, ate, forcar }).then(
-      (r) => vivo && (r.ok ? (setDados(r), setErro('')) : setErro(r.mensagem || t('Não deu para ler a agenda.'))),
-      (e) => vivo && setErro(String(e?.message || e)),
-    );
+    const guardada = lidas.get(chave);
+    if (guardada) setDados(guardada.dados);
+    const falta = guardada && !forcar ? ATUALIZA_MS - (Date.now() - guardada.em) : 0;
+    if (falta <= 0) {
+      chamar<Resposta & Dados>('agenda:eventos', { de, ate, forcar }).then(
+        (r) => {
+          if (r.ok) lidas.set(chave, { em: Date.now(), dados: r });
+          if (vivo) r.ok ? (setDados(r), setErro('')) : setErro(r.mensagem || t('Não deu para ler a agenda.'));
+        },
+        (e) => vivo && setErro(String(e?.message || e)),
+      );
+    }
     setForcar(false);
-    const relogio = setTimeout(() => setVez((v) => v + 1), ATUALIZA_MS);
+    const relogio = setTimeout(() => setVez((v) => v + 1), falta > 0 ? falta : ATUALIZA_MS);
     return () => {
       vivo = false;
       clearTimeout(relogio);
     };
-  }, [de, ate, vez]);
+  }, [chave, vez]);
   return { dados, erro, recarregar: () => (setForcar(true), setVez((v) => v + 1)) };
 }
 

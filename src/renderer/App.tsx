@@ -22,7 +22,7 @@ import PaginaRobo from './robo/PaginaRobo';
 import PaginaCompras from './compras/PaginaCompras';
 import { definirQuem } from './agenda/dados';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
+import { Atualizacoes, Avancado, Chaves, Docs, Sobre, Status } from './Avancado';
 import Avatares from './avatar/Avatares';
 import PaginaAvatar from './avatar/PaginaAvatar';
 import Casa, { LogoDoSpotify } from './casa/Casa';
@@ -115,7 +115,7 @@ const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administr
   ['avancado', t('Avançado'), true],
 ];
 // Avançado agrupa o cuidar da casa (a central, os moradores, os perfis, as rotinas, as integrações, o status), as chaves, as prévias dos avatares, a versão e a documentação, num submenu na lateral.
-const SUBABAS = [['avancado', t('Central da casa')], ['moradores', t('Moradores')], ['perfis', t('Perfis')], ['rotinas', t('Rotinas')], ['integracoes', t('Integrações')], ['status', t('Status')], ['chaves', t('Chaves')], ['avatares', t('Avatares')], ['sobre', t('Versão')], ['docs', t('Documentação')]];
+const SUBABAS = [['avancado', t('Central da casa')], ['moradores', t('Moradores')], ['perfis', t('Perfis')], ['rotinas', t('Rotinas')], ['integracoes', t('Integrações')], ['status', t('Status')], ['chaves', t('Chaves')], ['avatares', t('Avatares')], ['sobre', t('Versão')], ['atualizacoes', t('Procurar atualizações')], ['docs', t('Documentação')]];
 // Conectado a uma casa que outro Solar cuida, estas telas ficam lá.
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
 // No celular (o painel), ficam de fora as telas de cuidar da casa: elas se fazem no computador.
@@ -384,6 +384,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
         {aba === 'chaves' && <Chaves />}
         {aba === 'docs' && <Docs />}
         {aba === 'sobre' && <Sobre />}
+        {aba === 'atualizacoes' && <Atualizacoes />}
         {aba === 'avatares' && <Avatares />}
       </section>
       <BomDia nome={painelDaCasa ? undefined : sessao.nome} quem={sessao.moradorId || sessao.painelId || sessao.nome} irHoje={sublinks.some((p) => p.id === 'hoje') ? () => abrir('m:hoje') : undefined} />

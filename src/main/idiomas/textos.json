@@ -9762,5 +9762,9 @@
  "O Solar respondeu com outro certificado. Se ele foi reinstalado, escolha-o de novo em Trocar de casa.": {
   "en": "Solar answered with a different certificate. If it was reinstalled, choose it again in Switch house.",
   "es": "Solar respondió con otro certificado. Si fue reinstalado, elígelo de nuevo en Cambiar de casa."
+ },
+ "O Solar também procura sozinho, ao abrir e a cada 6 horas, e instala a versão baixada ao sair.": {
+  "en": "Solar also checks on its own, when it opens and every 6 hours, and installs the downloaded version when it quits.",
+  "es": "Solar también busca solo, al abrir y cada 6 horas, e instala la versión descargada al salir."
  }
 }

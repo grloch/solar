@@ -214,9 +214,11 @@ export function repassar(ip, porta, para = porta) {
       if (cabeca?.length) casa.write(cabeca);
       de.pipe(casa).pipe(de);
     });
+    // O servidor HTTP deixa a conexão meio aberta quando um lado termina (no Linux, o fim chega sem o "fechou"): um
+    // lado terminou, fecha os dois.
     const fim = () => { de.destroy(); casa.destroy(); };
-    de.on('error', fim).on('close', fim);
-    casa.on('error', fim).on('close', fim);
+    de.on('error', fim).on('end', fim).on('close', fim);
+    casa.on('error', fim).on('end', fim).on('close', fim);
   });
   // Sem prazo para o pedido: a central mantém alguns abertos (as câmeras, os eventos).
   s.requestTimeout = 0;

@@ -234,6 +234,8 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     central.on('upgrade', (q, sock) => {
       sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n');
       sock.on('data', (x) => sock.write(`eco:${x}`));
+      sock.on('end', () => sock.destroy());
+      sock.on('error', () => {});
     });
     central.listen(0, '127.0.0.1');
     await ouvindo(central);

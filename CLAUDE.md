@@ -57,7 +57,7 @@ de cada impressora 3D, só para ver (testar a navegação entre várias com uma 
 casa quando a versão do `package.json` passa da instalada (o Solar atualiza a casa ao abrir).
 
 **Versão nova**: subir `version` no `package.json`, commit, `git tag vX.Y.Z`, `git push` e
-`git push origin vX.Y.Z`. A Action gera os instaladores dos três sistemas e publica nos Releases;
+`git push origin vX.Y.Z`. A Action gera os instaladores do Windows e do Linux (o Mac saiu em 2026-12-22: a fila das máquinas dele segurava o release) e o APK, e publica nos Releases;
 o Solar instalado se atualiza sozinho. Não gerar instaladores na máquina (ver Armadilhas).
 
 ## Regras

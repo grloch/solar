@@ -1,4 +1,4 @@
-# Gera os instaladores (Windows, Mac e Linux) e publica nos Releases quando sai uma tag v*.
+# Gera os instaladores (Windows e Linux; o Mac está fora por enquanto: a fila das máquinas dele segurava o release) e publica nos Releases quando sai uma tag v*.
 # Ex.: npm version patch && git push --follow-tags
 name: Release
 
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

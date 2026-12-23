@@ -73,6 +73,17 @@ export function arquivoDe(pasta, url) {
   const alvo = path.resolve(pasta, rel);
   return alvo.startsWith(path.resolve(pasta) + path.sep) ? alvo : null;
 }
+// O pedido veio das telas deste painel? Sem Origin (o app do Android antigo, um programa) vale; com ele, tem de ser o
+// mesmo endereço e a mesma porta do pedido.
+export function mesmaOrigem(req) {
+  const origem = req.headers.origin;
+  if (!origem) return true;
+  try {
+    return new URL(origem).host === String(req.headers.host || '');
+  } catch {
+    return false;
+  }
+}
 // Os endereços deste computador na rede de casa (para o código QR), sem as placas virtuais.
 export function enderecos(porta) {
   const r = [];
@@ -233,7 +244,12 @@ export function criarPainel(o) {
 
   const servidor = http.createServer((req, res) => {
     const url = String(req.url || '/');
-    if (req.method === 'POST' && url === '/api/chamar') return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
+    if (req.method === 'POST' && url === '/api/chamar') {
+      // Só as telas do próprio painel: o cookie SameSite não olha a porta, e outra página no mesmo endereço (a central,
+      // na 8123) mandaria o pedido com o login do celular.
+      if (!mesmaOrigem(req)) return json(res, 403, { ok: false, mensagem: t('Isso não se faz pelo celular.') });
+      return void chamar(req, res).catch((e) => json(res, 400, { ok: false, mensagem: e.message }));
+    }
     if (req.method === 'GET' && url.startsWith('/api/eventos')) return eventos(req, res);
     if (req.method === 'GET' && (url === '/app.apk' || url.startsWith('/app.apk?'))) return void app(res);
     if (req.method === 'GET' && url === '/app.json') return void versaoDoApp(res);
@@ -260,6 +276,15 @@ export function criarPainel(o) {
       const valem = sessoesValidas(o.lerSessoes());
       const linha = `event: ${evento}\ndata: ${JSON.stringify(dados ?? {})}\n\n`;
       for (const c of clientes) if (valem[c.resumo] && filtro(valem[c.resumo].sessao)) c.res.write(linha);
+    },
+    // Um aviso feito para cada celular (dados(sessao) -> o que ele recebe, ou null para nada).
+    avisarCada(evento, dados) {
+      if (!EVENTOS_DO_CELULAR.has(evento)) return;
+      const valem = sessoesValidas(o.lerSessoes());
+      for (const c of clientes) {
+        const d = valem[c.resumo] && dados(valem[c.resumo].sessao);
+        if (d) c.res.write(`event: ${evento}\ndata: ${JSON.stringify(d)}\n\n`);
+      }
     },
     // Tira as sessões de um morador (removido da casa) e as que não valem mais.
     esquecer(filtro) {

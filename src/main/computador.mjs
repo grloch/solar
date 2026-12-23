@@ -27,6 +27,9 @@ function rodar(prog, args, timeout = 20e3) {
 // O PowerShell escreve na página de código do console (acentos e símbolos viravam lixo, como no "tocando agora"):
 // todo script começa pedindo UTF-8, que é como o Node lê.
 const UTF8 = '[Console]::OutputEncoding=[Text.Encoding]::UTF8;$OutputEncoding=[Text.Encoding]::UTF8;';
+// Um texto entre aspas simples no PowerShell. Ele também fecha a aspa com as curvas (‘ ’ ‚ ‛): todas viram duas, senão
+// o nome de um aparelho Bluetooth (que vem de fora) escaparia das aspas e rodaria como comando.
+export const aspas = (texto) => `'${String(texto).replace(/['\u2018\u2019\u201a\u201b]/g, (a) => a + a)}'`;
 const ps = (script, timeout) => rodar('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', UTF8 + script], timeout);
 
 const SCRIPT_METRICAS = `
@@ -186,7 +189,7 @@ function Esperar($op, [Type]$tipo) { $t=$asTask.MakeGenericMethod($tipo).Invoke(
 [void][Windows.Devices.Bluetooth.BluetoothDevice,Windows.Devices.Bluetooth,ContentType=WindowsRuntime]
 [void][Windows.Devices.Enumeration.DeviceUnpairingResult,Windows.Devices.Enumeration,ContentType=WindowsRuntime]
 $end='{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 1'
-$alvo='${String(nome).replace(/'/g, "''")}'
+$alvo=${aspas(nome)}
 $saiu=0
 $vistos=@{}
 foreach ($d in @(Get-PnpDevice | Where-Object { $_.FriendlyName -eq $alvo -and $_.InstanceId -match '^BTH(LE|ENUM)\\\\DEV_' })) {
@@ -279,7 +282,7 @@ export function criarComputador() {
       esp.proc = null;
       return;
     }
-    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -Path '${arquivo.replace(/'/g, "''")}'; [Espectro]::Rodar()`], { windowsHide: true });
+    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -Path ${aspas(arquivo)}; [Espectro]::Rodar()`], { windowsHide: true });
     esp.proc = proc;
     let resto = '';
     proc.stdout.on('data', (b) => {
@@ -337,7 +340,7 @@ export function criarComputador() {
       if (!podeEncerrar(nome)) throw new Error(t('Esse programa não se encerra pelo celular.'));
       const lista = (await (metricas?.promessa ?? this.metricas()).catch(() => null))?.processos || [];
       if (!lista.some((p) => p.nome === nome)) throw new Error(t('Esse programa não está mais aberto.'));
-      if (NO_WINDOWS) await ps(`Stop-Process -Name '${String(nome).replace(/'/g, "''")}' -Force -ErrorAction Stop`, 15e3);
+      if (NO_WINDOWS) await ps(`Stop-Process -Name ${aspas(nome)} -Force -ErrorAction Stop`, 15e3);
       else await rodar('pkill', ['-x', String(nome)], 15e3);
       metricas = null;
     },

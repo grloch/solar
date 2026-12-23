@@ -42,6 +42,9 @@ http
     if (req.method === 'GET' && req.url === '/saude') return responder(200, { ok: true });
     const rotas = ['/avisar', '/pergunta', '/pergunta/responder', '/pergunta/fechar'];
     if (req.method !== 'POST' || !rotas.includes(req.url)) return responder(404, { ok: false });
+    // Só programas deste computador (a central, o Solar): um site aberto no navegador também alcança o 127.0.0.1, mas
+    // manda o Origin e não consegue mandar JSON sem a permissão (CORS) que este servidor nunca dá.
+    if (req.headers.origin || !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return responder(403, { ok: false });
     let corpo = '';
     req.on('data', (b) => (corpo += b).length > 20000 && req.destroy());
     req.on('end', async () => {

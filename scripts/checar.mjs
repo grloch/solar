@@ -945,6 +945,9 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
 // 32. Painel no celular (src/main/painel.mjs): login, sessão por cookie, só os canais do celular, arquivos só da pasta.
 {
   const pn = await import(new URL('../src/main/painel.mjs', import.meta.url));
+  const pedidoDe = (origin, host = '192.168.0.10:8133') => ({ headers: { host, ...(origin ? { origin } : {}) } });
+  ok(pn.mesmaOrigem(pedidoDe('')) && pn.mesmaOrigem(pedidoDe('http://192.168.0.10:8133')) && !pn.mesmaOrigem(pedidoDe('http://192.168.0.10:8123'))
+    && !pn.mesmaOrigem(pedidoDe('https://outro.exemplo')) && !pn.mesmaOrigem(pedidoDe('null')), 'painel: só as telas do próprio painel chamam os canais (outra porta ou outro site, não)');
   const fsx = await import('node:fs');
   const osx = await import('node:os');
   const px = await import('node:path');
@@ -1267,6 +1270,8 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
     ok(play?.[1] === '/me/player/play?device_id=pc-1' && corpo.context_uri === 'spotify:playlist:p1' && corpo.offset.uri === 'spotify:track:t1' && pediuReligar, 'spotify: o play sem nada carregado começa a última música; sem a permissão, pede para ligar de novo');
   }
   const pc = await import(new URL('../src/main/computador.mjs', import.meta.url));
+  ok(pc.aspas("fone’; calc; ’") === "'fone’’; calc; ’’'" && pc.aspas("a'b") === "'a''b'" && pc.aspas('normal') === "'normal'",
+    'computador: o nome de um aparelho não escapa das aspas do PowerShell (nem pelas curvas)');
   const j = pc.juntarProcessos([{ nome: 'Code', cpu: 2, memMB: 100 }, { nome: 'Code', cpu: 3, memMB: 50 }, { nome: 'Outro', cpu: 1, memMB: 900 }, { cpu: 9 }]);
   ok(j.length === 2 && j[0].nome === 'Code' && j[0].cpu === 5 && j[0].quantos === 2, 'computador: os processos de mesmo nome juntos, os que mais gastam primeiro');
   ok(pc.nomeDoApp('Spotify.exe') === 'Spotify' && pc.nomeDoApp('MSEdge') === 'Edge' && pc.limparMidia([{ app: 'Chrome', titulo: 'x', estado: 'Paused' }, { app: 'Spotify.exe', titulo: 'y', estado: 'Playing', atual: true }])[0].app === 'Spotify', 'computador: a mídia do Windows com o nome do app, a atual primeiro');

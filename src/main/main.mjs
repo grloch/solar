@@ -273,10 +273,12 @@ async function contexto() {
   }
   if (!moradoresCache) moradoresCache = await lerMoradores(c.destino);
   if (!permissoesCache) permissoesCache = await lerPermissoes(c.destino);
-  const s = sessaoAtual();
-  const m = s && moradoresCache.find((x) => x.id === s.moradorId);
-  const eu = m || (s ? { id: s.moradorId, nome: s.nome, perfil: s.perfil } : null);
-  return { p: permissoesCache, eu };
+  return { p: permissoesCache, eu: quemDaSessao(sessaoAtual()) };
+}
+// O morador de uma sessão (o cadastro de agora, se ainda está nele; um painel da casa não é morador).
+function quemDaSessao(s) {
+  const m = s && moradoresCache?.find((x) => x.id === s.moradorId);
+  return m || (s ? { id: s.moradorId, nome: s.nome, perfil: s.perfil } : null);
 }
 async function souAdmin() {
   if (!lerConfig()?.instalado) return true; // instalação: quem instala é o administrador
@@ -1090,8 +1092,14 @@ function moradorPeloBot({ id }) {
 // Um aparelho mudou: avisa a tela, com o nível de quem está usando.
 async function itemMudou(item) {
   const { p, eu } = await contexto();
-  const n = item.dominio === 'person' ? 'ver' : nivel(p, eu, item);
-  if (n !== 'oculto') enviar('casa:item', { ...item, nivel: n });
+  const de = (quem) => (item.dominio === 'person' ? 'ver' : nivel(p, quem, item));
+  const n = de(eu);
+  if (n !== 'oculto') janela?.webContents.send('casa:item', { ...item, nivel: n });
+  // Cada celular com o nível de quem está nele (não o de quem está no computador): o oculto para ele não vai.
+  painel?.avisarCada('casa:item', (sessao) => {
+    const k = de(quemDaSessao(sessao));
+    return k === 'oculto' ? null : { ...item, nivel: k };
+  });
 }
 // Pote de ração e caixa de areia (pela nuvem da Tuya), junto dos aparelhos da central.
 const pets = criarPets({

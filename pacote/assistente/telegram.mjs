@@ -641,6 +641,7 @@ export async function perguntar({ id, texto, opcoes, para }) {
 export async function responderPergunta(id, valor, origem, quem) {
   const p = perguntas.get(id);
   if (!p?.aberta) return 'respondida';
+  if (!p.opcoes.some((o) => o.valor === valor)) return 'respondida'; // só uma das opções da pergunta
   p.aberta = false;
   try {
     await ha('events/solar_resposta', { metodo: 'POST', corpo: { pergunta: id, resposta: valor, origem, quem } });
@@ -665,6 +666,11 @@ export function fecharPergunta(id) {
 async function tocouResposta(q) {
   const fim = (text, alerta) => chamar('answerCallbackQuery', { callback_query_id: q.id, text, show_alert: Boolean(alerta) }).catch(() => {});
   const [, id, valor] = q.data.split(':');
+  // Só o botão da própria mensagem da pergunta: o Telegram deixa qualquer um mandar o texto que quiser como botão numa
+  // mensagem do bot (até na que o bot mandou a um desconhecido), e a resposta pode abrir um portão.
+  const p = perguntas.get(id);
+  const chat = String(q.message?.chat?.id ?? '');
+  if (p && !p.mensagens.some((x) => String(x.chat) === chat && x.id === q.message?.message_id)) return fim(t('Este botão expirou. Peça a lista de novo.'), true);
   const m = moradorDoChat(q.message?.chat?.id);
   const r = await responderPergunta(id, valor, 'telegram', m?.nome || '').catch((e) => (registrar('pergunta:', e.message), 'erro'));
   if (r === 'ok') return fim('Respondido.');

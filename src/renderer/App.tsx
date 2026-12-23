@@ -81,12 +81,11 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
 }
 
 const ABAS: [string, string, boolean][] = [ // id, nome e se é só do administrador
-  ['casa', t('Casa'), false], ['dispositivos', t('Dispositivos'), false], ['rotinas', t('Rotinas'), true], ['moradores', t('Moradores'), true],
-  ['perfis', t('Perfis'), true], ['integracoes', t('Integrações'), true], ['status', t('Status'), true], ['avancado', t('Avançado'), true],
-  ['perfil', t('Meu perfil'), false],
+  ['casa', t('Casa'), false], ['dispositivos', t('Dispositivos'), false], ['perfil', t('Meu perfil'), false],
+  ['avancado', t('Avançado'), true],
 ];
-// Avançado agrupa a central, as chaves, as prévias dos avatares, a versão e a documentação, num submenu na lateral.
-const SUBABAS = [['avancado', t('Central da casa')], ['chaves', t('Chaves')], ['avatares', t('Avatares')], ['sobre', t('Versão')], ['docs', t('Documentação')]];
+// Avançado agrupa o cuidar da casa (a central, os moradores, os perfis, as rotinas, as integrações, o status), as chaves, as prévias dos avatares, a versão e a documentação, num submenu na lateral.
+const SUBABAS = [['avancado', t('Central da casa')], ['moradores', t('Moradores')], ['perfis', t('Perfis')], ['rotinas', t('Rotinas')], ['integracoes', t('Integrações')], ['status', t('Status')], ['chaves', t('Chaves')], ['avatares', t('Avatares')], ['sobre', t('Versão')], ['docs', t('Documentação')]];
 // Conectado a uma casa que outro Solar cuida, estas telas ficam lá.
 const SO_NA_CASA = ['moradores', 'perfis', 'integracoes', 'status', 'chaves'];
 // No celular (o painel), ficam de fora as telas de cuidar da casa: elas se fazem no computador.
@@ -159,7 +158,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       localStorage.setItem('menu.abertos', JSON.stringify(novo));
       return novo;
     });
-  const padrao: Record<string, boolean> = { casa: true, perfis: aba === 'perfis', avancado: sub, impressora: aba === 'm:impressora' };
+  const padrao: Record<string, boolean> = { casa: true, avancado: sub, impressora: aba === 'm:impressora' };
   const aberto = (id: string) => expandidos[id] ?? padrao[id] ?? false;
   const daCasa = aba === 'casa' || aba === 'dispositivos' || aba === 'm:hoje'; // a Hoje usa a casa (o que pede atenção)
 
@@ -273,7 +272,7 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
       <nav className="lateral">
         <div className="marca"><img src={icone} alt="" className="logo pequeno" /><span>{config.casa || t('Solar')}</span></div>
         {ABAS.filter(([id, , so]) => (admin || !so) && daqui(id)).map(([id, nome]) => {
-          const botao = <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => { abrir(id === 'avancado' && sub ? aba : id); if (['casa', 'perfis', 'avancado'].includes(id)) expandir(id, true); }}>{nome}</button>;
+          const botao = <button className={`aba ${(sub ? 'avancado' : aba) === id ? 'ativa' : ''}`} data-aba={id} onClick={() => { abrir(id === 'avancado' && sub ? aba : id); if (['casa', 'avancado'].includes(id)) expandir(id, true); }}>{nome}</button>;
           return (
             <div key={id} className="aba-grupo">
               {id === 'casa' ? (
@@ -296,25 +295,30 @@ function Console({ config, versao, icone, faixa, visivel, sair }: { config: Conf
                     })}
                   </div>
                 </Grupo>
-              ) : id === 'perfis' ? (
-                <Grupo nome={nome} aberto={aberto('perfis')} mudar={(a) => expandir('perfis', a)} botao={botao}>
+              ) : id === 'avancado' ? (
+                <Grupo nome={nome} aberto={aberto('avancado')} mudar={(a) => expandir('avancado', a)} botao={botao}>
                   <div className="submenu">
-                    {([['perfis', t('Perfis')], ['permissoes', t('Permissões')]] as [PermAba, string][]).map(([p, n]) => (
-                      <div key={p} className="aba-grupo">
-                        <button data-perm-aba={p} className={aba === 'perfis' && permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); if (aba === 'perfis') setVolta((v) => v + 1); else abrir('perfis'); }}>{n}</button>
-                        {aba === 'perfis' && permAba === p && aqui && <div className="submenu">{aqui}</div>}
+                    {SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => (
+                      <div key={s} className="aba-grupo">
+                        <button data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>
+                        {s === 'perfis' && aba === s ? (
+                          <div className="submenu">
+                            {([['perfis', t('Perfis')], ['permissoes', t('Permissões')]] as [PermAba, string][]).map(([p, n]) => (
+                              <div key={p} className="aba-grupo">
+                                <button data-perm-aba={p} className={permAba === p ? 'ativa' : ''} onClick={() => { setPermAba(p); setVolta((v) => v + 1); }}>{n}</button>
+                                {permAba === p && aqui && <div className="submenu">{aqui}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        ) : ['rotinas', 'integracoes'].includes(s) && aba === s && aqui && <div className="submenu">{aqui}</div>}
                       </div>
                     ))}
                   </div>
                 </Grupo>
-              ) : id === 'avancado' ? (
-                <Grupo nome={nome} aberto={aberto('avancado')} mudar={(a) => expandir('avancado', a)} botao={botao}>
-                  <div className="submenu">{SUBABAS.filter(([s]) => daqui(s)).map(([s, n]) => <button key={s} data-subaba={s} className={aba === s ? 'ativa' : ''} onClick={() => abrir(s)}>{n}</button>)}</div>
-                </Grupo>
               ) : (
                 <>
                   {botao}
-                  {['dispositivos', 'rotinas', 'integracoes'].includes(id) && aba === id && aqui && <div className="submenu">{aqui}</div>}
+                  {id === 'dispositivos' && aba === id && aqui && <div className="submenu">{aqui}</div>}
                 </>
               )}
             </div>

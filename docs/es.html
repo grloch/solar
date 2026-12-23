@@ -200,7 +200,7 @@
     En Windows, SmartScreen puede pedir "Más información &gt; Ejecutar de todas formas".</div>
 
   <h2 id="moradores">Residentes</h2>
-  <p>Cada residente tiene su mayordomo. En la pestaña <b>Residentes</b>:</p>
+  <p>Cada residente tiene su mayordomo. En <b>Avanzado › Residentes</b>:</p>
   <table>
     <tr><th>Campo</th><th>Para qué</th></tr>
     <tr><td>Nombre</td><td>Se vuelve una Persona en Home Assistant (<code>person.&lt;nombre&gt;</code>).</td></tr>
@@ -264,7 +264,7 @@
     una escena repetida). El elemento desaparece para todos, las rutinas siguen usándolo, y el mismo botón lo muestra de
     nuevo.</p>
   <p>En la pestaña <b>Dispositivos</b>, cada residente ve y controla sus aparatos; el administrador, todos. Lo que cada
-    uno puede se decide en la pestaña <b>Perfiles</b>, que abre en la barra lateral <b>Perfiles</b> y <b>Permisos</b>
+    uno puede se decide en <b>Avanzado › Perfiles</b>, que abre en la barra lateral <b>Perfiles</b> y <b>Permisos</b>
     (los conjuntos), en tres piezas:</p>
   <ul>
     <li><b>Conjunto de permisos</b>: reglas con un nombre (por ejemplo, "Baño del gato": ve el ambiente y controla el
@@ -304,7 +304,7 @@
     primer residente y guarda el resto.</p>
 
   <h2 id="integracoes">Integraciones</h2>
-  <p>En la pestaña <b>Integraciones</b> el administrador conecta los aparatos de cada marca a la casa, sin abrir la
+  <p>En <b>Avanzado › Integraciones</b>, el administrador conecta los aparatos de cada marca a la casa, sin abrir la
     central. Después de conectados, aparecen en Dispositivos.</p>
   <p><b>Tuya (Smart Life)</b>: haga clic en <i>Conectar</i>. La primera vez la central se reinicia para cargar Tuya
     (cerca de 1 minuto). Pegue el <i>código de usuario</i> de la app (Yo › Configuración › Cuenta y seguridad › Código de
@@ -424,7 +424,7 @@
     ve la red de casa): la primera vez, macOS pregunta si Solar puede acceder a la red local; permítalo.</div>
 
   <h2 id="rotinas">Rutinas</h2>
-  <p>Lo que la casa hace sola. La pestaña <b>Rutinas</b> (administradores) muestra la lista de rutinas; haga clic en una
+  <p>Lo que la casa hace sola. <b>Avanzado › Rutinas</b> (administradores) muestra la lista de rutinas; haga clic en una
     para verla y cambiarla. Cada una tiene un formulario con los aparatos y los residentes de su casa, cuantos quiera.
     Cada cambio se guarda solo. Una rutina nueva nace apagada: cuando termine, enciéndala con el interruptor al lado del
     nombre. Las rutinas que usted activa (como Dormir) aparecen en Dispositivos; en ellas, el interruptor pone o saca la
@@ -506,7 +506,7 @@
     <tr><th>Síntoma</th><th>Qué hacer</th></tr>
     <tr><td>"Docker detenido"</td><td>Linux: salga y vuelva a entrar al sistema (grupo docker). Mac: abra Docker Desktop.</td></tr>
     <tr><td>Puerto 8123 ocupado</td><td>Ya existe un Home Assistant en el aparato: elija otro puerto en <i>Avanzado</i>.</td></tr>
-    <tr><td>Home Assistant no responde</td><td>Pestaña Estado &gt; homeassistant &gt; Registro. El primer arranque tarda unos minutos.</td></tr>
+    <tr><td>Home Assistant no responde</td><td>Avanzado &gt; Estado &gt; homeassistant &gt; Registro. El primer arranque tarda unos minutos.</td></tr>
     <tr><td>La Raspberry no conecta</td><td>Verifique la IP y ejecute <code>ssh-copy-id</code> de nuevo.</td></tr>
   </table>
 

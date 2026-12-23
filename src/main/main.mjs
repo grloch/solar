@@ -234,11 +234,28 @@ function pedirEntrada() {
 
 // ---------- Atualização ----------
 
+let versaoBaixada = ''; // a versão nova já baixada, à espera de reiniciar
+// Procurar agora (Avançado, Versão), sem esperar as 6 h: 'em-dia', 'baixando' (achou e já baixa sozinho) ou 'pronta'.
+ipcMain.handle('atualizacao:procurar', async () => {
+  if (!app.isPackaged) return { ok: false, mensagem: t('O Solar do código não se atualiza por aqui: ele segue o que está na pasta.') };
+  if (versaoBaixada) return { ok: true, estado: 'pronta', versao: versaoBaixada };
+  try {
+    const r = await autoUpdater.checkForUpdates();
+    if (versaoBaixada) return { ok: true, estado: 'pronta', versao: versaoBaixada };
+    return r?.isUpdateAvailable ? { ok: true, estado: 'baixando', versao: r.updateInfo.version } : { ok: true, estado: 'em-dia', versao: app.getVersion() };
+  } catch (e) {
+    console.log('atualização:', e.message);
+    return { ok: false, mensagem: t('Não consegui procurar agora. Confira a internet e tente de novo.') };
+  }
+});
 function iniciarAtualizacao() {
   if (!app.isPackaged) return;
   autoUpdater.autoDownload = true;
   autoUpdater.on('update-available', (i) => enviar('atualizacao', { estado: 'baixando', versao: i.version }));
-  autoUpdater.on('update-downloaded', (i) => enviar('atualizacao', { estado: 'pronta', versao: i.version }));
+  autoUpdater.on('update-downloaded', (i) => {
+    versaoBaixada = i.version;
+    enviar('atualizacao', { estado: 'pronta', versao: i.version });
+  });
   autoUpdater.on('error', (e) => enviar('atualizacao', { estado: 'erro', mensagem: String(e?.message || e) }));
   autoUpdater.checkForUpdates().catch(() => {});
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 3600e3);

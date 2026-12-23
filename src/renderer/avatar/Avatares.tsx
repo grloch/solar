@@ -89,6 +89,7 @@ export default function Avatares() {
               <div className="avatares-botoes">
                 <Botao nome={t('Música tocando')} ligado={ligados.musica} fazer={() => alternar('musica', avatar.musica)} />
                 <Botao nome={t('Robô limpando')} ligado={ligados.robo} fazer={() => alternar('robo', avatar.robo)} />
+                <Botao nome={t('Impressora imprimindo')} ligado={ligados.impressora} fazer={() => alternar('impressora', avatar.impressora)} />
               </div>
             </section>
             <section>

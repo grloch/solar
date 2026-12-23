@@ -50,6 +50,7 @@ export interface Avatar {
   mania(id: string): void;
   musica(sim: boolean): void;
   robo(sim: boolean): void;
+  impressora(sim: boolean): void; // a impressora 3D imprimindo: de vez em quando, uma camada na frente dele
   lento(sim: boolean): void; // câmera lenta, para ver os quadros
   opcoes: { id: string; nome: string }[]; // opções de desenho do avatar (ex.: a pupila dos Olhos)
   opcao(id: string, sim: boolean): void;

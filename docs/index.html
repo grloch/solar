@@ -193,7 +193,7 @@
     On Windows, SmartScreen may ask for "More info &gt; Run anyway".</div>
 
   <h2 id="moradores">Residents</h2>
-  <p>Each resident has their own butler. In the <b>Residents</b> tab:</p>
+  <p>Each resident has their own butler. In <b>Advanced › Residents</b>:</p>
   <table>
     <tr><th>Field</th><th>What for</th></tr>
     <tr><td>Name</td><td>Becomes a Person in Home Assistant (<code>person.&lt;name&gt;</code>).</td></tr>
@@ -256,7 +256,7 @@
   <p>In <b>Devices</b>, the administrator can <i>Hide items</i> they don't want to see on screen (for example, a
     duplicated scene). The item disappears for everyone, routines keep using it, and the same button shows it again.</p>
   <p>In the <b>Devices</b> tab, each resident sees and controls their devices; the administrator, all of them. What each
-    one can do is decided in the <b>Profiles</b> tab, which opens <b>Profiles</b> and <b>Permissions</b> (the sets) in
+    one can do is decided in <b>Advanced › Profiles</b>, which opens <b>Profiles</b> and <b>Permissions</b> (the sets) in
     the sidebar, in three pieces:</p>
   <ul>
     <li><b>Permission set</b>: rules with a name (for example, "Cat's bathroom": sees the room and controls the litter
@@ -296,7 +296,7 @@
     ones to the first resident and keeps the rest.</p>
 
   <h2 id="integracoes">Integrations</h2>
-  <p>In the <b>Integrations</b> tab the administrator connects each brand's devices to the house, without opening the
+  <p>In <b>Advanced › Integrations</b>, the administrator connects each brand's devices to the house, without opening the
     hub. Once connected, they show up in Devices.</p>
   <p><b>Tuya (Smart Life)</b>: click <i>Connect</i>. The first time, the hub restarts to load Tuya (about 1 minute).
     Paste the app's <i>user code</i> (Me › Settings › Account and Security › User Code), scan the QR code with the app
@@ -412,7 +412,7 @@
     the home network): the first time, macOS asks whether Solar can access the local network; allow it.</div>
 
   <h2 id="rotinas">Routines</h2>
-  <p>What the house does by itself. The <b>Routines</b> tab (administrators) shows the list of routines; click one to see
+  <p>What the house does by itself. <b>Advanced › Routines</b> (administrators) shows the list of routines; click one to see
     and change it. Each has a form with your house's devices and residents, as many as you like. Each change is saved by
     itself. A new routine starts off: when you're done, turn it on with the switch next to the name. Routines you trigger
     (like Sleep) show up in Devices; for them, the switch adds or removes the routine there.</p>
@@ -491,7 +491,7 @@
     <tr><th>Symptom</th><th>What to do</th></tr>
     <tr><td>"Docker stopped"</td><td>Linux: sign out and back in to the system (docker group). Mac: open Docker Desktop.</td></tr>
     <tr><td>Port 8123 taken</td><td>There's already a Home Assistant on the device: choose another port in <i>Advanced</i>.</td></tr>
-    <tr><td>Home Assistant doesn't respond</td><td>Status tab &gt; homeassistant &gt; Log. The first start takes a few minutes.</td></tr>
+    <tr><td>Home Assistant doesn't respond</td><td>Advanced &gt; Status &gt; homeassistant &gt; Log. The first start takes a few minutes.</td></tr>
     <tr><td>Raspberry doesn't connect</td><td>Check the IP and run <code>ssh-copy-id</code> again.</td></tr>
   </table>
 

@@ -155,8 +155,8 @@ não: o desenho tem que ser profissional, e isso vale para cada parte do avatar 
   passa um pouco do ponto e assenta; aceleração natural em tudo; só transições curtas disparadas por acontecimentos, sem
   animação infinita (roda liso no Android 5).
 - **Humores de partida** (os do mordomo): normal, feliz, surpreso, atento (aviso), dúvida (pergunta), curioso, tédio,
-  cochilo e dormindo (de madrugada) e desligado (sem a casa); reage a quem chega, à porta, aos avisos, à música (dança) e
-  ao robô limpando. No celular, toque é carinho, dois toques um pulo e esfregar dá cócegas.
+  cochilo e dormindo (de madrugada) e desligado (sem a casa); reage a quem chega, à porta, aos avisos, à música (dança),
+  ao robô limpando e à impressora 3D imprimindo. No celular, toque é carinho, dois toques um pulo e esfregar dá cócegas.
 
 ## O mordomo como referência
 

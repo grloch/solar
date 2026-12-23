@@ -131,6 +131,21 @@ export function Sobre() {
     if (await chamar<Resposta | boolean>('casa:esquecer')) location.reload();
   };
   const rede = c.destino?.tipo === 'rede';
+  // Procurar uma versão nova agora: achou, ela baixa sozinha e o botão vira "Reiniciar e atualizar".
+  const [busca, setBusca] = useState<{ estado: string; versao?: string; mensagem?: string } | null>(null);
+  useEvento<{ estado: string; versao: string; mensagem?: string }>('atualizacao', (a) => setBusca((b) => (b || a.estado === 'pronta' ? a : b)));
+  const procurar = async () => {
+    setBusca({ estado: 'procurando' });
+    type Busca = { ok: boolean; estado?: string; versao?: string; mensagem?: string };
+    const r = await chamar<Busca>('atualizacao:procurar').catch((e): Busca => ({ ok: false, mensagem: limparErro(e) }));
+    setBusca(r.ok ? { estado: r.estado || '', versao: r.versao } : { estado: 'erro', mensagem: r.mensagem });
+  };
+  const situacao = !busca ? ''
+    : busca.estado === 'procurando' ? t('Procurando...')
+    : busca.estado === 'em-dia' ? t('O Solar já está na versão mais nova.')
+    : busca.estado === 'baixando' ? t('Versão {versao} encontrada. Baixando...', { versao: busca.versao || '' })
+    : busca.estado === 'pronta' ? t('Versão {versao} do Solar pronta.', { versao: busca.versao || '' })
+    : busca.mensagem || t('Não consegui procurar agora. Confira a internet e tente de novo.');
   if (!estado) return <Tela id="sobre"><Carregando /></Tela>;
   return (
     <Tela id="sobre">
@@ -140,8 +155,12 @@ export function Sobre() {
         <p><b>{t('Onde roda:')}</b> {rede ? t('outro aparelho da rede') : c.destino?.tipo === 'ssh' ? `${c.destino.host} (SSH)` : t('este computador')} · <b>{t('HA:')}</b> {c.haUrl}</p>
         {rede && <p>{t('Este computador está conectado a uma casa cuidada por outro Solar. Moradores, perfis, integrações e chaves ficam lá.')}</p>}
         <p><b>{t('Versão do Solar:')}</b> {estado.versao}</p>
+        {situacao && <p className={busca?.estado === 'erro' ? 'erro' : ''} role="status">{situacao}</p>}
       </div>
       <div className="acoes esquerda">
+        {busca?.estado === 'pronta'
+          ? <button className="primario" onClick={() => chamar('atualizacao:instalar')}>{t('Reiniciar e atualizar')}</button>
+          : <button disabled={busca?.estado === 'procurando' || busca?.estado === 'baixando'} onClick={procurar}>{t('Procurar atualizações')}</button>}
         <button onClick={esquecer}>{t('Esquecer esta casa')}</button>
       </div>
     </Tela>

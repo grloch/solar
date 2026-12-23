@@ -1,6 +1,7 @@
 // O avatar no app do celular (regras em docs/PROJETO.md, O avatar): outra visão do app, nos dois modos, a tela inteira
 // com os olhos. O humor de fundo vem da casa, pela prioridade do dicionário (docs/HUMORES.md): pergunta aberta, aviso,
-// madrugada, e o tempo sem atenção (tédio, cochilo); a música do Spotify faz cantar. O toque é o do próprio avatar.
+// madrugada, e o tempo sem atenção (tédio, cochilo); a música do Spotify faz cantar; a impressora 3D imprimindo, de
+// vez em quando, uma camada na frente dele. O toque é o do próprio avatar.
 // A fantasia ainda não entra (decidido em 2026-12-22).
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { chamar, useEvento, type Resposta } from '../solar';
@@ -13,6 +14,7 @@ const ALTURA = 36;
 const TEDIO_MS = 3 * 60e3;
 const COCHILO_MS = 12 * 60e3;
 const MUSICA_MS = 10e3;
+const IMPRESSORA_MS = 60e3;
 interface Item { chave: string; tipo: 'aviso' | 'pergunta'; ate: number }
 
 // De madrugada (da meia-noite às 6 h) a casa está quieta.
@@ -80,6 +82,24 @@ export default function PaginaAvatar({ mostrarBarra }: { mostrarBarra?: () => vo
     };
     ver();
     const relogio = setInterval(ver, MUSICA_MS);
+    return () => clearInterval(relogio);
+  }, []);
+
+  // A impressora 3D: imprimindo (alguma das que quem usa vê), de vez em quando uma camada sai na frente dele.
+  useEffect(() => {
+    let imprimindo = false;
+    const ver = () => {
+      if (document.hidden) return;
+      void chamar<Resposta & { impressoras?: { status: string }[] }>('impressora:ler').then(
+        (r) => {
+          const sim = Boolean(r.ok && r.impressoras?.some((i) => i.status === 'running'));
+          if (sim !== imprimindo) avatar.current?.impressora((imprimindo = sim));
+        },
+        () => {},
+      );
+    };
+    ver();
+    const relogio = setInterval(ver, IMPRESSORA_MS);
     return () => clearInterval(relogio);
   }, []);
 

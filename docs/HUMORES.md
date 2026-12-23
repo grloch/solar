@@ -228,6 +228,15 @@ coreografia de 16 batidas. Em toda batida a cabeça balança (6 px) e inclina (�
 ao outro; na 8ª, um pulinho de 16 px; da 13ª à 16ª, olhos de feliz com o balanço maior (10 px, ±7°). Para quando a
 música para ou outro humor entra, e volta ao centro.
 
+## Impressora 3D
+
+Com uma impressora 3D imprimindo (das que o morador vê) e o avatar em normal, sem música: a cada 4 a 6 minutos (a
+primeira uns 3 s depois que ela começa), uma cena de uns 5 s. Olha para baixo, concentrado (pálpebras a 28%), e uma
+torrezinha de 6 × 6 pixels sobe entre os olhos, camada por camada, com o bico (um "T" de 3 pixels, no realce) indo de
+um lado ao outro, cada camada num sentido; os olhos acompanham o bico. Pronta, olha para ela um instante, depois para
+quem está ali com olhos de feliz e um pulinho, pisca e, com o olho fechado, a peça some. Outro humor no meio da cena: a
+peça some na hora.
+
 ## Manias
 
 Cenas curtas, cada uma com o próprio relógio sorteado entre o mínimo e o máximo. Só com o avatar tranquilo.

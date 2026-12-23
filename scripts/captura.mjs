@@ -52,7 +52,8 @@ app.whenReady().then(async () => {
   fingir('moradores:ler', moradoresParaTela([{ id: '1', nome: 'Ana', pessoa: 'ana', perfil: 'admin', assistente: 'Aurora' }, { id: '2', nome: 'Theo', pessoa: 'theo', perfil: 'crianca' }], ''));
   j.webContents.reload();
   await espera(1500);
-  await clicar('[data-aba=moradores]');
+  await clicar('[data-aba=avancado]');
+  await clicar('[data-subaba=moradores]');
   await clicar('#moradores .morador:last-child summary');
   await salvar('5-moradores');
   try {

@@ -4139,6 +4139,10 @@
   "en": "Printer disconnected.",
   "es": "Impresora desconectada."
  },
+ "Impressora imprimindo": {
+  "en": "Printer printing",
+  "es": "Impresora imprimiendo"
+ },
  "Impressoras 3D": {
   "en": "3D printers",
   "es": "Impresoras 3D"
@@ -5034,6 +5038,10 @@
  "Não consegui montar o link agora: peça de novo em /visitas.": {
   "en": "I couldn't build the link now: ask again in /visitas.",
   "es": "No pude armar el enlace ahora: pide de nuevo en /visitas."
+ },
+ "Não consegui procurar agora. Confira a internet e tente de novo.": {
+  "en": "I couldn't check right now. Check the internet and try again.",
+  "es": "No pude buscar ahora. Revise internet e intente de nuevo."
  },
  "Não consegui subir os contêineres: {erro}": {
   "en": "Couldn't start the containers: {erro}",
@@ -5947,6 +5955,10 @@
   "en": "The home's Solar has version {nova} of the app (this device has {atual}). Update now?",
   "es": "El Solar de la casa tiene la versión {nova} de la app (este dispositivo tiene la {atual}). ¿Actualizar ahora?"
  },
+ "O Solar do código não se atualiza por aqui: ele segue o que está na pasta.": {
+  "en": "Solar running from the code doesn't update here: it follows what's in the folder.",
+  "es": "Solar ejecutado desde el código no se actualiza aquí: sigue lo que está en la carpeta."
+ },
  "O Solar ganhou uma novidade (o play começa a última música ouvida) que pede mais uma permissão do Spotify.": {
   "en": "Solar has something new (play starts the last song you heard) that needs one more Spotify permission.",
   "es": "Solar tiene una novedad (el play empieza la última canción escuchada) que pide un permiso más de Spotify."
@@ -5954,6 +5966,10 @@
  "O Solar instala o Home Assistant e a assistente em contêineres. A casa funciona enquanto o Solar estiver aberto: fechar o Solar desliga tudo.": {
   "en": "Solar installs Home Assistant and the assistant in containers. The house works while Solar is open: closing Solar turns everything off.",
   "es": "Solar instala Home Assistant y el asistente en contenedores. La casa funciona mientras Solar esté abierto: cerrar Solar apaga todo."
+ },
+ "O Solar já está na versão mais nova.": {
+  "en": "Solar is already on the newest version.",
+  "es": "Solar ya está en la versión más nueva."
  },
  "O Solar não abre mais sozinho.": {
   "en": "Solar no longer opens by itself.",
@@ -6967,9 +6983,17 @@
   "en": "Looking for a Solar on your network",
   "es": "Buscando un Solar en su red"
  },
+ "Procurando...": {
+  "en": "Looking...",
+  "es": "Buscando..."
+ },
  "Procurar": {
   "en": "Search",
   "es": "Buscar"
+ },
+ "Procurar atualizações": {
+  "en": "Check for updates",
+  "es": "Buscar actualizaciones"
  },
  "Procurar cidade, bairro, rua ou endereço": {
   "en": "Search city, neighborhood, street or address",
@@ -8654,6 +8678,10 @@
  "Versão {versao} do Solar pronta.": {
   "en": "Solar version {versao} is ready.",
   "es": "La versión {versao} de Solar está lista."
+ },
+ "Versão {versao} encontrada. Baixando...": {
+  "en": "Version {versao} found. Downloading...",
+  "es": "Versión {versao} encontrada. Descargando..."
  },
  "Versão do Solar:": {
   "en": "Solar version:",

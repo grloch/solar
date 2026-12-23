@@ -28,6 +28,12 @@ const GLIFOS: Record<string, string[]> = {
   colcheias: ['.#####', '.#...#', '.#...#', '.#...#', '##..##', '##..##'],
 };
 
+// A peça que sai da impressora 3D (de cima para baixo): uma torrezinha de 6 × 6, entre os olhos e embaixo deles. Ela
+// sobe camada por camada, como a de verdade; a luz da borda e o brilho vêm do desenho dos olhos.
+const PECA = ['##..##', '######', '.####.', '.####.', '######', '######'];
+const PECA_X = 29; // a coluna da esquerda (o meio da grade é 32)
+const PECA_Y = 34; // a linha de baixo
+
 // ---------- As fantasias ----------
 // Cada material tem três tons; a camada pinta como os olhos: claro onde o de cima é outra coisa, sombra onde o de baixo
 // é. Letra minúscula força a sombra (uma dobra); "plano" pinta só o tom do meio (traços finos, como as plumas).
@@ -174,7 +180,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
   };
   const esperar = (ms: number) => new Promise<void>((r) => depois(r, ms));
 
-  const P: Record<string, number> = { ox: 0, oy: 0, fy: 0, z: -1, n0: -1, n1: -1, n2: -1, ...GERAL };
+  const P: Record<string, number> = { ox: 0, oy: 0, px: 0, py: 0, fy: 0, z: -1, pc: -1, bico: -1, n0: -1, n1: -1, n2: -1, ...GERAL };
   for (const l of ['e', 'd']) for (const [k, v] of Object.entries(ABERTO)) P[`${l}.${k}`] = v;
   const notas: { x: number; y: number; lado: number; tipo: string }[] = [{ x: 0, y: 0, lado: 1, tipo: 'colcheia' }, { x: 0, y: 0, lado: 1, tipo: 'colcheia' }, { x: 0, y: 0, lado: 1, tipo: 'colcheia' }];
 
@@ -277,8 +283,9 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
           // Escura, no meio, e anda um pouco mais que o olho quando ele olha para o lado (profundidade).
           const pw = Math.max(2, Math.round((w * 0.42) / 2) * 2);
           const ph = Math.max(2, Math.round((h * 0.5) / 2) * 2);
-          const pcx = cx + Math.round(Math.max(-2, Math.min(2, P.ox * 0.4)));
-          const pcy = cy + 1 + Math.round(Math.max(-2, Math.min(2, P.oy * 0.5)));
+          // px e py: a pupila sozinha (acompanhar algo bem perto sem mexer o olho).
+          const pcx = cx + Math.round(Math.max(-3, Math.min(3, P.ox * 0.4 + P.px)));
+          const pcy = cy + 1 + Math.round(Math.max(-3, Math.min(3, P.oy * 0.5 + P.py)));
           if (Math.pow(Math.abs(px - pcx) / (pw / 2), 2.2) + Math.pow(Math.abs(py - pcy) / (ph / 2), 2.2) <= 1) tom = 5;
         }
         // O reflexo: fixo no alto, do lado de fora, só com o olho bem aberto.
@@ -291,6 +298,32 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
         cor[y * W + x] = tom;
       }
   }
+  // A peça até onde a impressão chegou (pc: camadas feitas, com a fração da que está saindo) e o bico em cima dela.
+  // Cada camada vai num sentido, como o bico de verdade; o bico é um "T" de 3 pixels, no realce.
+  function pintarPeca(cor: Uint8Array) {
+    const feitas = Math.floor(P.pc);
+    const parte = P.pc - feitas;
+    const L = PECA[0].length;
+    for (let c = 0; c < PECA.length && c <= feitas; c++) {
+      const linha = PECA[PECA.length - 1 - c];
+      const y = PECA_Y - c;
+      const ida = c % 2 === 0;
+      const ate = c < feitas ? L : Math.round(parte * L);
+      for (let k = 0; k < ate; k++) {
+        const x = ida ? k : L - 1 - k;
+        if (linha[x] === '#' && y >= 0 && y < H) cor[y * W + PECA_X + x] = 2;
+      }
+    }
+    if (feitas >= PECA.length || P.bico < 0) return;
+    const ida = feitas % 2 === 0;
+    const bx = PECA_X + Math.round(ida ? parte * (L - 1) : (1 - parte) * (L - 1));
+    const by = PECA_Y - feitas - 1;
+    for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [0, 0]]) {
+      const X = bx + dx;
+      const Y = by + dy;
+      if (X >= 0 && Y >= 0 && X < W && Y < H) cor[Y * W + X] = 4;
+    }
+  }
   function desenhar() {
     const pal = Object.fromEntries(TONS.map((k) => [k, mix(mix(CIANO[k], AMBAR[k], P.ambar), APAGADO[k], P.apagado)])) as Paleta;
     const g1 = mix(FUNDO, pal.g1, P.brilho);
@@ -298,6 +331,7 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     const cor = new Uint8Array(W * H); // 0 vazio, 1 sombra, 2 base, 3 claro, 4 realce, 5 pupila
     pintarOlho(cor, 'e');
     pintarOlho(cor, 'd');
+    if (P.pc >= 0) pintarPeca(cor);
     // A luz só na borda: o que tem o vazio em cima é claro; o que tem o vazio embaixo, sombra.
     const luz = new Uint8Array(cor);
     for (let i = 0; i < W * H; i++) {
@@ -421,11 +455,15 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
   let atual: Humor = 'normal';
   let musica = false;
   let robo = false;
+  let impressora = false;
   let ouvinte: (atual: Humor, fundo: Humor) => void = () => {};
   function entrar(h: Humor, ms = 180, curva: Curva = 'sai') {
     geracao++;
     atual = h;
     P.z = -1;
+    if (P.pc >= 0) P.pc = -1; // outro humor no meio da impressão: a peça some
+    P.px = 0;
+    P.py = 0;
     ouvinte(atual, fundo);
     const g = geracao;
     return anim(alvosDe(h), ms, curva).then(() => {
@@ -705,6 +743,66 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
     relogioRobo = depois(acompanhaRobo, 2200);
   }
 
+  // ---------- Impressora 3D (de vez em quando, uma camada na frente dele) ----------
+  // Com a impressora imprimindo e ele tranquilo: a cada 4 a 6 minutos (a primeira logo), olha para baixo, concentrado, e
+  // acompanha o bico de um lado ao outro enquanto a torrezinha sobe; no fim, olha para quem está ali, contente, pisca e
+  // a peça some. Uns 5 s; nada roda entre uma vez e outra.
+  let relogioImpressora = 0;
+  function proximaImpressao(ms: number) {
+    clearTimeout(relogioImpressora);
+    relogioImpressora = depois(() => {
+      if (!impressora) return;
+      if (atual === 'normal' && fundo === 'normal' && !musica) void imprimir();
+      proximaImpressao(sorteio(4, 6) * 60e3);
+    }, ms);
+  }
+  function imprimir() {
+    clearTimeout(relogioReacao);
+    geracao++;
+    const g = geracao;
+    atual = 'normal';
+    ouvinte(atual, fundo);
+    const valendo = () => vivo && g === geracao;
+    const L = PECA[0].length;
+    // O olho mexe só 1 pixel (perto assim, encostaria na peça); quem acompanha o bico é a pupila.
+    let p: Promise<unknown> = Promise.all([anim({ ox: -1, oy: 1, px: -2, py: 2 }, 260, 'sai'), anim({ 'e.topo': 0.28, 'd.topo': 0.28 }, 260)]).then(() => {
+      P.pc = 0;
+      P.bico = 0;
+      desenhar();
+    });
+    for (let c = 0; c < PECA.length; c++) {
+      const ida = c % 2 === 0;
+      // A camada leva o tempo do caminho do bico; os olhos vão junto, de um lado ao outro.
+      p = p.then(() => (valendo() ? Promise.all([anim({ pc: c + 1 }, 90 * L, 'linear'), anim({ ox: ida ? 1 : -1, px: ida ? 2 : -2, py: 2 - Math.floor(c / 2) }, 90 * L, 'linear')]) : undefined));
+    }
+    return p
+      .then(() => {
+        if (!valendo()) return;
+        P.bico = -1;
+        desenhar();
+        // Pronta: olha para a peça um instante e depois para quem está ali, contente.
+        return anim({ ox: 0, px: 0, py: 1 }, 200, 'suave')
+          .then(() => esperar(350))
+          .then(() => Promise.all([anim({ ox: 0, oy: 0, px: 0, py: 0 }, 220, 'passa'), anim({ 'e.topo': 0, 'd.topo': 0, 'e.base': 0.55, 'd.base': 0.55 }, 200, 'sai')]))
+          .then(() => pular(2))
+          .then(() => esperar(700));
+      })
+      .then(() => {
+        if (!valendo()) return;
+        // Pisca, e com o olho fechado a peça sai da mesa.
+        return anim({ 'e.base': 0, 'd.base': 0 }, 150)
+          .then(() => anim({ 'e.topo': 0.87, 'd.topo': 0.87 }, 80, 'entra'))
+          .then(() => {
+            P.pc = -1;
+            return esperar(60);
+          })
+          .then(() => anim({ 'e.topo': 0, 'd.topo': 0 }, 140, 'sai'));
+      })
+      .then(() => {
+        if (g === geracao) void entrar('normal', 200);
+      });
+  }
+
   // ---------- O toque (como no celular) ----------
   let toque: { t: number; andou: number; x: number; y: number } | null = null;
   let relogioColo = 0;
@@ -800,6 +898,11 @@ export function criarOlhos(cv: HTMLCanvasElement, palco: HTMLElement): Avatar {
       clearTimeout(relogioRobo);
       if (sim) acompanhaRobo();
       else void olhar(0, 0, 300, 'suave');
+    },
+    impressora(sim) {
+      impressora = sim;
+      clearTimeout(relogioImpressora);
+      if (sim) proximaImpressao(3000);
     },
     lento: (sim) => void (LENTO = sim ? 4 : 1),
     opcoes: [{ id: 'pupila', nome: t('Pupila') }],

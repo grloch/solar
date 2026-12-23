@@ -18,6 +18,8 @@ import { noIdioma, t } from './traduzir.mjs';
 
 export const PORTA_PADRAO = 8133;
 export const DIAS_DA_SESSAO = 90;
+// Quem sai (Trocar de usuário) fica lembrado neste celular por 12 h: a entrada oferece voltar sem a senha.
+export const HORAS_LEMBRADO = 12;
 const COOKIE = 'solar_celular';
 // O navegador guarda o cookie pelo endereço, sem olhar a porta: o Solar instalado (8133) e o do código (8134) no mesmo
 // computador apagavam o login um do outro. Com a porta no nome, cada um tem o seu (o nome antigo ainda vale para ler).
@@ -31,7 +33,7 @@ export const CANAIS_DO_CELULAR = new Set([
   'dispositivos:ler', 'dispositivos:acesso', 'dispositivos:mudar-acesso',
   'hoje:tarefas', 'hoje:criar', 'hoje:editar', 'hoje:concluir', 'hoje:reabrir', 'agenda:eventos',
   'series:ler', 'series:procurar', 'series:seguir', 'series:largar', 'cinema:ler', 'historico:ler',
-  'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'computador:encerrar', 'computador:casa', 'computador:reiniciar-servico', 'computador:esquecer-bluetooth', 'feriados:buscar', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
+  'impressora:ler', 'impressora:foto', 'spotify:ler', 'spotify:aparelhos', 'spotify:comando', 'spotify:letra', 'spotify:desligar', 'resumo:texto', 'gmail:ler', 'gmail:ligar-senha', 'gmail:desligar', 'duolingo:ler', 'computador:ler', 'computador:midia', 'computador:acao', 'computador:bluetooth', 'computador:espectro', 'computador:encerrar', 'computador:casa', 'computador:reiniciar-servico', 'computador:esquecer-bluetooth', 'feriados:buscar', 'abrir:no-computador', 'impressora:rotulos', 'robo:ler', 'robo:comando', 'eventos:ler', 'perfil:preferencias', 'compras:ler', 'compras:mudar',
   'rotinas:ler', 'rotinas:ligar', 'rotinas:salvar', 'rotinas:salvar-minha', 'rotinas:apagar',
   'perfil:ler', 'perfil:salvar', 'perfil:senha', 'perfil:fundo', 'perfil:idioma', 'perfil:agendas', 'perfil:agendas-juntar', 'perfil:agendas-apagar',
   'perfil:local-buscar', 'perfil:local-ponto', 'perfil:local', 'telegram:estado', 'telegram:convite', 'telegram:desligar',
@@ -52,8 +54,10 @@ export function lerCookie(cabecalho, nome = COOKIE) {
 }
 // As sessões guardadas (resumo -> { sessao, em }), sem as vencidas.
 export function sessoesValidas(guardadas, agora = Date.now()) {
-  return Object.fromEntries(Object.entries(guardadas || {}).filter(([, s]) => s?.sessao && agora - (s.em || 0) < DIAS_DA_SESSAO * 864e5));
+  return Object.fromEntries(Object.entries(guardadas || {}).filter(([, s]) => s?.sessao && agora - (s.em || 0) < DIAS_DA_SESSAO * 864e5 && (!s.dormente || s.dormente > agora)));
 }
+// As que valem agora (sem as de quem saiu e ficou lembrado: "dormente" é até quando dá para voltar sem a senha).
+export const sessoesAtivas = (guardadas, agora = Date.now()) => Object.fromEntries(Object.entries(sessoesValidas(guardadas, agora)).filter(([, s]) => !s.dormente));
 // O código de um painel da casa: 8 letras e números sem os que se confundem (0 e O, 1 e I), mostrado como XXXX-XXXX.
 // Vale uma vez, por MINUTOS_DO_CODIGO; o Solar guarda só o resumo dele.
 export const MINUTOS_DO_CODIGO = 15;
@@ -125,13 +129,24 @@ export function criarPainel(o) {
   const clientes = new Set(); // { res, resumo }
   const tentativas = new Map(); // endereço -> [quando] (senha errada)
   const nomeDoCookie = cookieDaPorta(o.porta);
+  const cookieLembrado = `${nomeDoCookie}_lembrado`;
+  const tokenDe = (req) => lerCookie(req.headers.cookie, nomeDoCookie) || lerCookie(req.headers.cookie);
   const sessaoDe = (req) => {
-    const token = lerCookie(req.headers.cookie, nomeDoCookie) || lerCookie(req.headers.cookie);
+    const token = tokenDe(req);
     if (!token) return null;
     const resumo = resumoDe(token);
-    const s = sessoesValidas(o.lerSessoes())[resumo];
+    const s = sessoesAtivas(o.lerSessoes())[resumo];
     return s ? { resumo, sessao: s.sessao } : null;
   };
+  // Quem saiu deste celular há menos de 12 h (o cookie "lembrado" guarda o token da sessão dormente).
+  const lembradoDe = (req) => {
+    const token = lerCookie(req.headers.cookie, cookieLembrado);
+    if (!token) return null;
+    const s = sessoesValidas(o.lerSessoes())[resumoDe(token)];
+    return s?.dormente ? { token, resumo: resumoDe(token), sessao: s.sessao } : null;
+  };
+  const cookieDeSessao = (token) => `${nomeDoCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}`;
+  const semCookie = (nome) => `${nome}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`;
   const json = (res, codigo, dados, extra = {}) => {
     res.writeHead(codigo, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
     res.end(JSON.stringify(dados));
@@ -172,15 +187,37 @@ export function criarPainel(o) {
         const token = crypto.randomBytes(32).toString('base64url');
         gravar((l) => ({ ...l, [resumoDe(token)]: { sessao, em: Date.now() } }));
         tentativas.delete(ip);
-        return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': `${nomeDoCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${DIAS_DA_SESSAO * 86400}` });
+        return json(res, 200, { ok: true, valor: { ok: true, sessao } }, { 'Set-Cookie': [cookieDeSessao(token), semCookie(cookieLembrado)] });
       } catch (e) {
         tentativas.set(ip, [...recentes, Date.now()]);
         return json(res, 200, { ok: true, valor: { ok: false, mensagem: e.message } });
       }
     }
+    // Sair: a sessão dorme por 12 h (a entrada oferece voltar sem a senha); o painel da casa não fica lembrado.
     if (canal === 'sessao:sair') {
-      if (s) gravar((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== s.resumo)));
-      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': [`${nomeDoCookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`, `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`] });
+      const lembrar = s && !s.sessao.painelId;
+      const ate = Date.now() + HORAS_LEMBRADO * 3600e3;
+      if (s) gravar((l) => (lembrar ? { ...l, [s.resumo]: { ...l[s.resumo], dormente: ate } } : Object.fromEntries(Object.entries(l).filter(([k]) => k !== s.resumo))));
+      for (const c of clientes) if (s && c.resumo === s.resumo) c.res.end();
+      const cookies = [semCookie(nomeDoCookie), semCookie(COOKIE)];
+      cookies.push(lembrar ? `${cookieLembrado}=${tokenDe(req)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${HORAS_LEMBRADO * 3600}` : semCookie(cookieLembrado));
+      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': cookies });
+    }
+    // Quem pode voltar sem a senha (só o nome), voltar e esquecer.
+    if (canal === 'sessao:lembradas') {
+      const l = s ? null : lembradoDe(req);
+      return json(res, 200, { ok: true, valor: l ? [{ chave: 'celular', nome: l.sessao.nome }] : [] });
+    }
+    if (canal === 'sessao:voltar') {
+      const l = lembradoDe(req);
+      if (!l) return json(res, 200, { ok: true, valor: { ok: false, mensagem: t('Passou o tempo: entre com o usuário e a senha.') } });
+      gravar((x) => ({ ...x, [l.resumo]: { sessao: l.sessao, em: Date.now() } }));
+      return json(res, 200, { ok: true, valor: { ok: true, sessao: l.sessao } }, { 'Set-Cookie': [cookieDeSessao(l.token), semCookie(cookieLembrado)] });
+    }
+    if (canal === 'sessao:esquecer-lembrada') {
+      const l = lembradoDe(req);
+      if (l) gravar((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== l.resumo)));
+      return json(res, 200, { ok: true, valor: { ok: true } }, { 'Set-Cookie': semCookie(cookieLembrado) });
     }
     if (!s) return json(res, 401, { ok: false, mensagem: t('Entre com o seu usuário.') });
     if (!CANAIS_DO_CELULAR.has(canal)) return json(res, 403, { ok: false, mensagem: t('Isso não se faz pelo celular.') });
@@ -273,14 +310,14 @@ export function criarPainel(o) {
     // Um aviso só aos celulares cuja sessão passa no filtro (os avisos da casa: cada um vê os seus).
     avisarSe(evento, dados, filtro) {
       if (!EVENTOS_DO_CELULAR.has(evento)) return;
-      const valem = sessoesValidas(o.lerSessoes());
+      const valem = sessoesAtivas(o.lerSessoes());
       const linha = `event: ${evento}\ndata: ${JSON.stringify(dados ?? {})}\n\n`;
       for (const c of clientes) if (valem[c.resumo] && filtro(valem[c.resumo].sessao)) c.res.write(linha);
     },
     // Um aviso feito para cada celular (dados(sessao) -> o que ele recebe, ou null para nada).
     avisarCada(evento, dados) {
       if (!EVENTOS_DO_CELULAR.has(evento)) return;
-      const valem = sessoesValidas(o.lerSessoes());
+      const valem = sessoesAtivas(o.lerSessoes());
       for (const c of clientes) {
         const d = valem[c.resumo] && dados(valem[c.resumo].sessao);
         if (d) c.res.write(`event: ${evento}\ndata: ${JSON.stringify(d)}\n\n`);
@@ -289,7 +326,7 @@ export function criarPainel(o) {
     // Tira as sessões de um morador (removido da casa) e as que não valem mais.
     esquecer(filtro) {
       gravar((l) => Object.fromEntries(Object.entries(l).filter(([, s]) => !filtro(s.sessao))));
-      const valem = sessoesValidas(o.lerSessoes());
+      const valem = sessoesAtivas(o.lerSessoes());
       for (const c of clientes) if (!valem[c.resumo]) c.res.end();
     },
     // Atualiza a sessão guardada de quem mudou o próprio nome.

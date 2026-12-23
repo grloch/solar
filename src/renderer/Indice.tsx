@@ -1,9 +1,9 @@
 // O índice de uma página comprida (Meu perfil): as seções (cada section.grupo com o seu h3) numa coluna à esquerda, que
 // fica parada enquanto a página rola e marca a seção que está à vista. Tocar num item leva até ela. As seções que
 // aparecem ou somem (o Telegram, o Spotify) entram e saem sozinhas do índice.
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useState, type ReactNode, type RefObject } from 'react';
 
-interface Item { id: string; nome: string; el: HTMLElement }
+interface Item { id: string; nome: string; el: HTMLElement; tema: string }
 
 const idDe = (nome: string, n: number) =>
   'sec-' + (nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || String(n));
@@ -14,14 +14,18 @@ function useSecoes(alvo: RefObject<HTMLElement | null>) {
     const raiz = alvo.current;
     if (!raiz) return;
     const ler = () => {
-      const lista = [...raiz.querySelectorAll<HTMLElement>(':scope > section.grupo')]
-        .map((el, n) => {
-          const nome = el.querySelector('h3')?.textContent?.trim() || '';
-          if (!el.id) el.id = idDe(nome, n);
-          return { id: el.id, nome, el };
-        })
-        .filter((i) => i.nome);
-      setItens((antes) => (antes.length === lista.length && antes.every((a, i) => a.id === lista[i].id && a.nome === lista[i].nome) ? antes : lista));
+      // Um h2.indice-tema entre as seções abre um tema (Conta, Meu dia...): as seções seguintes ficam sob ele no índice.
+      let tema = '';
+      const lista: Item[] = [];
+      [...raiz.children].forEach((el, n) => {
+        if (el.matches('h2.indice-tema')) tema = el.textContent?.trim() || '';
+        if (!el.matches('section.grupo')) return;
+        const nome = el.querySelector('h3')?.textContent?.trim() || '';
+        if (!nome) return;
+        if (!el.id) el.id = idDe(nome, n);
+        lista.push({ id: el.id, nome, el: el as HTMLElement, tema });
+      });
+      setItens((antes) => (antes.length === lista.length && antes.every((a, i) => a.id === lista[i].id && a.nome === lista[i].nome && a.tema === lista[i].tema) ? antes : lista));
     };
     ler();
     const obs = new MutationObserver(ler);
@@ -66,8 +70,11 @@ export default function ComIndice({ alvo, rotulo, children }: { alvo: RefObject<
   return (
     <div className="com-indice">
       <nav className="indice" aria-label={rotulo}>
-        {itens.map((i) => (
-          <button key={i.id} className={i.id === atual ? 'atual' : ''} aria-current={i.id === atual ? 'location' : undefined} onClick={() => ir(i)}>{i.nome}</button>
+        {itens.map((i, n) => (
+          <Fragment key={i.id}>
+            {i.tema && i.tema !== itens[n - 1]?.tema && <span className="indice-tema-nome">{i.tema}</span>}
+            <button className={i.id === atual ? 'atual' : ''} aria-current={i.id === atual ? 'location' : undefined} onClick={() => ir(i)}>{i.nome}</button>
+          </Fragment>
         ))}
       </nav>
       <div className="com-indice-corpo" ref={alvo}>{children}</div>

@@ -4,7 +4,7 @@
 ; Windows não aceitam texto próprio. Sem PowerShell, cai no MessageBox comum.
 ;
 ; 1. Solar aberto: Repetir, Fechar e avançar ou Cancelar. "Fechar e avançar" pede ao Solar para fechar
-;    (como o X, para ele desligar a casa) e, se em 30 s não fechou, encerra à força.
+;    (Solar.exe --sair, como o Sair do ícone, para ele desligar a casa) e, se em 30 s não fechou, encerra à força.
 ; 2. Já instalado: Reparar (mantém tudo), Instalar do zero (apaga a casa e os dados e começa de novo),
 ;    Desinstalar tudo (tira o Solar e apaga a casa e os dados) ou Cancelar.
 ;    Quem apaga a casa é o próprio Solar (Solar.exe --apagar-casa), porque só ele sabe onde ela roda
@@ -56,6 +56,11 @@
   !insertmacro solarIdioma
   !insertmacro solarT $R8 "Fechando o Solar (ele desliga a casa antes de sair)..." "Closing Solar (it turns the house off before quitting)..." "Cerrando Solar (apaga la casa antes de salir)..."
   DetailPrint $R8
+  ; O X só esconde a janela (o Solar fica perto do relógio): o pedido de sair vai por uma segunda instância, que a
+  ; primeira atende desligando a casa. O taskkill fica para as versões antigas, em que fechar a janela era sair.
+  IfFileExists "$INSTDIR\Solar.exe" 0 +3
+    nsExec::Exec '"$INSTDIR\Solar.exe" --sair'
+    Pop $R2
   nsExec::Exec 'taskkill /IM Solar.exe'
   Pop $R2
   StrCpy $R1 0

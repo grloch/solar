@@ -215,6 +215,23 @@ summary { cursor: pointer; }
 .casa-agora li button { padding: 5px 14px; font-size: 13px; }
 .casa-agora li.atencao .icone, .casa-agora li.atencao small { color: var(--aviso); }
 .casa-agora .icone { color: var(--apagado); }
+/* A linha dos e-mails não lidos na Casa (clicar abre o Gmail). */
+.casa-email { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 10px 14px; border: none; border-radius: 10px; background: var(--painel); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.casa-email:hover { background: var(--painel2); }
+.casa-email span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casa-email small { margin: 0; color: var(--apagado); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casa-email .icone { color: var(--sol); }
+/* A entrada: quem saiu há menos de 12 h volta com um clique. */
+.entrar-lembradas { display: flex; flex-direction: column; gap: 8px; }
+.entrar-lembrada { display: flex; align-items: center; gap: 12px; }
+.entrar-lembrada .primario { flex: 1; }
+/* No computador, "Agora na casa" fica alinhado à direita (a coluna da direita do painel). */
+:root:not([data-plataforma='celular']) .casa-agora { text-align: right; }
+:root:not([data-plataforma='celular']) .casa-agora .quem { justify-content: flex-end; }
+:root:not([data-plataforma='celular']) .casa-agora li { justify-content: flex-end; }
+:root:not([data-plataforma='celular']) .casa-agora li span { flex: 0 1 auto; }
+:root:not([data-plataforma='celular']) .casa-email { width: fit-content; max-width: 100%; margin-left: auto; }
+:root:not([data-plataforma='celular']) .casa-email span { flex: 0 1 auto; }
 /* Impressão em andamento (Casa.tsx): a peça, a porcentagem, a barra e quando termina; clicar abre a impressora. */
 .casa-impressoes { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .casa-impressao { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 14px; border: none; border-radius: 10px; background: var(--painel); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
@@ -720,7 +737,7 @@ button.perigo:hover, button.perigo:focus-visible { filter: brightness(1.1); }
 .tempo30-dia.nublado { background: linear-gradient(to bottom, #1e2024, var(--painel) 85%); }
 .tempo30-dia.chuvoso { background: linear-gradient(to bottom, #0f1e33, var(--painel) 85%); }
 .tempo30-dia.tempestade { background: linear-gradient(to bottom, #221636, var(--painel) 85%); }
-.tempo30-dia.hoje { box-shadow: inset 0 0 0 1px var(--sol); }
+.tempo30-dia.dia-de-hoje { box-shadow: inset 0 0 0 1px var(--sol); }
 .tempo30-dia.tendencia .tempo30-temps::before { content: '≈ '; color: #777; }
 .tempo30-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .tempo30-numero { color: var(--apagado); font-size: 13px; }
@@ -977,7 +994,7 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 
 /* Meu perfil: o mapa de Meu local (Leaflet, mapa cinza-escuro da Esri). */
 .local-dica { margin: 14px 0 8px; }
-.local-mapa-caixa { position: relative; }
+.local-mapa-caixa { position: relative; width: 90%; margin: 0 auto; }
 .local-mapa { height: 320px; border-radius: 10px; border: 1px solid var(--borda); background: #1b1b1b; }
 .local-mapa:focus-visible { outline: 2px solid var(--sol); outline-offset: 2px; }
 .local-mira { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 1px solid rgb(var(--tinta) / 0.5); border-radius: 50%; pointer-events: none; z-index: 500; }
@@ -1067,6 +1084,7 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .menu-ordem-frente .icone { transform: scaleX(-1); }
 /* Passo a passo (o do Spotify): os passos em cima, o texto e os valores para copiar. */
 #assistente-spotify { width: min(640px, 94vw); }
+#assistente-gmail { width: min(680px, 94vw); max-height: 90vh; overflow-y: auto; }
 .assistente-passos { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 16px; padding: 0; counter-reset: passo; }
 .assistente-passos li { counter-increment: passo; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--painel2); color: var(--apagado); font-size: 12px; }
 .assistente-passos li::before { content: counter(passo); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--painel); font-weight: 600; }
@@ -1271,6 +1289,12 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .indice button:hover, .indice button:focus-visible { color: var(--texto); background: rgb(var(--tinta) / 0.05); }
 .indice button.atual { border-left-color: var(--sol); color: var(--texto); font-weight: 600; background: rgb(var(--tinta) / 0.06); }
 .com-indice-corpo { min-width: 0; }
+.indice-tema-nome { display: flex; align-items: center; gap: 8px; margin: 18px 0 6px; padding: 12px 12px 0; border-top: 1px solid var(--borda); color: var(--texto); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+.indice-tema-nome::before { content: ''; width: 3px; height: 12px; border-radius: 2px; background: var(--sol); }
+.indice-tema-nome:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+.com-indice-corpo > h2.indice-tema { display: flex; align-items: center; gap: 10px; margin: 40px 0 14px; color: var(--texto); font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+.com-indice-corpo > h2.indice-tema::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--sol); }
+.com-indice-corpo > h2.indice-tema:first-child { margin-top: 0; }
 .com-indice-corpo > section.grupo { scroll-margin-top: 12px; }
 .com-indice-corpo h3[tabindex='-1']:focus { outline: none; } /* o foco vai ao título só para o leitor de tela seguir */
 @media (max-width: 760px) { .com-indice { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; } .indice button { font-size: 13px; padding: 6px 8px; } }
@@ -1490,6 +1514,13 @@ button.hoje-linha:hover, button.hoje-linha:focus-visible { background: rgb(var(-
 .avatares-botoes button { padding: 6px 11px; border-radius: 999px; background: var(--painel2); color: var(--texto); border: 1px solid transparent; }
 .avatares-botoes button:hover { border-color: var(--borda); }
 .avatares-botoes button.ligado { background: var(--texto); color: var(--fundo); }
+
+/* O nascer e o pôr do sol de cada dia (Tempo) */
+.tempo-sol-dia { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.tempo-sol-dia .icone { width: 14px; height: 14px; }
+.tempo30-sol { display: flex; align-items: center; gap: 3px; margin-top: 2px; font-size: 10px; color: var(--apagado); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tempo30-sol .icone { width: 11px; height: 11px; }
+.tempo30-sol .icone + .icone, .tempo30-sol .icone:nth-of-type(2) { margin-left: 3px; }
 
 /* Resumo da manhã (o "Bom dia", hoje/BomDia.tsx) */
 .bom-dia { overflow-y: auto; min-height: 0; }

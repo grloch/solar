@@ -56,8 +56,9 @@
   <div class="nota"><b>Estado (versão 0.1):</b> o Solar instala e cuida do Home Assistant, dos moradores, das
     chaves e das rotinas (blueprints). A assistente (bot do Telegram, painel, avisos, presença pelo celular) entra
     no pacote nas próximas versões, que chegam pela atualização automática.</div>
-  <div class="nota"><b>A casa vive dentro do Solar.</b> Abrir o Solar liga a casa; fechar a janela (ou Sair) para
-    todos os contêineres antes de encerrar. Nada fica rodando por fora, nem volta sozinho quando o computador
+  <div class="nota"><b>A casa vive dentro do Solar.</b> Abrir o Solar liga a casa. Fechar a janela só a esconde: o Solar
+    fica no ícone perto do relógio, com a casa ligada (clicar no ícone abre de novo; em Meu perfil, Este computador, o X pode voltar a sair). Sair, no menu do ícone (botão direito),
+    para todos os contêineres antes de encerrar. Nada fica rodando por fora, nem volta sozinho quando o computador
     reinicia: a casa funciona enquanto o Solar estiver aberto.</div>
 
   <h2 id="outro-computador">Usar a casa em outro computador</h2>
@@ -213,6 +214,11 @@
     senha atual; vale no Solar e no app da casa), liga o Telegram, preenche as chaves dele (agendas, Todoist, Gmail,
     TMDB, o nome do mordomo dele, o MAC do celular) e vê o perfil e o que as permissões deixam: o que controla e o
     que só vê, por cômodo. O perfil e o login, só o administrador muda, em Moradores.</p>
+  <p><i>Duolingo</i>, em Meu perfil: com o seu usuário, o Solar lembra à noite (na hora que você escolher, até as 23 h),
+    pelo Telegram e no celular, quando a lição do dia ainda falta, e a página Hoje mostra a lição e a sequência.</p>
+  <p><i>E-mail</i>, em Meu perfil: um passo a passo liga o seu Gmail em uns 3 minutos, com uma senha de app do Google
+    (uma senha só para o Solar; pede a verificação em duas etapas). O Solar só lê, sem marcar nada como lido; os não lidos da caixa de entrada (o
+    que não foi arquivado) aparecem na Casa, na Hoje e no resumo do dia. O acesso fica só com você e sai em <i>Desligar</i>.</p>
   <p><i>Idioma</i>, em Meu perfil: inglês, português ou espanhol, para você, no computador e no celular (as telas, os
     avisos e o bot do Telegram). Em <i>Automático</i>, vale o idioma do aparelho (se não for um desses três, inglês).</p>
   <p><i>Fundo de tela</i>, em Meu perfil: cada um escolhe o seu, animado (as manchas de cor que andam devagar), preto
@@ -236,6 +242,11 @@
   <h2 id="permissoes">Entrar e permissões</h2>
   <p>Cada morador entra no Solar com o usuário e a senha dele (os mesmos da central da casa). O Solar confere a
     senha sem mostrar a central e mostra só o que aquele morador pode. <i>Trocar de usuário</i> fica no pé da lateral.</p>
+  <p>Quem sai fica lembrado por 12 horas, no computador e no celular: a entrada mostra <i>Entrar de novo como</i> (o nome),
+    sem a senha (<i>Esquecer</i> tira o botão). O mesmo vale ao <i>Conectar em outra casa</i> no computador: voltar à casa
+    anterior em 12 horas entra direto. No app do celular, sem conexão com o Solar (fora de casa ou com ele fechado), a tela
+    mostra o seu dia guardado da última vez em casa (o que falta de hoje e o de amanhã) e os botões <i>Tentar de novo</i> e
+    <i>Trocar de casa</i>.</p>
   <p>Em <b>Dispositivos</b>, a chave ou o botão do bloco comanda o aparelho, e clicar no bloco abre a página dele. Para o
     administrador, ela mostra quais perfis, conjuntos de permissões e moradores têm acesso ao aparelho, e de onde vem cada um.
     Ali mesmo dá para mudar o acesso de um perfil só naquele aparelho. No pote de ração e na caixa de areia, a página mostra
@@ -540,6 +551,11 @@
     <li>Revisão de segurança (versão 1.0.1): o botão de uma pergunta no Telegram só vale na mensagem dela e com uma das opções (antes, um desconhecido podia responder forjando o botão); a assistente só aceita pedidos de programas do computador, e não de um site aberto no navegador; cada celular recebe os aparelhos com o nível do perfil dele, e não com o de quem está no computador; o nome de um aparelho Bluetooth não escapa mais das aspas do PowerShell (as curvas também); e o painel do celular só atende as próprias telas (2026-12-22)</li>
     <li>Versão 1.0.2: o menu mais curto (Casa, Dispositivos, Meu perfil e Avançado; moradores, perfis, rotinas, integrações e status dentro de Avançado), o botão Procurar atualizações em Avançado, Versão, e o avatar com a impressora 3D imprimindo (a cada 4 a 6 minutos, uma torrezinha sobe camada por camada entre os olhos, que acompanham o bico) (2026-12-22)</li>
     <li>Resumo do dia (o &quot;Bom dia&quot; do mordomo): cada morador escolhe em Meu perfil o de manhã (o dia de hoje: o tempo, os compromissos que faltam, as tarefas para hoje e as atrasadas, os episódios novos e o que pede atenção), o da noite (o dia de amanhã) ou os dois, cada um com a hora (padrão: de manhã, às 6h); abre sozinho na primeira vez que a pessoa usa o Solar nas 6 horas seguintes (abrir a janela, voltar a ela, tocar ou teclar), uma vez por dia em cada aparelho; os botões Resumo de hoje e Resumo de amanhã na Hoje abrem quando quiser (<code>src/renderer/hoje/BomDia.tsx</code>) (2026-12-23)</li>
+    <li>Fechar a janela só a esconde: o Solar fica no ícone perto do relógio, com a casa ligada (um balão avisa na primeira vez; em Meu perfil, Este computador, dá para voltar ao X que sai); sair de verdade é pelo Sair do ícone, que desliga a casa. O instalador pede para sair com <code>Solar.exe --sair</code> (2026-12-23)</li>
+    <li>Meu perfil repaginado: as partes agrupadas por tema, com o tema também no índice (Conta: quem sou, senha, idioma e fundo; Meu dia: resumo do dia, agendas, feriados, tarefas e local; Avisos: o Telegram com o bot próprio; Lazer: Spotify e séries; Celular e computador: presença, painel, menu e este computador; Permissões); cada chave fica junto do que ela liga, com o seu Salvar (2026-12-23)</li>
+    <li>Lembrete do Duolingo de cada morador (do mordomo): com o usuário em Meu perfil, o Solar lê o perfil público a cada 15 min e, da hora escolhida (padrão 20:00) até as 23 h, se a lição do dia falta, lembra uma vez pelo Telegram e no celular; fez depois, o aviso sai do celular. A página Hoje mostra a lição e a sequência (2026-12-23)</li>
+    <li>Quem sai fica lembrado por 12 h (computador e celular): a entrada oferece <i>Entrar de novo como</i>, sem a senha; no computador, a casa da rede deixada por <i>Conectar em outra casa</i> também, e voltar a ela entra direto. No app do celular, sem conexão com o Solar, uma tela com o dia guardado da última vez em casa (hoje e amanhã) e os botões <i>Tentar de novo</i> e <i>Trocar de casa</i>, sempre à vista (2026-12-23)</li>
+    <li>Gmail de cada morador, só leitura: em Meu perfil (E-mail), um passo a passo de 3 minutos liga a conta pela senha de app do Google (o Solar lê pelo IMAP, sem marcar nada como lido); quem não tem senha de app segue pelo outro jeito, o próprio app no Google Cloud. Os não lidos da caixa de entrada (o que não foi arquivado, de qualquer guia) aparecem na Casa, na Hoje e no resumo do dia (2026-12-23)</li>
     <li>Robô aspirador: página com o estado, limpar a casa ou cômodos, os ajustes da limpeza e as peças e tanques, com o que ele pede (2026-12-21)</li>
     <li>Xiaomi pelo Solar: a região do app, o login no navegador (ou numa janela do Solar) e os aparelhos com o nome do app, um bloco por aparelho (2026-12-21)</li>
     <li>Outras integrações da central pelo Solar: busca no catálogo e os passos de cada marca em português, sem abrir a central (2026-12-21)</li>

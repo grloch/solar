@@ -3,16 +3,17 @@
 // lembrete; clicar conclui, com 3 s para desfazer; o botão Editar, ou o botão direito, edita tudo nela; os lembretes
 // vêm pelo Telegram, da assistente); à
 // direita, o que pede atenção (a casa, a chuva das próximas horas e as agendas com problema). Do mordomo ficaram de
-// fora as peças da casa dele (remédio, robô, Duolingo, séries); entram quando o Solar tiver cada uma.
+// fora as peças da casa dele (remédio); a lição do Duolingo e os episódios das séries entram em "Para fazer".
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Dialogo, Icone, Tela, Topo, type NomeIcone, LinkDoPerfil } from '../comum';
-import { chamar, type Resposta } from '../solar';
+import { chamar, NO_CELULAR, type Resposta } from '../solar';
 import { useCasa } from '../casa/loja';
 import { useAtencao, type Atencao } from '../casa/atencao';
 import { hora, inicioDoDia, maisDias, useAgenda, useAgora, type Evento } from '../agenda/dados';
 import { useJanelasDaAgenda } from '../agenda/Lista';
 import { t, LOCAL } from '../idioma';
 import { ResumoDoDia, type Quando } from './BomDia';
+import type { Duolingo } from '../MeuPerfil';
 
 const DESFAZER_MS = 3000;
 const LER_MS = 5 * 60e3;
@@ -294,6 +295,44 @@ function Tarefas({ irPerfil }: { irPerfil?: () => void }) {
   );
 }
 
+// Os e-mails não lidos do Gmail de quem usa (só leitura; gmail.mjs): quem mandou e o assunto, os mais novos primeiro.
+// Clicar abre o e-mail no Gmail. Sem o Gmail ligado, a seção não aparece.
+export interface Email { id: string; de: string; assunto: string; quando: number | null; importante: boolean }
+// Os não lidos da caixa de entrada, de todas as guias (o que não foi arquivado).
+export type Emails = Resposta & { semConta?: boolean; rede?: boolean; email?: string; naoLidos?: number; mais?: boolean; emails?: Email[] };
+// Sem id, abre a caixa de entrada.
+export const abrirEmail = (conta: string | undefined, id: string) => {
+  const url = `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(conta || '')}#inbox${id ? `/${encodeURIComponent(id)}` : ''}`;
+  if (NO_CELULAR) window.open(url, '_blank');
+  else void chamar('abrir:externo', url);
+};
+export const quandoDoEmail = (ms: number | null) => {
+  if (!ms) return undefined;
+  const d = new Date(ms);
+  return d.toDateString() === new Date().toDateString() ? hora(ms) : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+function Emails() {
+  const [r, setR] = useState<Emails | null>(null);
+  useEffect(() => {
+    const ler = () => void chamar<Emails>('gmail:ler').then(setR, () => setR(null));
+    ler();
+    const relogio = setInterval(ler, LER_MS);
+    return () => clearInterval(relogio);
+  }, []);
+  if (!r || r.rede || r.semConta) return null;
+  const n = r.naoLidos || 0;
+  return (
+    <section className="hoje-secao">
+      <h3>{t('E-mails')}{r.ok && <span className="hoje-extra"> · {n === 0 ? t('nenhum não lido') : n === 1 ? t('1 não lido') : t('{n} não lidos', { n: r.mais ? `${n}+` : n })}</span>}</h3>
+      {!r.ok ? <p className="aviso">{r.mensagem}</p> : !r.emails?.length ? <p className="apagado">{t('Caixa de entrada em dia.')}</p> : (
+        <ul className="hoje-lista">
+          {r.emails.map((e) => <Linha key={e.id} icone="email" texto={e.assunto} detalhe={e.de} hora={quandoDoEmail(e.quando)} urgente={e.importante} onClick={() => abrirEmail(r.email, e.id)} titulo={t('Abrir no Gmail')} />)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => void; irAgenda: () => void }) {
   const agora = useAgora();
   const hoje = inicioDoDia(agora);
@@ -307,6 +346,16 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
   useEffect(() => {
     chamar<Resposta & { hoje?: typeof episodios }>('series:ler').then((r) => setEpisodios((r.ok && r.hoje) || []), () => {});
   }, []);
+
+  // A lição do Duolingo (Meu perfil): até fazer; depois da hora do lembrete, em destaque. Relida a cada 15 min.
+  const [duolingo, setDuolingo] = useState<Duolingo | null>(null);
+  useEffect(() => {
+    const ler = () => void chamar<Duolingo>('duolingo:ler').then(setDuolingo, () => {});
+    ler();
+    const i = setInterval(ler, 15 * 60e3);
+    return () => clearInterval(i);
+  }, []);
+  const comDuolingo = Boolean(duolingo?.ok && !duolingo.semUsuario && !duolingo.erro);
 
   const doDia = (dados?.eventos || [])
     .filter((e) => !e.recusado && !e.cancelado && e.fim > agora && e.inicio < maisDias(hoje, 1))
@@ -329,7 +378,7 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
             <h3><button className="hoje-titulo-link" onClick={irAgenda} title={t('Abrir a agenda')}>{t('Para fazer')}</button>{soma && <span className="hoje-extra"> · {soma}</span>}</h3>
             {!dados ? <p className="apagado">{t('Lendo a agenda...')}</p>
               : dados.semLinks && !doDia.length ? <p className="apagado">{t('Sem agenda ainda. Coloque os links das suas agendas em')}{' '}<LinkDoPerfil ir={irPerfil} />.</p>
-              : !doDia.length && !episodios.length ? <p className="apagado">{t('Nada marcado para o resto do dia.')}</p>
+              : !doDia.length && !episodios.length && !comDuolingo ? <p className="apagado">{t('Nada marcado para o resto do dia.')}</p>
               : (
                 <ul className="hoje-lista">
                   {doDia.map((e) => {
@@ -344,15 +393,23 @@ export default function PaginaHoje({ irPerfil, irAgenda }: { irPerfil?: () => vo
                   {episodios.map((x) => (
                     <Linha key={`ep-${x.id}`} icone="play" texto={t('Episódio novo: {nome}', { nome: x.nome })} detalhe={`T${x.temporada}E${x.episodio}`} hora={x.hora ? `${x.aprox ? '~' : ''}${x.hora}` : undefined} />
                   ))}
+                  {comDuolingo && duolingo && (
+                    <Linha icone="idioma" texto={duolingo.feitaHoje ? 'Duolingo' : t('Lição do Duolingo')} feito={duolingo.feitaHoje}
+                      detalhe={duolingo.sequencia ? (duolingo.sequencia === 1 ? t('1 dia seguido') : t('{dias} dias seguidos', { dias: duolingo.sequencia })) : undefined}
+                      urgente={!duolingo.feitaHoje && duolingo.passouDaHora} />
+                  )}
                 </ul>
               )}
           </section>
           <Tarefas irPerfil={irPerfil} />
         </div>
+        <div>
         <section className="hoje-secao">
           <h3>{t('Atenção')}</h3>
           {atencao.length ? <ul className="hoje-lista">{atencao.map((a) => <Linha key={a.id} icone={a.icone} texto={a.texto} detalhe={a.detalhe} urgente={a.urgente} />)}</ul> : <p className="apagado">{t('Tudo em ordem.')}</p>}
         </section>
+        <Emails />
+        </div>
       </div>
       {janelas}
       {resumo && <ResumoDoDia quando={resumo} fechar={() => setResumo(null)} />}

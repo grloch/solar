@@ -24,8 +24,11 @@ export function salvarConfig(mudancas) {
   return nova;
 }
 
-export function apagarConfig() {
+// manter: segredos que sobrevivem (as casas lembradas por 12 h ao conectar em outra casa).
+export function apagarConfig({ manter = [] } = {}) {
+  const ficam = Object.fromEntries(Object.entries(lerSegredos()).filter(([k]) => manter.includes(k)));
   for (const a of [arqConfig(), arqSegredos()]) fs.rmSync(a, { force: true });
+  if (Object.keys(ficam).length) salvarSegredos(ficam);
 }
 
 export function lerSegredos() {

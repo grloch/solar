@@ -49,6 +49,24 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
   const [comCodigo, setComCodigo] = useState(false);
   const [msg, avisar] = useMensagem();
   useEffect(() => avisar(aviso, aviso && 'aviso'), [aviso, avisar]);
+  // Quem saiu há menos de 12 h volta sem a senha (Trocar de usuário).
+  const [lembradas, setLembradas] = useState<{ chave: string; nome: string }[]>([]);
+  useEffect(() => {
+    void chamar<{ chave: string; nome: string }[]>('sessao:lembradas').then((l) => setLembradas(Array.isArray(l) ? l : []), () => {});
+  }, []);
+  const voltar = async (chave: string) => {
+    avisar(t('Entrando...'));
+    const r = await chamar<Resposta>('sessao:voltar', { chave }).catch((e) => ({ ok: false, mensagem: String(e?.message || e) }));
+    if (!r.ok) {
+      setLembradas((l) => l.filter((x) => x.chave !== chave));
+      return avisar(r.mensagem, 'erro');
+    }
+    entrou();
+  };
+  const esquecer = async (chave: string) => {
+    await chamar('sessao:esquecer-lembrada', { chave }).catch(() => {});
+    setLembradas((l) => l.filter((x) => x.chave !== chave));
+  };
   const entrar = async () => {
     avisar(t('Entrando...'));
     const r = comCodigo ? await chamar('sessao:entrar-painel', { codigo }) : await chamar('sessao:entrar', { usuario, senha });
@@ -64,6 +82,17 @@ function Login({ nomeCasa, icone, aviso, usuario: sugerido, rede, entrou }: { re
       <form className="entrar" onSubmit={(e) => { e.preventDefault(); entrar(); }}>
         <img src={icone} alt="" className="logo" />
         <h2>{t('Entrar · {casa}', { casa: nomeCasa || t('Solar') })}</h2>
+        {!comCodigo && lembradas.length > 0 && (
+          <div className="entrar-lembradas">
+            {lembradas.map((l) => (
+              <div key={l.chave} className="entrar-lembrada">
+                <button type="button" className="primario" onClick={() => void voltar(l.chave)}>{t('Entrar de novo como {nome}', { nome: l.nome })}</button>
+                <button type="button" className="link" onClick={() => void esquecer(l.chave)}>{t('Esquecer')}</button>
+              </div>
+            ))}
+            <p className="sub">{t('Sem a senha por 12 horas depois de sair.')}</p>
+          </div>
+        )}
         {comCodigo ? <>
           <p className="sub">{t('O código do painel da casa: um administrador gera em Meu perfil, no Solar do computador.')}</p>
           <label>{t('Código')}<input id="entrar-codigo" className="entrar-codigo" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus placeholder="XXXX-XXXX" maxLength={12} value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} /></label>

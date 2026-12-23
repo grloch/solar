@@ -27,9 +27,12 @@ if (!('solar' in window)) {
   cortina.className = 'cortina-celular';
   cortina.setAttribute('role', 'alert');
   cortina.innerHTML = t('<div><b>Procurando o Solar da casa</b><p>O painel só funciona com o Solar aberto no computador da casa e com este celular no Wi-Fi de casa.</p></div>');
+  // O app do Android mostra a tela dele de "sem conexão" (com o dia guardado e os botões) por cima da cortina.
+  const app = () => (window as { SolarApp?: { foraDeCasa?: (s: boolean) => void; guardarDia?: (json: string) => void } }).SolarApp;
   const caiu = () => {
     if (fora) return;
     fora = true;
+    app()?.foraDeCasa?.(true);
     document.body.append(cortina);
     menuDoApp(false); // a cortina cobre o menu: o botão do app volta
     fonte?.close();
@@ -45,6 +48,7 @@ if (!('solar' in window)) {
         const { valor } = await r.json();
         fora = false;
         cortina.remove();
+        app()?.foraDeCasa?.(false);
         menuDoApp(Boolean(document.querySelector('.lateral')));
         if (valor?.config?.sessao) {
           abrirEventos();
@@ -55,9 +59,22 @@ if (!('solar' in window)) {
       }
     }, 3000);
 
+  // O dia de quem está dentro, guardado no app para ver fora de casa: ao entrar e a cada 30 min (só no app, só um morador).
+  let guardando = 0;
+  const guardarDia = () => {
+    if (!app()?.guardarDia || fora) return;
+    void fetch('/api/chamar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ canal: 'resumo:texto', idioma: IDIOMA }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => r?.ok && r.valor?.ok && !r.valor.nada && app()?.guardarDia?.(JSON.stringify(r.valor)))
+      .catch(() => {});
+  };
   // Os avisos só correm com alguém dentro (sem sessão, o Solar recusa).
   const abrirEventos = () => {
     if (fonte) return;
+    if (!guardando) {
+      guardando = window.setInterval(guardarDia, 30 * 60e3);
+      window.setTimeout(guardarDia, 5000);
+    }
     fonte = new EventSource('/api/eventos');
     for (const e of EVENTOS) fonte.addEventListener(e, (m) => avisar(e, JSON.parse((m as MessageEvent).data || '{}')));
     fonte.onerror = () => {
@@ -91,7 +108,7 @@ if (!('solar' in window)) {
     const resposta = await r.json().catch(() => ({ ok: false, mensagem: t('Resposta estranha do Solar.') }));
     if (!resposta.ok) throw new Error(resposta.mensagem || t('Não deu certo.'));
     if (canal === 'estado' && resposta.valor?.config?.sessao) abrirEventos();
-    if ((canal === 'sessao:entrar' || canal === 'sessao:entrar-painel') && resposta.valor?.ok) abrirEventos();
+    if ((canal === 'sessao:entrar' || canal === 'sessao:entrar-painel' || canal === 'sessao:voltar') && resposta.valor?.ok) abrirEventos();
     if (canal === 'sessao:sair') {
       fonte?.close();
       fonte = null;

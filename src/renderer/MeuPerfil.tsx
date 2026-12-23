@@ -5,6 +5,8 @@ import ComIndice from './Indice';
 import { Carregando, Chave, Icone, Msg, Tela, Topo } from './comum';
 import { LogoDoSpotify } from './casa/Casa';
 import AssistenteSpotify from './midia/AssistenteSpotify';
+import AssistenteGmail from './gmail/AssistenteGmail';
+import SenhaDeApp from './gmail/SenhaDeApp';
 import { ESTILOS, NOME_ESTILO, useSomEscolhido } from './midia/Visualizador';
 import { emOrdem, ICONE_DA_PAGINA, PAGINAS_DO_CELULAR } from './midia/MenuGrande';
 import LigarTelegram from './LigarTelegram';
@@ -22,6 +24,7 @@ interface Campo {
   ajuda?: string;
   segredo?: boolean;
   multilinha?: boolean;
+  hora?: boolean; // HH:MM
 }
 interface Lugar {
   comodo: string;
@@ -307,10 +310,15 @@ function PainelNoCelular() {
 
 // Abrir o Solar quando o computador liga (minimizado; a casa liga junto). Só no Solar instalado e no computador.
 function EsteComputador() {
-  const [d, setD] = useState<{ pode: boolean; ligado: boolean; mexe: boolean } | null>(null);
+  const [d, setD] = useState<{ pode: boolean; ligado: boolean; mexe: boolean; esconde: boolean } | null>(null);
   const [msg, avisar] = useMensagem();
-  useEffect(() => void chamar<Resposta & { pode: boolean; ligado: boolean; mexe: boolean }>('inicio:ler').then(setD, () => setD(null)), []);
-  if (!d?.pode) return null;
+  useEffect(() => void chamar<Resposta & { pode: boolean; ligado: boolean; mexe: boolean; esconde: boolean }>('inicio:ler').then(setD, () => setD(null)), []);
+  if (!d) return null;
+  const esconder = async (sim: boolean) => {
+    const r = await chamar<Resposta & { esconde: boolean }>('janela:fechar-esconde', sim).catch((e) => ({ ok: false, mensagem: limparErro(e), esconde: d.esconde }));
+    setD({ ...d, esconde: r.esconde });
+    avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+  };
   const mudar = async (sim: boolean) => {
     const r = await chamar<Resposta & { ligado: boolean }>('inicio:mudar', sim).catch((e) => ({ ok: false, mensagem: limparErro(e), ligado: d.ligado }));
     setD({ ...d, ligado: r.ligado });
@@ -321,11 +329,18 @@ function EsteComputador() {
       <h3>{t('Este computador')}</h3>
       <div className="vinculo-linha">
         <span>
+          {t('Fechar a janela deixa o Solar perto do relógio')}
+          <small className="apagado">{' '}{d.esconde ? t('O X esconde a janela e a casa segue ligada; para sair, use Sair no ícone perto do relógio.') : t('O X sai do Solar e desliga a casa.')}</small>
+        </span>
+        <Chave nome={t('Fechar a janela deixa o Solar perto do relógio')} ligada={d.esconde} mudar={esconder} />
+      </div>
+      {d.pode && <div className="vinculo-linha">
+        <span>
           {t('Abrir o Solar quando o computador ligar')}
           <small className="apagado">{' '}{d.mexe ? t('Ele abre minimizado e liga a casa, sem ninguém precisar clicar.') : t('Ele abre minimizado e liga a casa, sem ninguém precisar clicar. Quem muda é um administrador.')}</small>
         </span>
         <Chave nome={t('Abrir o Solar quando o computador ligar')} ligada={d.ligado} travada={!d.mexe} mudar={mudar} />
-      </div>
+      </div>}
       <Msg m={msg} />
     </section>
   );
@@ -482,6 +497,91 @@ function MeuSpotify() {
   );
 }
 
+// O Gmail de cada um (só leitura): os não lidos na Hoje e no resumo do dia. Liga pelo passo a passo, no computador.
+function MeuGmail() {
+  const [e, setE] = useState<(Resposta & { semConta?: boolean; rede?: boolean; email?: string }) | null>(null);
+  // O passo a passo aberto: o fácil (a senha de app) ou o outro (o app no Google Cloud, só no computador).
+  const [assistente, setAssistente] = useState<'senha' | 'google' | null>(null);
+  const [msg, avisar] = useMensagem();
+  const ler = () => chamar<Resposta & { semConta?: boolean; rede?: boolean; email?: string }>('gmail:ler').then(setE, () => setE(null));
+  useEffect(() => void ler(), []);
+  if (!e || e.rede) return null;
+  const ligado = e.ok && !e.semConta;
+  const desligar = async () => {
+    const r = await chamar('gmail:desligar').catch((x) => ({ ok: false, mensagem: limparErro(x) }));
+    if (!r.ok) return avisar(r.mensagem, 'erro');
+    avisar(t('Gmail desligado.'), 'ok');
+    ler();
+  };
+  return (
+    <section className="grupo" id="meu-gmail">
+      <h3>{t('E-mail')}</h3>
+      <p className="apagado">{t('O seu Gmail, só para ler: os e-mails não lidos aparecem na página Hoje e no resumo do dia. O Solar nunca manda, apaga nem muda nada.')}</p>
+      <div className="vinculo-linha">
+        <span className={ligado ? 'ok' : 'apagado'}>{ligado ? (e.email ? t('Ligado: {conta}.', { conta: e.email }) : t('Ligado.')) : e.ok ? t('Não ligado.') : e.mensagem}</span>
+        {ligado ? <button onClick={desligar}>{t('Desligar')}</button> : <button className="primario" onClick={() => setAssistente('senha')}>{t('Ligar o meu Gmail')}</button>}
+      </div>
+      <Msg m={msg} />
+      {assistente === 'senha' && <SenhaDeApp fechar={() => setAssistente(null)} pronto={() => void ler()} outroJeito={NO_CELULAR ? undefined : () => setAssistente('google')} />}
+      {assistente === 'google' && <AssistenteGmail fechar={() => setAssistente(null)} pronto={() => void ler()} />}
+    </section>
+  );
+}
+
+export type Duolingo = Resposta & { semUsuario?: boolean; usuario?: string; sequencia?: number | null; feitaHoje?: boolean; lembrete?: string; passouDaHora?: boolean; erro?: string };
+// Como está o Duolingo de quem usa, relido a cada vez que o perfil é salvo (chave muda): assim se vê se o usuário serve.
+function EstadoDoDuolingo({ chave }: { chave: unknown }) {
+  const [d, setD] = useState<Duolingo | null>(null);
+  useEffect(() => {
+    void chamar<Duolingo>('duolingo:ler', { forcar: true }).then(setD, () => setD(null));
+  }, [chave]);
+  if (!d?.ok || d.semUsuario) return null;
+  if (d.erro) return <p className="erro">{d.erro}</p>;
+  const dias = d.sequencia || 0;
+  return (
+    <p className="ok">
+      {dias === 1 ? t('Sequência de 1 dia.') : t('Sequência de {dias} dias.', { dias })}{' '}
+      {d.feitaHoje ? t('A lição de hoje está feita.') : t('A lição de hoje ainda falta; o lembrete chega às {hora}, se ela continuar faltando.', { hora: d.lembrete || '20:00' })}
+    </p>
+  );
+}
+
+type Aviso = ReturnType<typeof useMensagem>[1];
+// O botão Salvar de uma seção, com a mensagem dela.
+function BotaoSalvar({ salvar, id }: { salvar: (aviso: Aviso) => Promise<void> | void; id?: string }) {
+  const [msg, avisar] = useMensagem();
+  return (
+    <>
+      <Msg m={msg} />
+      <div className="acoes esquerda"><button id={id} className="primario" onClick={() => void salvar(avisar)}>{t('Salvar')}</button></div>
+    </>
+  );
+}
+// As chaves de uma seção (tokens, MAC): só você vê as senhas e os tokens; o administrador só sabe se estão preenchidos.
+function Campos({ campos, dados, valores, mudar, salvar }: { campos: Campo[]; dados: Perfil; valores: Record<string, string>; mudar: (chave: string, v: string) => void; salvar: (aviso: Aviso) => Promise<void> | void }) {
+  if (!campos.length) return null;
+  return (
+    <>
+      <div className="grade">
+        {campos.map((c) => {
+          const preenchido = dados.preenchidos.includes(c.chave);
+          const comuns = { 'data-campo': c.chave, value: valores[c.chave] || '', disabled: dados.rede, onChange: (e: { target: { value: string } }) => mudar(c.chave, e.target.value) };
+          const dica = c.segredo && preenchido ? t('preenchido') : '';
+          return (
+            <label key={c.chave} className={c.multilinha ? 'largo' : ''}>
+              {c.rotulo}
+              {c.multilinha ? <textarea {...comuns} rows={2} spellCheck={false} placeholder={dica} /> : <input {...comuns} type={c.segredo ? 'password' : c.hora ? 'time' : 'text'} placeholder={dica} autoComplete="off" spellCheck={false} />}
+              {c.ajuda && <small>{c.ajuda}</small>}
+            </label>
+          );
+        })}
+      </div>
+      {campos.some((c) => c.segredo) && <p className="apagado pequeno">{t('Só você vê as senhas e os tokens daqui: o administrador só sabe se estão preenchidos. Em branco, o que já estava continua.')}</p>}
+      {dados.rede ? <p className="apagado">{t('O nome e as chaves se mudam no Solar que cuida da casa.')}</p> : <BotaoSalvar salvar={salvar} />}
+    </>
+  );
+}
+
 export default function MeuPerfil() {
   const [dados, setDados] = useState<Perfil | null>(null);
   const [valores, setValores] = useState<Record<string, string>>({});
@@ -501,11 +601,12 @@ export default function MeuPerfil() {
     );
   useEffect(() => void ler(), []);
 
-  const salvar = async () => {
-    if (!String(valores.nome || '').trim()) return avisar(t('O nome não pode ficar em branco.'), 'erro');
-    avisar(t('Salvando...'));
+  // Cada seção tem o seu Salvar, que grava o nome e todas as chaves (as em branco continuam como estavam).
+  const salvar = async (aviso: Aviso) => {
+    if (!String(valores.nome || '').trim()) return aviso(t('O nome não pode ficar em branco.'), 'erro');
+    aviso(t('Salvando...'));
     const r = await chamar<Resposta>('perfil:salvar', valores).catch((e) => ({ ok: false, mensagem: limparErro(e) }));
-    avisar(r.mensagem, r.ok ? 'ok' : 'erro');
+    aviso(r.mensagem, r.ok ? 'ok' : 'erro');
     if (r.ok) {
       ler();
     }
@@ -522,11 +623,17 @@ export default function MeuPerfil() {
   if (!dados) return <Tela id="meu-perfil">{msg.texto ? <Msg m={msg} /> : <Carregando />}</Tela>;
   const p = dados.permissoes;
   const mudar = (chave: string, v: string) => setValores((x) => ({ ...x, [chave]: v }));
+  // As chaves de cada seção (o resto da lista, se vier alguma nova, fica em "Outras chaves").
+  const NAS_SECOES = ['duolingo_usuario', 'duolingo_lembrete', 'todoist_token', 'telegram_token', 'assistente', 'tmdb_token', 'celular_mac'];
+  const campo = (chave: string) => dados.campos.find((c) => c.chave === chave);
+  const outras = dados.campos.filter((c) => !NAS_SECOES.includes(c.chave));
+  const campos = (chaves: (Campo | undefined)[]) => <Campos campos={chaves.filter((c): c is Campo => Boolean(c))} dados={dados} valores={valores} mudar={mudar} salvar={salvar} />;
   return (
     <Tela id="meu-perfil">
       <Topo><h2>{t('Meu perfil')}</h2></Topo>
       <ComIndice alvo={secoes} rotulo={t('Partes de Meu perfil')}>
 
+      <h2 className="indice-tema">{t('Conta')}</h2>
       <section className="grupo">
         <h3>{t('Quem sou')}</h3>
         <div className="grade">
@@ -534,6 +641,7 @@ export default function MeuPerfil() {
           <label>{t('Perfil')}<input value={dados.perfil.nome} disabled /><small>{t('{descricao} Quem muda o perfil é um administrador.', { descricao: dados.perfil.descricao })}</small></label>
           <label>{t('Login')}<input value={dados.login || t('Sem login')} disabled /><small>{t('O login não muda; a senha, sim (abaixo).')}</small></label>
         </div>
+        {!dados.rede && <BotaoSalvar salvar={salvar} id="perfil-salvar" />}
       </section>
 
       <section className="grupo">
@@ -550,7 +658,32 @@ export default function MeuPerfil() {
           </>
         )}
       </section>
+      <MeuIdioma />
+      <MeuFundo />
 
+      <h2 className="indice-tema">{t('Meu dia')}</h2>
+      <MeuResumo rede={dados.rede} />
+      <MinhasAgendas rede={dados.rede} />
+      <MeusFeriados />
+      <MeuGmail />
+      {campo('todoist_token') && (
+        <section className="grupo">
+          <h3>{t('Tarefas')}</h3>
+          <p className="apagado">{t('As tarefas do Todoist aparecem na página Hoje e no resumo do dia, e os lembretes chegam pelo Telegram.')}</p>
+          {campos([campo('todoist_token')])}
+        </section>
+      )}
+      {campo('duolingo_usuario') && (
+        <section className="grupo">
+          <h3>Duolingo</h3>
+          <p className="apagado">{t('Um lembrete à noite, pelo Telegram e no celular, quando a lição do dia ainda falta, para a sequência não zerar. A página Hoje também mostra.')}</p>
+          <EstadoDoDuolingo chave={dados} />
+          {campos([campo('duolingo_usuario'), campo('duolingo_lembrete')])}
+        </section>
+      )}
+      <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
+
+      {!dados.rede && <h2 className="indice-tema">{t('Avisos')}</h2>}
       {!dados.rede && (
         <section className="grupo">
           <h3>{t('Telegram')}</h3>
@@ -558,44 +691,42 @@ export default function MeuPerfil() {
             <span className={dados.telegram ? 'ok' : 'apagado'}>{dados.telegram ? t('Ligado: os avisos chegam lá e você fala com o bot.') : t('Não ligado.')}</span>
             <button onClick={() => abrirTelegram(true)}>{dados.telegram ? t('Ligar outro ou desligar') : t('Ligar o meu Telegram')}</button>
           </div>
+          {campos([campo('telegram_token'), campo('assistente')])}
         </section>
       )}
       {telegram && <LigarTelegram fechar={() => { abrirTelegram(false); ler(); }} mudou={ler} />}
 
+      <h2 className="indice-tema">{t('Lazer')}</h2>
       <MeuSpotify />
-      <MeuIdioma />
-      <MeuFundo />
-      {!NO_CELULAR && <EsteComputador />}
+      {campo('tmdb_token') && (
+        <section className="grupo">
+          <h3>{t('Séries e filmes')}</h3>
+          <p className="apagado">{t('As séries que você acompanha e os filmes em cartaz, na página Lazer.')}</p>
+          {campos([campo('tmdb_token')])}
+        </section>
+      )}
+
+      <h2 className="indice-tema">{t('Celular e computador')}</h2>
+      {campo('celular_mac') && (
+        <section className="grupo">
+          <h3>{t('Presença')}</h3>
+          <p className="apagado">{t('Como a casa sabe que você chegou ou saiu: pelo celular na rede de casa (o MAC abaixo) ou pelo app do Solar no celular, com a presença ligada nele.')}</p>
+          {campos([campo('celular_mac')])}
+        </section>
+      )}
       {!NO_CELULAR && <PainelNoCelular />}
       {!NO_CELULAR && <MenuDoCelular admin={p.admin} />}
-      <MeuResumo rede={dados.rede} />
-      <MinhasAgendas rede={dados.rede} />
-      <MeusFeriados />
-      <LocalDoTempo local={dados.local} rede={dados.rede} mudou={ler} />
+      {!NO_CELULAR && <EsteComputador />}
 
-      <section className="grupo">
-        <h3>{t('Minhas chaves')}</h3>
-        <p className="apagado">{t('Só você vê as senhas e os tokens daqui: o administrador só sabe se estão preenchidos. Em branco, o que já estava continua.')}</p>
-        <div className="grade">
-          {dados.campos.map((c) => {
-            const preenchido = dados.preenchidos.includes(c.chave);
-            const comuns = { 'data-campo': c.chave, value: valores[c.chave] || '', disabled: dados.rede, onChange: (e: { target: { value: string } }) => mudar(c.chave, e.target.value) };
-            const dica = c.segredo && preenchido ? 'preenchido' : '';
-            return (
-              <label key={c.chave} className={c.multilinha ? 'largo' : ''}>
-                {c.rotulo}
-                {c.multilinha ? <textarea {...comuns} rows={2} spellCheck={false} placeholder={dica} /> : <input {...comuns} type={c.segredo ? 'password' : 'text'} placeholder={dica} autoComplete="off" spellCheck={false} />}
-                {c.ajuda && <small>{c.ajuda}</small>}
-              </label>
-            );
-          })}
-        </div>
-        <Msg m={msg} />
-        {dados.rede ? <p className="apagado">{t('O nome e as chaves se mudam no Solar que cuida da casa.')}</p> : (
-          <div className="acoes esquerda"><button id="perfil-salvar" className="primario" onClick={salvar}>{t('Salvar')}</button></div>
-        )}
-      </section>
+      {outras.length > 0 && <h2 className="indice-tema">{t('Outros')}</h2>}
+      {outras.length > 0 && (
+        <section className="grupo">
+          <h3>{t('Outras chaves')}</h3>
+          {campos(outras)}
+        </section>
+      )}
 
+      <h2 className="indice-tema">{t('Permissões')}</h2>
       <section className="grupo">
         <h3>{t('O que eu posso')}</h3>
         {p.admin ? <p>{t('Como administrador, você vê e controla tudo na casa, e mexe no Solar (moradores, chaves, rotinas).')}</p> : (

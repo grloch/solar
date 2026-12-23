@@ -17,7 +17,7 @@ const JANELA = 24; // horas no gráfico
 const mesmoDia = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const num = (v: number, casas = 1) => v.toLocaleString(LOCAL, { maximumFractionDigits: casas });
 const mm = (v?: number) => `${num(v ?? 0)} mm`;
-const hora = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
+const hora = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const diaCurto = (d: Date) => {
   const texto = d.toLocaleDateString(LOCAL, { weekday: 'short' }).replace('.', '');
   return texto[0].toUpperCase() + texto.slice(1);
@@ -92,6 +92,8 @@ export default function PaginaTempo() {
   const atual = janela[Math.min(sel, janela.length - 1)];
   const dias = tempo.dias || [];
   const unidade = tempo.unidadeVento || 'km/h';
+  // O sol do dia da hora escolhida no gráfico (o de hoje fica no topo).
+  const solDoAtual = atual ? dias.find((d) => mesmoDia(new Date(d.quando), new Date(atual.quando))) : undefined;
   const antigo = tempo.em != null && Date.now() - tempo.em > ANTIGO_MS;
   const nasce = tempo.nasce ? new Date(tempo.nasce) : null;
   const poe = tempo.poe ? new Date(tempo.poe) : null;
@@ -157,6 +159,7 @@ export default function PaginaTempo() {
               <Icone nome={iconeDe(atual.condicao)} />
               <b>{Math.round(atual.temperatura)}°</b>
               <span className="apagado">{t('chuva {mm} · vento {round} {unidade}', { mm: mm(atual.chuva), round: Math.round(atual.vento ?? 0), unidade })}</span>
+              {solDoAtual?.nasce && solDoAtual.poe && <span className="apagado tempo-sol-dia"><Icone nome="sol" /> {t('nasce {hora}', { hora: hora(new Date(solDoAtual.nasce)) })} <Icone nome="lua" /> {t('pôr {hora}', { hora: hora(new Date(solDoAtual.poe)) })}</span>}
             </div>
           )}
           <div className="tempo-camadas" role="group" aria-label={t('Camadas do gráfico')}>
@@ -238,6 +241,7 @@ export default function PaginaTempo() {
                     <span className="apagado">{Math.round(d.min)}°</span>
                   </span>
                   <small>{(d.chuva ?? 0) >= 0.1 ? mm(d.chuva) : t('sem chuva')} · {Math.round(d.vento ?? 0)} {unidade}</small>
+                  {d.nasce && d.poe && <small className="tempo-sol-dia"><Icone nome="sol" /> {hora(new Date(d.nasce))} <Icone nome="lua" /> {hora(new Date(d.poe))}</small>}
                 </button>
               );
             })}

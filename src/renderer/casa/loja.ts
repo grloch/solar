@@ -19,6 +19,8 @@ export interface Dia {
   min: number;
   chuva: number;
   vento: number;
+  nasce?: string | null; // o nascer e o pôr do sol do dia (ISO), calculados no main
+  poe?: string | null;
 }
 export interface Previsao {
   condicao: string;

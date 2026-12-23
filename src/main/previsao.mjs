@@ -37,6 +37,27 @@ async function json(url) {
   return r.json();
 }
 
+// O nascer e o pôr do sol de um dia (AAAA-MM-DD) num lugar, pela equação do nascer do sol (a mesma conta dos almanaques,
+// com erro de um ou dois minutos): sem serviço de fora, vale para qualquer dia. Devolve os instantes (ISO) ou null nos
+// dias sem nascer ou sem pôr (perto dos polos).
+export function solDoDia(latitude, longitude, data) {
+  const [a, m, d] = String(data).split('-').map(Number);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !a || !m || !d) return { nasce: null, poe: null };
+  const rad = Math.PI / 180;
+  const n = Date.UTC(a, m - 1, d) / 864e5 - 10957; // dias desde 2000-01-01
+  const jMedio = n - longitude / 360; // o meio-dia solar médio, em dias desde J2000 (meio-dia de 2000-01-01)
+  const M = (357.5291 + 0.98560028 * jMedio) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const transito = jMedio + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad));
+  const cosH = (Math.sin(-0.833 * rad) - Math.sin(latitude * rad) * Math.sin(dec)) / (Math.cos(latitude * rad) * Math.cos(dec));
+  if (cosH < -1 || cosH > 1) return { nasce: null, poe: null };
+  const H = Math.acos(cosH) / rad / 360;
+  const iso = (j) => new Date(Date.UTC(2000, 0, 1, 12) + j * 864e5).toISOString();
+  return { nasce: iso(transito - H), poe: iso(transito + H) };
+}
+
 // Junta a previsão normal (prev.daily) e a de longo prazo (longo.daily, com os membros) em até 30 dias.
 export function juntar(prev, longo) {
   const dias = [];

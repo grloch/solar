@@ -55,6 +55,8 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -94,7 +96,11 @@ public class Principal extends Activity {
     SharedPreferences preferencias;
     FrameLayout raiz;
     WebView web;
-    TextView cortina; // "Procurando o Solar da casa" enquanto a página não abre
+    // Sem conexão com o Solar (fora de casa, ou ele fechado): a tela do app por cima, com o dia guardado (meu celular)
+    // e os botões de tentar de novo e trocar de casa sempre à vista.
+    ScrollView cortina;
+    LinearLayout foraConteudo;
+    boolean foraPelaPagina; // a página avisou que perdeu o Solar (a conexão caiu com ela aberta)
     ImageView botao;
     // A página tem o menu do app dentro do dela (o menu do Solar): o botão do canto some. Volta sozinho quando a
     // página não tem menu (entrar, Solar fora do ar, página que não abriu), para nunca faltar "Trocar de casa".
@@ -345,6 +351,8 @@ public class Principal extends Activity {
         }
         botao = null;
         cortina = null;
+        foraConteudo = null;
+        foraPelaPagina = false;
         raiz.removeAllViews();
         ScrollView rolar = new ScrollView(this);
         rolar.setFillViewport(true);
@@ -732,11 +740,19 @@ public class Principal extends Activity {
         });
         raiz.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        cortina = texto(T.t("Procurando o Solar da casa...\n\nO painel só funciona com o Solar aberto no computador da casa e com este aparelho no Wi-Fi de casa."), 16, TEXTO);
-        cortina.setGravity(Gravity.CENTER);
+        cortina = new ScrollView(this);
+        cortina.setFillViewport(true);
         cortina.setBackgroundColor(FUNDO);
-        cortina.setPadding(dp(32), dp(32), dp(32), dp(32));
         cortina.setVisibility(View.GONE);
+        FrameLayout caixa = new FrameLayout(this);
+        foraConteudo = new LinearLayout(this);
+        foraConteudo.setOrientation(LinearLayout.VERTICAL);
+        foraConteudo.setGravity(Gravity.CENTER_HORIZONTAL);
+        foraConteudo.setPadding(dp(28), dp(36), dp(28), dp(28));
+        FrameLayout.LayoutParams meio = new FrameLayout.LayoutParams(Math.min(dp(460), getResources().getDisplayMetrics().widthPixels), ViewGroup.LayoutParams.WRAP_CONTENT);
+        meio.gravity = Gravity.CENTER_HORIZONTAL;
+        caixa.addView(foraConteudo, meio);
+        cortina.addView(caixa, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         raiz.addView(cortina, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         botao = new ImageView(this);
@@ -763,8 +779,99 @@ public class Principal extends Activity {
         web.loadUrl(endereco);
     }
 
+    static String diaDe(int somar) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_MONTH, somar);
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(c.getTime());
+    }
+
+    // Um bloco do dia guardado: o título (Hoje, Amanhã) e as linhas do resumo.
+    void blocoDoDia(String titulo, String linhas) {
+        if (linhas == null || linhas.trim().isEmpty()) return;
+        LinearLayout bloco = new LinearLayout(this);
+        bloco.setOrientation(LinearLayout.VERTICAL);
+        bloco.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable forma = new GradientDrawable();
+        forma.setCornerRadius(dp(12));
+        forma.setColor(PAINEL);
+        bloco.setBackground(forma);
+        TextView t = texto(titulo, 15, SOL);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        bloco.addView(t);
+        TextView l = texto(linhas.trim(), 14, TEXTO);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.topMargin = dp(6);
+        bloco.addView(l, p);
+        foraConteudo.addView(bloco, emCima(12));
+    }
+
+    // Monta a tela de "sem conexão": o que houve, o dia guardado da última vez em casa (só no celular pessoal, e só o
+    // desta casa) e os botões.
+    void preencherFora() {
+        if (foraConteudo == null) return;
+        foraConteudo.removeAllViews();
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.icone);
+        foraConteudo.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        TextView titulo = texto(T.t("Sem conexão com o Solar da casa"), 20, TEXTO);
+        titulo.setTypeface(Typeface.DEFAULT_BOLD);
+        titulo.setGravity(Gravity.CENTER);
+        foraConteudo.addView(titulo, emCima(14));
+        TextView ajuda = texto(T.t("O Solar só responde no Wi-Fi de casa e com ele aberto no computador. O app tenta de novo sozinho."), 14, APAGADO);
+        ajuda.setGravity(Gravity.CENTER);
+        foraConteudo.addView(ajuda, emCima(6));
+
+        String json = preferencias.getString("meuDia", null);
+        if (json != null && !ehPainel() && endereco != null && endereco.equals(preferencias.getString("meuDiaDe", null))) {
+            try {
+                JSONObject d = new JSONObject(json);
+                String dia = d.optString("dia");
+                boolean deHoje = dia.equals(diaDe(0));
+                boolean deOntem = dia.equals(diaDe(-1));
+                if (deHoje || deOntem) {
+                    TextView seu = texto(T.t("O seu dia, guardado da última vez em casa:"), 14, TEXTO);
+                    foraConteudo.addView(seu, emCima(22));
+                    if (deHoje) {
+                        blocoDoDia(T.t("Hoje"), d.optString("hoje"));
+                        blocoDoDia(T.t("Amanhã"), d.optString("amanha"));
+                    } else {
+                        blocoDoDia(T.t("Hoje"), d.optString("amanha"));
+                    }
+                    long em = preferencias.getLong("meuDiaEm", 0);
+                    String hora = new SimpleDateFormat("HH:mm", Locale.US).format(new java.util.Date(em));
+                    TextView quando = texto(deHoje ? T.t("Guardado às {hora}.", "hora", hora) : T.t("Guardado ontem às {hora}.", "hora", hora), 12, APAGADO);
+                    foraConteudo.addView(quando, emCima(8));
+                }
+            } catch (Exception e) {
+                // o dia guardado veio estranho: fica só a explicação e os botões
+            }
+        }
+
+        Button tentar = botaoDe(T.t("Tentar de novo"), true);
+        foraConteudo.addView(tentar, emCima(24));
+        tentar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                foraPelaPagina = false;
+                if (web != null) web.loadUrl(endereco);
+            }
+        });
+        Button trocar = botaoDe(T.t("Trocar de casa"), false);
+        foraConteudo.addView(trocar, emCima(10));
+        trocar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mostrarConexao(null);
+            }
+        });
+    }
+
     void mostrarCortina(boolean sim) {
-        if (cortina != null) cortina.setVisibility(sim ? View.VISIBLE : View.GONE);
+        if (cortina != null) {
+            boolean ver = sim || foraPelaPagina;
+            if (ver && cortina.getVisibility() != View.VISIBLE) preencherFora();
+            cortina.setVisibility(ver ? View.VISIBLE : View.GONE);
+        }
         mostrarBotao();
     }
 
@@ -1086,6 +1193,19 @@ public class Principal extends Activity {
             return ehPainel() ? PAINEL_DA_CASA : MEU_CELULAR;
         }
 
+        // A página perdeu o Solar (true) ou achou de novo (false): a tela de "sem conexão" do app aparece por cima.
+        @JavascriptInterface
+        public void foraDeCasa(final boolean sim) {
+            runOnUiThread(new ForaDaPagina(sim));
+        }
+
+        // O dia de quem está dentro (JSON: dia, hoje, amanha), guardado para ver sem conexão.
+        @JavascriptInterface
+        public void guardarDia(String json) {
+            if (json == null || json.length() > 20000) return;
+            preferencias.edit().putString("meuDia", json).putString("meuDiaDe", endereco).putLong("meuDiaEm", System.currentTimeMillis()).apply();
+        }
+
         // O menu do app dentro do menu da página (true quando o menu dela aparece, false quando some).
         @JavascriptInterface
         public void menuNaPagina(final boolean sim) {
@@ -1138,6 +1258,16 @@ public class Principal extends Activity {
         @JavascriptInterface
         public boolean bateria() {
             return bateriaLivre();
+        }
+    }
+
+    class ForaDaPagina implements Runnable {
+        final boolean sim;
+        ForaDaPagina(boolean sim) { this.sim = sim; }
+        @Override
+        public void run() {
+            foraPelaPagina = sim;
+            mostrarCortina(falhou);
         }
     }
 

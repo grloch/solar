@@ -26,7 +26,7 @@ inicial do Solar, agora genérico, opcional e sem nada da casa de origem.
    Nada quebra por falta de integração.
 4. **Cada um com o seu.** Moradores com perfil (Administrador, Morador, Criança, Visita) e permissões
    por aparelho, cômodo e tipo. Segredos pessoais (e-mail, agenda, bot próprio) só o dono vê.
-5. **A casa existe com o Solar aberto.** Abrir liga os contêineres; sair para tudo. Sem serviços
+5. **A casa existe com o Solar aberto.** Abrir liga os contêineres; sair (pelo ícone perto do relógio) para tudo, e fechar a janela só a esconde. Sem serviços
    escondidos rodando no computador.
 6. **Sem chave de licença** (desde 2026-12-22): qualquer um instala e usa; nada é cortado.
 
@@ -179,7 +179,7 @@ O que existe no mordomo e onde isso está no Solar. Ao trazer uma peça, seguir 
 | Agente no Windows (CPU, mídia, Bluetooth) | A fazer | Avaliar o que é útil para outras casas |
 | Agenda (.ics de cada morador, na Casa e na página Agenda) | Feito | `src/main/agenda.mjs`; o link nunca sai do processo principal |
 | Tempo (gráfico de 24 h, próximos dias e 30 dias pelo Open-Meteo, na Casa e na página Tempo) | Feito | `src/main/previsao.mjs` e `central.tempo()`; sem chave, coordenadas da central arredondadas |
-| Extras (séries, cinema, eventos, Duolingo, Todoist) | Séries, cinema (sessões do Ingresso.com) e Todoist feitos (2026-12-21); eventos e Duolingo a fazer | Por morador, com os segredos dele (link pessoal) |
+| Extras (séries, cinema, eventos, Duolingo, Todoist) | Séries, cinema (sessões do Ingresso.com) e Todoist feitos (2026-12-21); eventos e o lembrete do Duolingo (2026-12-23) também | Por morador, com os segredos dele (link pessoal) |
 
 ## Aprendizados herdados
 

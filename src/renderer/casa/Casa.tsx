@@ -8,6 +8,7 @@ import { useCasa, type Previsao } from './loja';
 import { inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
 import { AvisosDaAgenda, BotaoAjuste, ListaAgenda, useJanelasDaAgenda } from '../agenda/Lista';
 import { t, LOCAL } from '../idioma';
+import { abrirEmail, type Emails } from '../hoje/PaginaHoje';
 
 const horaMinuto = (d: Date) => d.toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit' });
 
@@ -90,6 +91,35 @@ function Impressoes({ irImpressora }: { irImpressora: (vigia: string) => void })
   );
 }
 
+// Os e-mails não lidos de quem usa (o Gmail ligado em Meu perfil), o que está na caixa de entrada: uma linha só, quando
+// há algum, com quem mandou o mais novo. Clicar abre esse e-mail no Gmail. O painel da casa não vê (o e-mail é pessoal).
+const EMAILS_MS = 2 * 60e3;
+function EmailsDaCasa() {
+  const [r, setR] = useState<Emails | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => void (!document.hidden && chamar<Emails>('gmail:ler').then((x) => vivo && setR(x), () => {}));
+    ler();
+    const relogio = setInterval(ler, EMAILS_MS);
+    return () => {
+      vivo = false;
+      clearInterval(relogio);
+    };
+  }, []);
+  if (!r?.ok || r.semConta || r.rede) return null;
+  const n = r.naoLidos || 0;
+  if (!n) return null;
+  const novo = r.emails?.[0];
+  const total = r.mais ? `${n}+` : n;
+  return (
+    <button className="casa-email" onClick={() => abrirEmail(r.email, novo?.id || '')} title={t('Abrir no Gmail')}>
+      <Icone nome="email" />
+      <span>{n === 1 ? t('1 e-mail não lido') : t('{n} e-mails não lidos', { n: total })}</span>
+      {novo && <small>{novo.de}</small>}
+    </button>
+  );
+}
+
 function Agora({ irImpressora }: { irImpressora: (vigia: string) => void }) {
   const casa = useCasa();
   const atencao = useAtencao();
@@ -98,6 +128,7 @@ function Agora({ irImpressora }: { irImpressora: (vigia: string) => void }) {
       <h3>{t('Agora na casa')}</h3>
       <div className="quem">{casa.moradores.map((m) => <span key={m.id} className={m.emCasa ? 'em-casa' : ''}>{m.nome} · {m.emCasa ? t('em casa') : t('fora')}</span>)}</div>
       <Impressoes irImpressora={irImpressora} />
+      <EmailsDaCasa />
       {atencao.length ? (
         <ul>
           {atencao.map((a) => <li key={a.id} className="atencao"><Icone nome={a.icone} /><span>{a.texto}</span><small>{a.detalhe}</small></li>)}

@@ -32,7 +32,7 @@ export function emCasaDe(m, pessoas) {
 export function quemVe(item, sessao, moradores, pessoas) {
   if (!sessao) return false;
   const dest = destinatarios(item.para, moradores);
-  if (sessao.painelId) return dest.some((m) => emCasaDe(m, pessoas) !== false);
+  if (sessao.painelId) return !item.privado && dest.some((m) => emCasaDe(m, pessoas) !== false); // o privado (o resumo do dia) é só do celular dele
   return dest.some((m) => m.id === sessao.moradorId);
 }
 
@@ -40,6 +40,7 @@ const limpo = (item, n) => String(item ?? '').replace(/\s+$/g, '').slice(0, n);
 const minutosDe = (v, padrao, max) => Math.min(max, Math.max(1, Number(v) || padrao));
 
 // O quadro do que está aberto. Cada item: { chave, id, tipo ('aviso' ou 'pergunta'), titulo, texto, opcoes, para, em, ate }.
+// privado: só o celular do morador vê, e não o painel da casa (o Solar põe no resumo do dia; a central não manda).
 export function criarQuadro({ agora = () => Date.now() } = {}) {
   const itens = new Map();
   let seq = 0;
@@ -53,7 +54,7 @@ export function criarQuadro({ agora = () => Date.now() } = {}) {
       // modelo e valores: o mesmo texto para cada tela traduzir (as rotinas da casa).
       const modelo = limpo(d.modelo, 1000);
       const valores = modelo && d.valores && typeof d.valores === 'object' && !Array.isArray(d.valores) ? Object.fromEntries(Object.entries(d.valores).slice(0, 10).map(([k, v]) => [limpo(k, 20), limpo(v, 200)])) : undefined;
-      const i = { chave: `aviso:${id}`, id, tipo: 'aviso', titulo: limpo(d.titulo, 120), texto: limpo(d.texto, 1000), ...(modelo && { modelo, valores }), opcoes: [], para: d.para ?? 'admins', em: agora(), ate: agora() + minutosDe(d.minutos, 30, 720) * 60e3 };
+      const i = { chave: `aviso:${id}`, id, tipo: 'aviso', titulo: limpo(d.titulo, 120), texto: limpo(d.texto, 1000), ...(modelo && { modelo, valores }), opcoes: [], para: d.para ?? 'admins', ...(d.privado === true && { privado: true }), em: agora(), ate: agora() + minutosDe(d.minutos, 30, 720) * 60e3 };
       if (!i.texto) return null;
       itens.set(i.chave, i);
       return i;

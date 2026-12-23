@@ -15,7 +15,7 @@ const CRIAR = 'https://developer.spotify.com/dashboard/create';
 const PASSOS = [t('Antes de começar'), t('Entrar no site'), t('Criar o app'), t('Copiar o código'), t('Autorizar')];
 const ehId = (texto: string) => /^[0-9a-f]{32}$/i.test(texto.trim());
 
-function Copiar({ rotulo, valor, dica }: { rotulo: string; valor: string; dica?: string }) {
+export function Copiar({ rotulo, valor, dica }: { rotulo: string; valor: string; dica?: string }) {
   const [copiou, setCopiou] = useState(false);
   const copiar = async () => {
     await navigator.clipboard.writeText(valor).catch(() => {});

@@ -12,6 +12,7 @@ interface CampoMorador {
   segredo?: boolean;
   uso_unico?: boolean;
   multilinha?: boolean;
+  hora?: boolean; // HH:MM
   vinculo?: boolean; // não se digita (o Telegram liga pelo link)
   opcoes?: { valor: string; rotulo: string; descricao: string }[];
 }
@@ -66,7 +67,7 @@ function Campo({ c, cartao, mudar, ligar }: { c: CampoMorador; cartao: Cartao; m
   if (c.opcoes) campo = <><select {...comuns}>{c.opcoes.map((o) => <option key={o.valor} value={o.valor} title={o.descricao}>{o.rotulo}</option>)}</select><small className="perfil-desc">{c.opcoes.find((o) => o.valor === valor)?.descricao}</small></>;
   else if (c.chave === 'usuario_ha' && m.temLogin) campo = <input {...comuns} disabled title={t('Login já criado no Home Assistant')} />;
   else if (c.multilinha) campo = <textarea {...comuns} rows={2} spellCheck={false} placeholder={dica} />;
-  else campo = <input {...comuns} type={c.segredo ? 'password' : 'text'} placeholder={dica} autoComplete="off" spellCheck={false} />;
+  else campo = <input {...comuns} type={c.segredo ? 'password' : c.hora ? 'time' : 'text'} placeholder={dica} autoComplete="off" spellCheck={false} />;
   return <label className={c.multilinha ? 'largo' : ''}>{c.rotulo}{campo}{c.ajuda && <small>{c.ajuda}</small>}</label>;
 }
 

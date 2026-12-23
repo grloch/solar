@@ -143,6 +143,10 @@
   "en": "(looking up the name...)",
   "es": "(buscando el nombre...)"
  },
+ "(sem assunto)": {
+  "en": "(no subject)",
+  "es": "(sin asunto)"
+ },
  "(sem título)": {
   "en": "(untitled)",
   "es": "(sin título)"
@@ -230,6 +234,18 @@
  "{n} celulares entraram.": {
   "en": "{n} phones signed in.",
   "es": "{n} celulares entraron."
+ },
+ "{n} e-mails não lidos": {
+  "en": "{n} unread emails",
+  "es": "{n} correos sin leer"
+ },
+ "{n} não lidos": {
+  "en": "{n} unread",
+  "es": "{n} sin leer"
+ },
+ "{n}° agora": {
+  "en": "{n}° now",
+  "es": "{n}° ahora"
  },
  "{nome} (até {prazo})": {
   "en": "{nome} (until {prazo})",
@@ -411,9 +427,29 @@
   "en": "© Esri, HERE, Garmin, OpenStreetMap",
   "es": "© Esri, HERE, Garmin, OpenStreetMap"
  },
+ "<b>Concluir</b> (Finish): marque a caixa que concorda com a política de dados do Google, clique em <b>Continuar</b> e depois em <b>Criar</b> (Create).": {
+  "en": "<b>Finish</b>: check the box agreeing to Google's data policy, click <b>Continue</b> and then <b>Create</b>.",
+  "es": "<b>Finalizar</b> (Finish): marca la casilla que acepta la política de datos de Google, haz clic en <b>Continuar</b> y después en <b>Crear</b> (Create)."
+ },
+ "<b>Informações de contato</b> (Contact information): digite o seu e-mail e clique em <b>Próxima</b>.": {
+  "en": "<b>Contact information</b>: type your email and click <b>Next</b>.",
+  "es": "<b>Información de contacto</b> (Contact information): escribe tu correo y haz clic en <b>Siguiente</b>."
+ },
+ "<b>Informações do app</b>: em <b>Nome do app</b> (App name), cole o nome abaixo. Em <b>E-mail para suporte do usuário</b> (User support email), escolha o seu e-mail na lista. Clique em <b>Próxima</b> (Next).": {
+  "en": "<b>App information</b>: in <b>App name</b>, paste the name below. In <b>User support email</b>, choose your email from the list. Click <b>Next</b>.",
+  "es": "<b>Información de la app</b>: en <b>Nombre de la app</b> (App name), pega el nombre de abajo. En <b>Correo de asistencia del usuario</b> (User support email), elige tu correo en la lista. Haz clic en <b>Siguiente</b> (Next)."
+ },
+ "<b>Público</b> (Audience): marque <b>Externo</b> (External) e clique em <b>Próxima</b>.": {
+  "en": "<b>Audience</b>: choose <b>External</b> and click <b>Next</b>.",
+  "es": "<b>Público</b> (Audience): marca <b>Externo</b> (External) y haz clic en <b>Siguiente</b>."
+ },
  "<div><b>Procurando o Solar da casa</b><p>O painel só funciona com o Solar aberto no computador da casa e com este celular no Wi-Fi de casa.</p></div>": {
   "en": "<div><b>Looking for the house's Solar</b><p>The panel only works with Solar open on the house computer and with this phone on the home Wi-Fi.</p></div>",
   "es": "<div><b>Buscando el Solar de la casa</b><p>El panel solo funciona con Solar abierto en la computadora de la casa y con este celular en el Wi-Fi de casa.</p></div>"
+ },
+ "<i>Acesso bloqueado</i> ou <i>access_denied</i>: o app ainda está em teste. Volte ao passo <b>Publicar o app</b>.": {
+  "en": "<i>Access blocked</i> or <i>access_denied</i>: the app is still in testing. Go back to the <b>Publish the app</b> step.",
+  "es": "<i>Acceso bloqueado</i> o <i>access_denied</i>: la app todavía está en prueba. Vuelve al paso <b>Publicar la app</b>."
  },
  "<i>INVALID_CLIENT: Invalid client</i>: o Client ID está errado. Volte e copie de novo.": {
   "en": "<i>INVALID_CLIENT: Invalid client</i>: the Client ID is wrong. Go back and copy it again.",
@@ -422,6 +458,10 @@
  "<i>INVALID_CLIENT: Invalid redirect URI</i>: o endereço do Redirect URIs não ficou igual. Abra o app no site, Settings, Edit, e confira se ele está lá (e se clicou em Add e em Save).": {
   "en": "<i>INVALID_CLIENT: Invalid redirect URI</i>: the Redirect URIs address doesn't match. Open the app on the site, Settings, Edit, and check that it's there (and that you clicked Add and Save).",
   "es": "<i>INVALID_CLIENT: Invalid redirect URI</i>: la dirección de Redirect URIs no quedó igual. Abra la app en el sitio, Settings, Edit, y verifique que esté allí (y que hizo clic en Add y en Save)."
+ },
+ "<i>invalid_client</i> ou <i>The OAuth client was not found</i>: o ID ou a chave secreta não estão certos. Volte ao passo <b>Criar a chave</b> e copie de novo.": {
+  "en": "<i>invalid_client</i> or <i>The OAuth client was not found</i>: the ID or the secret is wrong. Go back to the <b>Create the key</b> step and copy again.",
+  "es": "<i>invalid_client</i> o <i>The OAuth client was not found</i>: el ID o el secreto no están bien. Vuelve al paso <b>Crear la clave</b> y copia de nuevo."
  },
  "1 ano": {
   "en": "1 year",
@@ -434,6 +474,14 @@
  "1 celular entrou.": {
   "en": "1 phone signed in.",
   "es": "1 celular entró."
+ },
+ "1 e-mail não lido": {
+  "en": "1 unread email",
+  "es": "1 correo sin leer"
+ },
+ "1 não lido": {
+  "en": "1 unread",
+  "es": "1 sin leer"
  },
  "1 temporada": {
   "en": "1 season",
@@ -478,6 +526,14 @@
  "a agenda respondeu {status}": {
   "en": "the calendar responded {status}",
   "es": "la agenda respondió {status}"
+ },
+ "A API do Gmail está desligada no seu projeto do Google. Volte ao passo Ligar a API do Gmail.": {
+  "en": "The Gmail API is off in your Google project. Go back to the Turn on the Gmail API step.",
+  "es": "La API de Gmail está desactivada en tu proyecto de Google. Vuelve al paso Activar la API de Gmail."
+ },
+ "A API está ativada": {
+  "en": "The API is enabled",
+  "es": "La API está habilitada"
  },
  "A assistente manda uma mensagem se o gato passar este tempo sem usar o banheiro.": {
   "en": "The assistant sends a message if the cat goes this long without using the litter box.",
@@ -707,6 +763,10 @@
   "en": "The hub answered something Solar doesn't know ({type}).",
   "es": "La central respondió algo que Solar no conoce ({type})."
  },
+ "A chave secreta começa com GOCSPX-. Confira o que foi copiado.": {
+  "en": "The client secret starts with GOCSPX-. Check what was copied.",
+  "es": "El secreto empieza con GOCSPX-. Revisa lo que se copió."
+ },
  "A conexão com a câmera caiu.": {
   "en": "The connection to the camera dropped.",
   "es": "La conexión con la cámara se cayó."
@@ -718,6 +778,10 @@
  "A conexão é pela rede local, sem conta da Bambu. Nos firmwares mais novos, a impressora pode recusar a conexão ou os comandos (pausar, parar, luz) se o <b>modo LAN</b> e o <b>modo de desenvolvedor</b> não estiverem ligados no visor. Se o roteador trocar o IP da impressora, conecte de novo com o IP novo (vale reservar um IP para ela no roteador).": {
   "en": "The connection is through the local network, with no Bambu account. On newer firmwares, the printer may refuse the connection or the commands (pause, stop, light) if <b>LAN mode</b> and <b>developer mode</b> aren't turned on on the screen. If the router changes the printer's IP, connect again with the new IP (it's worth reserving an IP for it on the router).",
   "es": "La conexión es por la red local, sin cuenta de Bambu. En los firmwares más nuevos, la impresora puede rechazar la conexión o los comandos (pausar, detener, luz) si el <b>modo LAN</b> y el <b>modo desarrollador</b> no están activados en la pantalla. Si el router cambia la IP de la impresora, conecte de nuevo con la IP nueva (conviene reservarle una IP en el router)."
+ },
+ "A conta é de uma empresa ou escola que não deixa ligar programas de fora. Use uma conta pessoal do Gmail.": {
+  "en": "The account belongs to a company or school that does not allow outside programs. Use a personal Gmail account.",
+  "es": "La cuenta es de una empresa o escuela que no deja conectar programas externos. Usa una cuenta personal de Gmail."
  },
  "a conta foi conectada de novo": {
   "en": "the account was connected again",
@@ -822,6 +886,10 @@
  "A ordem dos blocos do menu (☰) no celular: arraste cada um até o lugar, ou use as setas. Configurações fica sempre no fim. Uma página que você não vê some de lá sozinha.": {
   "en": "The order of the menu blocks (☰) on the phone: drag each one into place, or use the arrows. Settings always stays at the end. A page you can't see disappears from there by itself.",
   "es": "El orden de los bloques del menú (☰) en el celular: arrastre cada uno hasta su lugar, o use las flechas. Configuración queda siempre al final. Una página que usted no ve desaparece de allí sola."
+ },
+ "A página diz que o Gmail foi ligado e que pode fechar. O Solar termina sozinho.": {
+  "en": "The page says Gmail was connected and that you can close it. Solar finishes by itself.",
+  "es": "La página dice que Gmail fue conectado y que puedes cerrarla. Solar termina solo."
  },
  "A partir de": {
   "en": "From",
@@ -943,6 +1011,10 @@
   "en": "open",
   "es": "abrir"
  },
+ "Abre uma janela com dois códigos. Copie cada um (o botão de copiar fica ao lado dele) e cole aqui embaixo, no campo certo.": {
+  "en": "A window opens with two codes. Copy each one (the copy button is next to it) and paste it below, in the right field.",
+  "es": "Se abre una ventana con dos códigos. Copia cada uno (el botón de copiar está al lado) y pégalo aquí abajo, en el campo correcto."
+ },
  "Abri a instalação do WSL (aceite o pedido de administrador). Ao terminar, reinicie o computador, abra o Ubuntu uma vez para criar o usuário e volte aqui.": {
   "en": "I opened the WSL installation (accept the administrator prompt). When it's done, restart the computer, open Ubuntu once to create the user and come back here.",
   "es": "Abrí la instalación de WSL (acepte el pedido de administrador). Al terminar, reinicie la computadora, abra Ubuntu una vez para crear el usuario y vuelva aquí."
@@ -991,9 +1063,21 @@
   "en": "Open the house in the browser",
   "es": "Abrir la casa en el navegador"
  },
+ "Abrir a lista de clientes": {
+  "en": "Open the client list",
+  "es": "Abrir la lista de clientes"
+ },
+ "Abrir a página": {
+  "en": "Open the page",
+  "es": "Abrir la página"
+ },
  "Abrir Meu perfil": {
   "en": "Open My profile",
   "es": "Abrir Mi perfil"
+ },
+ "Abrir no Gmail": {
+  "en": "Open in Gmail",
+  "es": "Abrir en Gmail"
  },
  "Abrir no navegador": {
   "en": "Open in the browser",
@@ -1267,6 +1351,10 @@
   "en": "Now, until {hm}",
   "es": "Ahora, hasta las {hm}"
  },
+ "Agora, liga a parte do Google que deixa ler o Gmail (a \"API do Gmail\").": {
+  "en": "Now, turn on the part of Google that lets programs read Gmail (the \"Gmail API\").",
+  "es": "Ahora, activa la parte de Google que deja leer Gmail (la \"API de Gmail\")."
+ },
  "Agora: {titulo}, até {hm}": {
   "en": "Now: {titulo}, until {hm}",
   "es": "Ahora: {titulo}, hasta las {hm}"
@@ -1503,6 +1591,10 @@
   "en": "went dark",
   "es": "se apagó"
  },
+ "Aparece <b>O Google não verificou este app</b> (Google hasn't verified this app). É o aviso de que falamos: o app é seu. Clique em <b>Avançado</b> (Advanced), no canto de baixo, e depois em <b>Acessar Solar (não seguro)</b> (Go to Solar (unsafe)).": {
+  "en": "<b>Google hasn't verified this app</b> shows up. That is the warning we mentioned: the app is yours. Click <b>Advanced</b>, at the bottom, and then <b>Go to Solar (unsafe)</b>.",
+  "es": "Aparece <b>Google no verificó esta app</b> (Google hasn't verified this app). Es el aviso del que hablamos: la app es tuya. Haz clic en <b>Configuración avanzada</b> (Advanced), abajo, y después en <b>Ir a Solar (no seguro)</b> (Go to Solar (unsafe))."
+ },
  "Aparece no Home Assistant e nas mensagens.": {
   "en": "Shows up in Home Assistant and in the messages.",
   "es": "Aparece en Home Assistant y en los mensajes."
@@ -1547,6 +1639,10 @@
   "en": "Apple TV",
   "es": "Apple TV"
  },
+ "Apresentar o app": {
+  "en": "Describe the app",
+  "es": "Presentar la app"
+ },
  "Areia": {
   "en": "Litter",
   "es": "Arena"
@@ -1587,6 +1683,10 @@
   "en": "The shows show up on the Solar that runs the house.",
   "es": "Las series aparecen en el Solar que cuida la casa."
  },
+ "As séries que você acompanha e os filmes em cartaz, na página Lazer.": {
+  "en": "The shows you follow and the movies in theaters, on the Leisure page.",
+  "es": "Las series que sigues y las películas en cartelera, en la página Ocio."
+ },
  "As sessões de cinema são do Ingresso.com, só no Brasil.": {
   "en": "Cinema showtimes come from Ingresso.com, only in Brazil.",
   "es": "Las funciones de cine son de Ingresso.com, solo en Brasil."
@@ -1594,6 +1694,10 @@
  "As tarefas aparecem no Solar que cuida da casa.": {
   "en": "Tasks show up on the Solar that runs the house.",
   "es": "Las tareas aparecen en el Solar que cuida la casa."
+ },
+ "As tarefas do Todoist aparecem na página Hoje e no resumo do dia, e os lembretes chegam pelo Telegram.": {
+  "en": "Todoist tasks show up on the Today page and in the daily summary, and the reminders arrive on Telegram.",
+  "es": "Las tareas de Todoist aparecen en la página Hoy y en el resumen del día, y los recordatorios llegan por Telegram."
  },
  "As últimas mudanças desta rotina não foram salvas. Sair mesmo assim?": {
   "en": "The latest changes to this routine weren't saved. Leave anyway?",
@@ -1738,6 +1842,10 @@
  "Aviso da casa": {
   "en": "House notice",
   "es": "Aviso de la casa"
+ },
+ "Avisos": {
+  "en": "Notices",
+  "es": "Avisos"
  },
  "Avisos com o app fechado: desligados": {
   "en": "Notices with the app closed: off",
@@ -2107,6 +2215,10 @@
   "en": "Category",
   "es": "Categoría"
  },
+ "Celular e computador": {
+  "en": "Phone and computer",
+  "es": "Celular y computadora"
+ },
  "cena": {
   "en": "scene",
   "es": "escena"
@@ -2138,6 +2250,10 @@
  "Céu limpo": {
   "en": "Clear sky",
   "es": "Cielo despejado"
+ },
+ "Chave secreta do cliente (Client secret)": {
+  "en": "Client secret",
+  "es": "Secreto del cliente (Client secret)"
  },
  "Chaves": {
   "en": "Keys",
@@ -2239,6 +2355,26 @@
   "en": "Climate",
   "es": "Climatización"
  },
+ "Clique em <b>Abrir a página</b> e depois em <b>Vamos começar</b> (Get started).": {
+  "en": "Click <b>Open the page</b> and then <b>Get started</b>.",
+  "es": "Haz clic en <b>Abrir la página</b> y después en <b>Comenzar</b> (Get started)."
+ },
+ "Clique em <b>Abrir a página</b>, aqui embaixo. Se o Google pedir, entre com a sua conta do Gmail.": {
+  "en": "Click <b>Open the page</b>, below. If Google asks, sign in with your Gmail account.",
+  "es": "Haz clic en <b>Abrir la página</b>, aquí abajo. Si Google lo pide, entra con tu cuenta de Gmail."
+ },
+ "Clique em <b>Abrir a página</b>. Ela mostra <b>Criar ID do cliente OAuth</b> (Create OAuth client ID).": {
+  "en": "Click <b>Open the page</b>. It shows <b>Create OAuth client ID</b>.",
+  "es": "Haz clic en <b>Abrir la página</b>. Muestra <b>Crear ID de cliente de OAuth</b> (Create OAuth client ID)."
+ },
+ "Clique em <b>Abrir a página</b>. Ela mostra <b>Gmail API</b>.": {
+  "en": "Click <b>Open the page</b>. It shows <b>Gmail API</b>.",
+  "es": "Haz clic en <b>Abrir la página</b>. Muestra <b>Gmail API</b>."
+ },
+ "Clique em <b>Abrir a página</b>. Ela mostra <b>Público</b> (Audience), com <b>Status da publicação: Em teste</b> (Testing).": {
+  "en": "Click <b>Open the page</b>. It shows <b>Audience</b>, with <b>Publishing status: Testing</b>.",
+  "es": "Haz clic en <b>Abrir la página</b>. Muestra <b>Público</b> (Audience), con <b>Estado de publicación: En prueba</b> (Testing)."
+ },
  "Clique em <b>Abrir o site do Spotify</b>, aqui embaixo. Ele abre no navegador.": {
   "en": "Click <b>Open the Spotify site</b>, below. It opens in the browser.",
   "es": "Haga clic en <b>Abrir el sitio de Spotify</b>, aquí abajo. Se abre en el navegador."
@@ -2247,9 +2383,21 @@
   "en": "Click <b>Create app</b> on the site (or <b>Open the form</b>, here) and fill in each field. Use the Copy buttons and paste there (Ctrl+V):",
   "es": "Haga clic en <b>Create app</b> en el sitio (o en <b>Abrir el formulario</b>, aquí) y complete cada campo. Use los botones Copiar y pegue allí (Ctrl+V):"
  },
+ "Clique em <b>Criar</b> (Create) e espere uns segundos, até o sininho, no alto, avisar que o projeto foi criado.": {
+  "en": "Click <b>Create</b> and wait a few seconds, until the bell at the top says the project was created.",
+  "es": "Haz clic en <b>Crear</b> (Create) y espera unos segundos, hasta que la campanita, arriba, avise que el proyecto fue creado."
+ },
+ "Clique em <b>Publicar app</b> (Publish app) e, na janela que abre, em <b>Confirmar</b> (Confirm).": {
+  "en": "Click <b>Publish app</b> and, in the window that opens, <b>Confirm</b>.",
+  "es": "Haz clic en <b>Publicar app</b> (Publish app) y, en la ventana que se abre, en <b>Confirmar</b> (Confirm)."
+ },
  "Clique em <b>Save</b>. O site mostra a página do app novo.": {
   "en": "Click <b>Save</b>. The site shows the new app's page.",
   "es": "Haga clic en <b>Save</b>. El sitio muestra la página de la app nueva."
+ },
+ "Clique no botão azul <b>Ativar</b> (Enable) e espere a página trocar. Se o botão já disser <b>Gerenciar</b> (Manage), ela já está ligada.": {
+  "en": "Click the blue <b>Enable</b> button and wait for the page to change. If the button already says <b>Manage</b>, it is already on.",
+  "es": "Haz clic en el botón azul <b>Habilitar</b> (Enable) y espera que la página cambie. Si el botón ya dice <b>Administrar</b> (Manage), ya está activada."
  },
  "Clique num aparelho para ver os detalhes e quem tem acesso. A chave liga e desliga.": {
   "en": "Click a device to see details and who has access. The switch turns it on and off.",
@@ -2327,6 +2475,10 @@
   "en": "with an error",
   "es": "con error"
  },
+ "Com o Gmail ligado, os seus e-mails não lidos aparecem na página Hoje e no resumo do dia: quem mandou e o assunto.": {
+  "en": "With Gmail connected, your unread emails show up on the Today page and in the daily summary: who sent them and the subject.",
+  "es": "Con Gmail conectado, tus correos no leídos aparecen en la página Hoy y en el resumen del día: quién los envió y el asunto."
+ },
  "Com o Spotify ligado, o celular da casa mostra a música que você está ouvindo e deixa trocar de música, pausar e mudar o volume.": {
   "en": "With Spotify connected, the house phone shows the music you're listening to and lets you change songs, pause and change the volume.",
   "es": "Con Spotify conectado, el celular de la casa muestra la música que usted está escuchando y deja cambiar de canción, pausar y cambiar el volumen."
@@ -2346,6 +2498,10 @@
  "começa a tocar": {
   "en": "start playing",
   "es": "empezar a sonar"
+ },
+ "Começa com GOCSPX-": {
+  "en": "Starts with GOCSPX-",
+  "es": "Empieza con GOCSPX-"
  },
  "Começa quando quem está como fora sai. Os outros são conferidos nessa hora.": {
   "en": "Starts when whoever is marked as away leaves. The others are checked at that moment.",
@@ -2374,6 +2530,10 @@
  "Como a assistente se apresenta (no bot, no painel e na voz).": {
   "en": "How the assistant introduces itself (in the bot, the panel and the voice).",
   "es": "Cómo se presenta el asistente (en el bot, en el panel y en la voz)."
+ },
+ "Como a casa sabe que você chegou ou saiu: pelo celular na rede de casa (o MAC abaixo) ou pelo app do Solar no celular, com a presença ligada nele.": {
+  "en": "How the house knows you arrived or left: by your phone on the home network (the MAC below) or by the Solar app on your phone, with presence turned on in it.",
+  "es": "Cómo la casa sabe que llegaste o saliste: por el celular en la red de casa (la MAC de abajo) o por la app de Solar en el celular, con la presencia activada en ella."
  },
  "Como administrador, você vê e controla tudo na casa, e mexe no Solar (moradores, chaves, rotinas).": {
   "en": "As an administrator, you see and control everything in the house, and manage Solar (residents, keys, routines).",
@@ -2543,6 +2703,14 @@
   "en": "Set up access",
   "es": "Configurar acceso"
  },
+ "Confira no alto da página, ao lado do logo do Google Cloud, se está escrito <b>Solar</b>. Se não estiver, clique ali e escolha o projeto <b>Solar</b>.": {
+  "en": "Check at the top of the page, next to the Google Cloud logo, that it says <b>Solar</b>. If not, click there and choose the <b>Solar</b> project.",
+  "es": "Revisa arriba de la página, al lado del logo de Google Cloud, si dice <b>Solar</b>. Si no, haz clic allí y elige el proyecto <b>Solar</b>."
+ },
+ "Confira se no alto está o projeto <b>Solar</b>.": {
+  "en": "Check that the <b>Solar</b> project is at the top.",
+  "es": "Revisa si arriba está el proyecto <b>Solar</b>."
+ },
  "Confira se o Solar que cuida da casa está aberto e atualizado. Se souber o endereço do aparelho onde ela roda, digite aqui.": {
   "en": "Check that the Solar that runs the house is open and up to date. If you know the address of the device where it runs, type it here.",
   "es": "Compruebe que el Solar que cuida la casa esté abierto y actualizado. Si sabe la dirección del aparato donde funciona, escríbala aquí."
@@ -2566,6 +2734,10 @@
  "conta": {
   "en": "account",
   "es": "cuenta"
+ },
+ "Conta": {
+  "en": "Account",
+  "es": "Cuenta"
  },
  "Contar que estou em casa: desligado": {
   "en": "Tell that I'm home: off",
@@ -2619,6 +2791,10 @@
   "en": "Creating your access. It takes a few seconds.",
   "es": "Creando tu acceso. Tarda unos segundos."
  },
+ "Criar a chave": {
+  "en": "Create the key",
+  "es": "Crear la clave"
+ },
  "Criar conjunto": {
   "en": "Create set",
   "es": "Crear conjunto"
@@ -2627,6 +2803,10 @@
   "en": "Create the app",
   "es": "Crear la app"
  },
+ "Criar o projeto": {
+  "en": "Create the project",
+  "es": "Crear el proyecto"
+ },
  "Criar perfil": {
   "en": "Create profile",
   "es": "Crear perfil"
@@ -2634,6 +2814,10 @@
  "Crie um perfil e atribua a ele conjuntos de permissões. Cada morador tem um perfil, escolhido em Moradores.": {
   "en": "Create a profile and assign permission sets to it. Each resident has a profile, chosen in Residents.",
   "es": "Cree un perfil y asígnele conjuntos de permisos. Cada residente tiene un perfil, elegido en Residentes."
+ },
+ "Criei": {
+  "en": "Done",
+  "es": "Listo"
  },
  "Crunchyroll": {
   "en": "Crunchyroll",
@@ -3023,6 +3207,10 @@
   "en": "It's the middle of the night; the house is quiet.",
   "es": "Es de madrugada; la casa está tranquila."
  },
+ "e mais {n}": {
+  "en": "and {n} more",
+  "es": "y {n} más"
+ },
  "E mais um perfil ou morador": {
   "en": "And one more profile or resident",
   "es": "Y un perfil o residente más"
@@ -3031,9 +3219,17 @@
   "en": "It's the computer itself: no point seeing it from inside it.",
   "es": "Es la propia computadora: no tiene sentido verla desde adentro."
  },
+ "E-mail": {
+  "en": "Email",
+  "es": "Correo"
+ },
  "E-mail do app Smart Life (opcional)": {
   "en": "Smart Life app email (optional)",
   "es": "Correo de la app Smart Life (opcional)"
+ },
+ "E-mails": {
+  "en": "Emails",
+  "es": "Correos"
  },
  "Editar": {
   "en": "Edit",
@@ -3087,6 +3283,18 @@
   "en": "in {min} min",
   "es": "en {min} min"
  },
+ "Em <b>Nome do projeto</b> (Project name), apague o que estiver lá e cole o nome abaixo. Em <b>Local</b> (Location), deixe <b>Sem organização</b>.": {
+  "en": "In <b>Project name</b>, erase what is there and paste the name below. In <b>Location</b>, leave <b>No organization</b>.",
+  "es": "En <b>Nombre del proyecto</b> (Project name), borra lo que haya y pega el nombre de abajo. En <b>Ubicación</b> (Location), deja <b>Sin organización</b>."
+ },
+ "Em <b>Nome</b> (Name), pode deixar o que vier, ou escrever <b>Solar</b>. Clique em <b>Criar</b> (Create).": {
+  "en": "In <b>Name</b>, you can keep what is there, or type <b>Solar</b>. Click <b>Create</b>.",
+  "es": "En <b>Nombre</b> (Name), puedes dejar lo que venga, o escribir <b>Solar</b>. Haz clic en <b>Crear</b> (Create)."
+ },
+ "Em <b>Tipo de aplicativo</b> (Application type), escolha <b>App para computador</b> (Desktop app). Esse tipo é importante: os outros não funcionam com o Solar.": {
+  "en": "In <b>Application type</b>, choose <b>Desktop app</b>. This type matters: the others do not work with Solar.",
+  "es": "En <b>Tipo de aplicación</b> (Application type), elige <b>App de escritorio</b> (Desktop app). Ese tipo es importante: los otros no funcionan con Solar."
+ },
  "Em <i>Which API/SDKs are you planning to use?</i>, marque <b>Web API</b>.": {
   "en": "Under <i>Which API/SDKs are you planning to use?</i>, check <b>Web API</b>.",
   "es": "En <i>Which API/SDKs are you planning to use?</i>, marque <b>Web API</b>."
@@ -3098,6 +3306,10 @@
  "Em branco, usa o nome da assistente da casa.": {
   "en": "Blank uses the house assistant's name.",
   "es": "En blanco, usa el nombre del asistente de la casa."
+ },
+ "Em cada passo, o botão do meio abre a página certa no navegador. Deixe o navegador e o Solar lado a lado, se puder.": {
+  "en": "In each step, the middle button opens the right page in the browser. Keep the browser and Solar side by side, if you can.",
+  "es": "En cada paso, el botón del medio abre la página correcta en el navegador. Deja el navegador y Solar uno al lado del otro, si puedes."
  },
  "Em cartaz nos cinemas do Brasil ({length}).": {
   "en": "In theaters in Brazil ({length}).",
@@ -3250,6 +3462,10 @@
  "Escolha a hora em \"{onde}\".": {
   "en": "Choose the time in \"{onde}\".",
   "es": "Elija la hora en \"{onde}\"."
+ },
+ "Escolha a sua conta do Gmail (a mesma do projeto).": {
+  "en": "Choose your Gmail account (the same one as the project).",
+  "es": "Elige tu cuenta de Gmail (la misma del proyecto)."
  },
  "Escolha moradores ou perfis em \"Avisar\".": {
   "en": "Choose residents or profiles in \"Notify\".",
@@ -3435,6 +3651,10 @@
   "en": "Waiting for the app...",
   "es": "Esperando la app..."
  },
+ "Esperando o Google...": {
+  "en": "Waiting for Google...",
+  "es": "Esperando a Google..."
+ },
  "Esperando o Spotify...": {
   "en": "Waiting for Spotify...",
   "es": "Esperando a Spotify..."
@@ -3515,6 +3735,10 @@
   "en": "this integration can only be connected once, and it already is",
   "es": "esta integración solo se puede conectar una vez, y ya lo está"
  },
+ "Essa não parece a chave secreta: ela começa com GOCSPX-. Confira se copiou tudo.": {
+  "en": "That does not look like the client secret: it starts with GOCSPX-. Check that you copied all of it.",
+  "es": "Eso no parece el secreto: empieza con GOCSPX-. Revisa si copiaste todo."
+ },
  "Essa pergunta já foi respondida.": {
   "en": "That question has already been answered.",
   "es": "Esa pregunta ya fue respondida."
@@ -3567,6 +3791,10 @@
   "en": "That doesn't look like the Client ID: it has 32 letters and numbers, with no spaces. Check that you copied all of it.",
   "es": "Eso no parece el Client ID: tiene 32 letras y números, sin espacios. Verifique que copió todo."
  },
+ "Esse não parece o ID do cliente: ele é um número, um traço e um código, e termina em .apps.googleusercontent.com. Confira se copiou tudo.": {
+  "en": "That does not look like the client ID: it is a number, a dash and a code, ending in .apps.googleusercontent.com. Check that you copied all of it.",
+  "es": "Eso no parece el ID de cliente: es un número, un guion y un código, y termina en .apps.googleusercontent.com. Revisa si copiaste todo."
+ },
  "Esse painel já tinha saído.": {
   "en": "That panel had already left.",
   "es": "Ese panel ya había salido."
@@ -3602,6 +3830,10 @@
  "Está em casa": {
   "en": "Is home",
   "es": "Está en casa"
+ },
+ "Está em produção": {
+  "en": "It is in production",
+  "es": "Está en producción"
  },
  "Está fazendo cócegas.": {
   "en": "Someone is tickling it.",
@@ -3835,9 +4067,17 @@
   "en": "f:{chat}:{id}",
   "es": "f:{chat}:{id}"
  },
+ "Fala em <i>redirect_uri_mismatch</i>: a chave não é do tipo <b>App para computador</b>. Crie outra no passo <b>Criar a chave</b>, escolhendo esse tipo.": {
+  "en": "Says <i>redirect_uri_mismatch</i>: the key is not a <b>Desktop app</b> key. Create another in the <b>Create the key</b> step, choosing that type.",
+  "es": "Habla de <i>redirect_uri_mismatch</i>: la clave no es del tipo <b>App de escritorio</b>. Crea otra en el paso <b>Crear la clave</b>, eligiendo ese tipo."
+ },
  "Fala em usuário não registrado (<i>user not registered</i>): a conta com que você entrou não é a dona do app. No site, abra o app, <i>User Management</i>, e ponha o nome e o e-mail dessa conta.": {
   "en": "It mentions an unregistered user (<i>user not registered</i>): the account you signed in with isn't the app's owner. On the site, open the app, <i>User Management</i>, and add that account's name and email.",
   "es": "Habla de un usuario no registrado (<i>user not registered</i>): la cuenta con la que entró no es la dueña de la app. En el sitio, abra la app, <i>User Management</i>, y ponga el nombre y el correo de esa cuenta."
+ },
+ "Fala que a API do Gmail não foi usada ou está desativada: volte ao passo <b>Ligar a API do Gmail</b>.": {
+  "en": "Says the Gmail API has not been used or is disabled: go back to the <b>Turn on the Gmail API</b> step.",
+  "es": "Dice que la API de Gmail no se usó o está desactivada: vuelve al paso <b>Activar la API de Gmail</b>."
  },
  "Falando com a central...": {
   "en": "Talking to the hub...",
@@ -3883,6 +4123,10 @@
   "en": "Missing",
   "es": "Faltante"
  },
+ "Faltou marcar a caixa que deixa o Solar ler os e-mails. Tente de novo e marque a caixa.": {
+  "en": "The box that lets Solar read the emails was not checked. Try again and check the box.",
+  "es": "Faltó marcar la casilla que deja a Solar leer los correos. Intenta de nuevo y marca la casilla."
+ },
  "Fantasia": {
   "en": "Costume",
   "es": "Disfraz"
@@ -3919,13 +4163,33 @@
   "en": "Close",
   "es": "Cerrar"
  },
+ "Fechar a janela deixa o Solar perto do relógio": {
+  "en": "Closing the window keeps Solar next to the clock",
+  "es": "Cerrar la ventana deja Solar junto al reloj"
+ },
+ "Fechar a janela deixa o Solar perto do relógio.": {
+  "en": "Closing the window keeps Solar next to the clock.",
+  "es": "Cerrar la ventana deja Solar junto al reloj."
+ },
+ "Fechar a janela sai do Solar e desliga a casa.": {
+  "en": "Closing the window quits Solar and turns the house off.",
+  "es": "Cerrar la ventana sale de Solar y apaga la casa."
+ },
  "fechou": {
   "en": "closed",
   "es": "se cerró"
  },
+ "Fechou a janela antes de copiar? Abra a <b>lista de clientes</b>, clique no <b>Solar</b> e copie de lá; se a chave secreta não aparecer, clique em <b>Adicionar chave secreta</b> (Add secret).": {
+  "en": "Closed the window before copying? Open the <b>client list</b>, click <b>Solar</b> and copy from there; if the secret does not show, click <b>Add secret</b>.",
+  "es": "¿Cerraste la ventana antes de copiar? Abre la <b>lista de clientes</b>, haz clic en <b>Solar</b> y copia de allí; si el secreto no aparece, haz clic en <b>Agregar secreto</b> (Add secret)."
+ },
  "Feliz": {
   "en": "Happy",
   "es": "Feliz"
+ },
+ "Feriado: {nome}.": {
+  "en": "Holiday: {nome}.",
+  "es": "Feriado: {nome}."
  },
  "Feriados": {
   "en": "Holidays",
@@ -4051,9 +4315,13 @@
   "en": "Globoplay",
   "es": "Globoplay"
  },
- "Gmail": {
-  "en": "Gmail",
-  "es": "Gmail"
+ "Gmail desligado.": {
+  "en": "Gmail disconnected.",
+  "es": "Gmail desconectado."
+ },
+ "Gmail ligado ao Solar. Pode fechar esta página e voltar ao Solar.": {
+  "en": "Gmail connected to Solar. You can close this page and go back to Solar.",
+  "es": "Gmail conectado a Solar. Puedes cerrar esta página y volver a Solar."
  },
  "Gostei (carinho, alguém chegou, respondeu a pergunta).": {
   "en": "Liked it (a pat, someone arrived, the question was answered).",
@@ -4150,6 +4418,10 @@
  "Humores de fundo": {
   "en": "Background moods",
   "es": "Humores de fondo"
+ },
+ "ID do cliente (Client ID)": {
+  "en": "Client ID",
+  "es": "ID de cliente (Client ID)"
  },
  "Identificando o tipo de placa de construção": {
   "en": "Identifying build plate type",
@@ -4451,9 +4723,17 @@
   "en": "Turn on {nome}",
   "es": "Encender {nome}"
  },
+ "Ligar a API do Gmail": {
+  "en": "Turn on the Gmail API",
+  "es": "Activar la API de Gmail"
+ },
  "Ligar de novo": {
   "en": "Connect again",
   "es": "Conectar de nuevo"
+ },
+ "Ligar o meu Gmail": {
+  "en": "Connect my Gmail",
+  "es": "Conectar mi Gmail"
  },
  "Ligar o meu Spotify": {
   "en": "Connect my Spotify",
@@ -4751,6 +5031,10 @@
   "en": "My phone: like a regular app",
   "es": "Mi celular: como una app común"
  },
+ "Meu dia": {
+  "en": "My day",
+  "es": "Mi día"
+ },
  "Meu local": {
   "en": "My location",
   "es": "Mi ubicación"
@@ -4778,10 +5062,6 @@
  "Minhas agendas": {
   "en": "My calendars",
   "es": "Mis agendas"
- },
- "Minhas chaves": {
-  "en": "My keys",
-  "es": "Mis claves"
  },
  "minutos": {
   "en": "minutes",
@@ -4955,9 +5235,17 @@
   "en": "The first time, Android asks to allow installing from the browser (\"Install unknown apps\"): allow it only for the browser. Or open on the phone: {endereco}",
   "es": "La primera vez, Android pide permitir la instalación desde el navegador (\"Instalar apps desconocidas\"): permítalo solo para él. O abra en el celular: {endereco}"
  },
+ "Na primeira vez, o Google pergunta o país e pede para aceitar os termos: escolha <b>Brasil</b>, marque a caixa dos termos e clique em <b>Concordar e continuar</b> (Agree and continue).": {
+  "en": "The first time, Google asks for your country and to accept the terms: choose <b>your country</b>, check the terms box and click <b>Agree and continue</b>.",
+  "es": "La primera vez, Google pregunta el país y pide aceptar los términos: elige <b>tu país</b>, marca la casilla de los términos y haz clic en <b>Aceptar y continuar</b> (Agree and continue)."
+ },
  "Na primeira vez, o site pede para aceitar os termos de quem cria apps: marque a caixa <i>Accept the Spotify Developer Terms of Service</i> e clique em <b>Accept the terms</b>. Se ele pedir para confirmar o e-mail, abra o e-mail que o Spotify mandou, clique no link e volte para o site.": {
   "en": "The first time, the site asks you to accept the terms for app creators: check the box <i>Accept the Spotify Developer Terms of Service</i> and click <b>Accept the terms</b>. If it asks you to confirm your email, open the email Spotify sent, click the link and go back to the site.",
   "es": "La primera vez, el sitio pide aceptar los términos de quien crea apps: marque la casilla <i>Accept the Spotify Developer Terms of Service</i> y haga clic en <b>Accept the terms</b>. Si pide confirmar el correo, abra el correo que Spotify mandó, haga clic en el enlace y vuelva al sitio."
+ },
+ "Na tela seguinte, o Google mostra o que o Solar quer: <b>ler os seus e-mails</b>. Se houver uma caixa ao lado, marque. Clique em <b>Continuar</b> (Continue).": {
+  "en": "On the next screen, Google shows what Solar wants: <b>read your emails</b>. If there is a box next to it, check it. Click <b>Continue</b>.",
+  "es": "En la pantalla siguiente, Google muestra lo que Solar quiere: <b>leer tus correos</b>. Si hay una casilla al lado, márcala. Haz clic en <b>Continuar</b> (Continue)."
  },
  "Nada a instalar.": {
   "en": "Nothing to install.",
@@ -5167,6 +5455,10 @@
   "en": "Couldn't read the usage: {erro}",
   "es": "No se pudo leer el uso: {erro}"
  },
+ "Não deu para ligar o Gmail: {erro} Volte ao Solar e tente de novo.": {
+  "en": "Could not connect Gmail: {erro} Go back to Solar and try again.",
+  "es": "No se pudo conectar Gmail: {erro} Vuelve a Solar e intenta de nuevo."
+ },
  "Não deu para ligar o Spotify. Volte ao Solar e tente de novo.": {
   "en": "Couldn't connect Spotify. Go back to Solar and try again.",
   "es": "No se pudo conectar Spotify. Vuelva a Solar e intente de nuevo."
@@ -5314,6 +5606,10 @@
  "Nenhum morador.": {
   "en": "No residents.",
   "es": "Ningún residente."
+ },
+ "nenhum não lido": {
+  "en": "none unread",
+  "es": "ninguno sin leer"
  },
  "Nenhum nesta casa": {
   "en": "None in this house",
@@ -5563,6 +5859,10 @@
   "en": "On the computer, the system already shows it.",
   "es": "En la computadora, el sistema ya lo muestra."
  },
+ "No fim, o Google vai avisar que o app \"não foi verificado\". É normal: o app é seu, criado por você agora. O Solar explica o que clicar.": {
+  "en": "At the end, Google will warn that the app \"hasn't been verified\". That is normal: the app is yours, created by you just now. Solar explains what to click.",
+  "es": "Al final, Google va a avisar que la app \"no fue verificada\". Es normal: la app es tuya, creada por ti ahora. Solar explica qué hacer clic."
+ },
  "No Google Agenda: Configurações, a agenda, Integrar agenda, \"Endereço secreto no formato iCal\". As que já estão continuam.": {
   "en": "In Google Calendar: Settings, the calendar, Integrate calendar, \"Secret address in iCal format\". The ones already here stay.",
   "es": "En Google Calendar: Configuración, la agenda, Integrar agenda, \"Dirección secreta en formato iCal\". Las que ya están se mantienen."
@@ -5611,6 +5911,10 @@
   "en": "Show name",
   "es": "Nombre de la serie"
  },
+ "Nome do app": {
+  "en": "App name",
+  "es": "Nombre de la app"
+ },
  "Nome do mordomo dele": {
   "en": "Their butler's name",
   "es": "Nombre de su mayordomo"
@@ -5626,6 +5930,10 @@
  "Nome do painel": {
   "en": "Panel name",
   "es": "Nombre del panel"
+ },
+ "Nome do projeto": {
+  "en": "Project name",
+  "es": "Nombre del proyecto"
  },
  "Nome do seu mordomo": {
   "en": "Your butler's name",
@@ -5703,6 +6011,10 @@
   "en": "The saved access is no longer valid.",
   "es": "El acceso guardado ya no vale."
  },
+ "O acesso não foi autorizado no Google. Se apareceu \"Acesso bloqueado\", confira o passo Publicar o app.": {
+  "en": "Access was not authorized on Google. If \"Access blocked\" appeared, check the Publish the app step.",
+  "es": "El acceso no fue autorizado en Google. Si apareció \"Acceso bloqueado\", revisa el paso Publicar la app."
+ },
  "o acesso não foi autorizado no site da marca": {
   "en": "access wasn't authorized on the brand's site",
   "es": "el acceso no fue autorizado en el sitio de la marca"
@@ -5722,6 +6034,10 @@
  "O app do Android": {
   "en": "The Android app",
   "es": "La app de Android"
+ },
+ "O app nasce \"em teste\", e um app em teste desliga o Gmail do Solar a cada 7 dias. Publicar resolve isso. Publicar não deixa ninguém mais ver nada: o app continua sendo só seu.": {
+  "en": "The app starts \"in testing\", and an app in testing disconnects Gmail from Solar every 7 days. Publishing fixes that. Publishing does not let anyone else see anything: the app is still only yours.",
+  "es": "La app nace \"en prueba\", y una app en prueba desconecta Gmail de Solar cada 7 días. Publicar lo resuelve. Publicar no deja que nadie más vea nada: la app sigue siendo solo tuya."
  },
  "O app vai pedir para autorizar o <b>Home Assistant</b>: é a central que o Solar usa por dentro (o nome vem da Tuya). Pode confirmar.": {
   "en": "The app will ask you to authorize <b>Home Assistant</b>: it's the hub Solar uses inside (the name comes from Tuya). You can confirm.",
@@ -5795,6 +6111,58 @@
   "en": "The cat hasn't used the litter box in {horas} h. {conselho}",
   "es": "El gato no usa el arenero hace {horas} h. {conselho}"
  },
+ "O Gmail não foi ligado: {erro} Pode fechar esta página e voltar ao Solar.": {
+  "en": "Gmail was not connected: {erro} You can close this page and go back to Solar.",
+  "es": "Gmail no fue conectado: {erro} Puedes cerrar esta página y volver a Solar."
+ },
+ "O Gmail não respondeu como esperado ({status}).": {
+  "en": "Gmail did not respond as expected ({status}).",
+  "es": "Gmail no respondió como se esperaba ({status})."
+ },
+ "O Gmail pediu um tempo. Tente de novo em instantes.": {
+  "en": "Gmail asked for a break. Try again in a moment.",
+  "es": "Gmail pidió un tiempo. Intenta de nuevo en un momento."
+ },
+ "O Gmail se liga no Solar que cuida da casa.": {
+  "en": "Gmail is connected on the Solar that runs the house.",
+  "es": "Gmail se conecta en el Solar que cuida la casa."
+ },
+ "O Gmail se liga pelo Solar do computador.": {
+  "en": "Gmail is connected from Solar on the computer.",
+  "es": "Gmail se conecta desde Solar en la computadora."
+ },
+ "O Google abriu no navegador. Siga as instruções acima lá e depois volte para cá.": {
+  "en": "Google opened in the browser. Follow the instructions above there and then come back here.",
+  "es": "Google se abrió en el navegador. Siga las instrucciones de arriba allí y luego vuelva aquí."
+ },
+ "O Google desligou esta conta do Solar. Ligue de novo em Meu perfil.": {
+  "en": "Google disconnected this account from Solar. Connect again in My profile.",
+  "es": "Google desconectó esta cuenta de Solar. Conéctala de nuevo en Mi perfil."
+ },
+ "O Google não completou o login ({codigo}).": {
+  "en": "Google did not complete the sign-in ({codigo}).",
+  "es": "Google no completó el inicio de sesión ({codigo})."
+ },
+ "O Google não deu o acesso permanente. Tente de novo.": {
+  "en": "Google did not give lasting access. Try again.",
+  "es": "Google no dio el acceso permanente. Intenta de nuevo."
+ },
+ "O Google não reconheceu a chave. Volte ao passo Criar a chave e copie de novo o ID e o segredo.": {
+  "en": "Google did not recognize the key. Go back to the Create the key step and copy the ID and the secret again.",
+  "es": "Google no reconoció la clave. Vuelve al paso Crear la clave y copia de nuevo el ID y el secreto."
+ },
+ "O Google pede um cadastro no site dele, feito uma vez só. São uns 10 minutos, e o Solar mostra cada clique. Vale a pena fazer com calma, sem pular nenhum passo.": {
+  "en": "Google asks for a sign-up on its site, done only once. It takes about 10 minutes, and Solar shows every click. Take your time and do not skip any step.",
+  "es": "Google pide un registro en su sitio, hecho una sola vez. Son unos 10 minutos, y Solar muestra cada clic. Hazlo con calma, sin saltar ningún paso."
+ },
+ "O Google pediu o login de novo. Ligue de novo em Meu perfil.": {
+  "en": "Google asked to sign in again. Connect again in My profile.",
+  "es": "Google pidió iniciar sesión de nuevo. Conéctala de nuevo en Mi perfil."
+ },
+ "O Google quer saber o nome do app e de quem ele é: é o que aparece quando você autorizar, no fim. São quatro partes, uma depois da outra, na mesma página.": {
+  "en": "Google wants to know the app name and whose it is: that is what shows when you authorize, at the end. There are four parts, one after the other, on the same page.",
+  "es": "Google quiere saber el nombre de la app y de quién es: es lo que aparece cuando autorices, al final. Son cuatro partes, una tras otra, en la misma página."
+ },
  "O HA não respondeu no WebSocket.": {
   "en": "HA didn't respond on the WebSocket.",
   "es": "HA no respondió en el WebSocket."
@@ -5811,6 +6179,10 @@
   "en": "Home Assistant didn't respond within 3 minutes (Status > Log tab).",
   "es": "Home Assistant no respondió en 3 minutos (pestaña Estado > Registro)."
  },
+ "O ID do cliente termina em .apps.googleusercontent.com. Confira o que foi copiado.": {
+  "en": "The client ID ends in .apps.googleusercontent.com. Check what was copied.",
+  "es": "El ID de cliente termina en .apps.googleusercontent.com. Revisa lo que se copió."
+ },
  "O lembrete precisa ser para depois de agora.": {
   "en": "The reminder must be for after now.",
   "es": "El recordatorio tiene que ser para después de ahora."
@@ -5826,6 +6198,10 @@
  "O link vale por {minutos} minutos e uma vez só. Quem abrir fica ligado a você: não mande para mais ninguém.": {
   "en": "The link is valid for {minutos} minutes and only once. Whoever opens it is linked to you: don't send it to anyone else.",
   "es": "El enlace vale por {minutos} minutos y una sola vez. Quien lo abra queda vinculado a usted: no lo mande a nadie más."
+ },
+ "O login do Google não terminou a tempo. Clique de novo em Ligar o meu Gmail.": {
+  "en": "The Google sign-in did not finish in time. Click Connect my Gmail again.",
+  "es": "El inicio de sesión de Google no terminó a tiempo. Haz clic de nuevo en Conectar mi Gmail."
  },
  "O login do Spotify não terminou a tempo.": {
   "en": "The Spotify sign-in didn't finish in time.",
@@ -5867,6 +6243,10 @@
   "en": "The name",
   "es": "El nombre"
  },
+ "O nome com que o seu bot próprio se apresenta. Em branco, o da assistente da casa.": {
+  "en": "The name your own bot introduces itself with. Blank: the house assistant's.",
+  "es": "El nombre con el que se presenta tu bot propio. En blanco, el de la asistente de la casa."
+ },
  "O nome e as chaves se mudam no Solar que cuida da casa.": {
   "en": "The name and the keys are changed on the Solar that runs the house.",
   "es": "El nombre y las claves se cambian en el Solar que cuida la casa."
@@ -5902,6 +6282,10 @@
  "O pote{pote} não soltou a ração das {hora}. {conselho}": {
   "en": "The feeder{pote} didn't release the {hora} meal. {conselho}",
   "es": "El comedero{pote} no soltó la comida de las {hora}. {conselho}"
+ },
+ "O projeto Solar está escolhido": {
+  "en": "The Solar project is selected",
+  "es": "El proyecto Solar está elegido"
  },
  "O QR code pode ter vencido. Se já confirmou no app, clique no botão; senão, cancele e conecte de novo.": {
   "en": "The QR code may have expired. If you already confirmed in the app, click the button; otherwise, cancel and connect again.",
@@ -6007,6 +6391,10 @@
   "en": "Your day today: the weather, appointments, tasks and what needs attention.",
   "es": "Tu día de hoy: el tiempo, los compromisos, las tareas y lo que pide atención."
  },
+ "O seu Gmail, só para ler: os e-mails não lidos aparecem na página Hoje e no resumo do dia. O Solar nunca manda, apaga nem muda nada.": {
+  "en": "Your Gmail, read-only: unread emails show up on the Today page and in the daily summary. Solar never sends, deletes or changes anything.",
+  "es": "Tu Gmail, solo para leer: los correos no leídos aparecen en la página Hoy y en el resumen del día. Solar nunca envía, borra ni cambia nada."
+ },
  "o site da marca devolveu um erro no login": {
   "en": "the brand's site returned an error at sign-in",
   "es": "el sitio de la marca devolvió un error al iniciar sesión"
@@ -6014,6 +6402,14 @@
  "O site do Spotify é em inglês: aqui você vê o que aparece lá e o que fazer.": {
   "en": "Spotify's site is in English: here you see what shows up there and what to do.",
   "es": "El sitio de Spotify está en inglés: aquí usted ve lo que aparece allí y qué hacer."
+ },
+ "O Solar <b>só lê</b>: ele nunca manda, apaga nem muda nenhum e-mail. E só você vê os seus.": {
+  "en": "Solar <b>only reads</b>: it never sends, deletes or changes any email. And only you see yours.",
+  "es": "Solar <b>solo lee</b>: nunca envía, borra ni cambia ningún correo. Y solo tú ves los tuyos."
+ },
+ "O Solar continua aberto aqui, perto do relógio, e a casa segue ligada. Para sair, clique com o botão direito no ícone e em Sair.": {
+  "en": "Solar is still open here, next to the clock, and the house stays on. To quit, right-click the icon and choose Quit.",
+  "es": "Solar sigue abierto aquí, junto al reloj, y la casa sigue encendida. Para salir, haga clic derecho en el icono y en Salir."
  },
  "O Solar cria esse usuário para você. Guarde a senha: é com ela que você entra pelo navegador ou pelo app do HA. Você é o primeiro morador; os outros (cada um com o seu mordomo, agendas e avisos) entram depois, em <b>Moradores</b>.": {
   "en": "Solar creates this user for you. Keep the password: it's what you use to sign in through the browser or the HA app. You are the first resident; the others (each with their own butler, calendars and notices) come in later, in <b>Residents</b>.",
@@ -6167,6 +6563,14 @@
   "en": "Windows needs WSL (Linux inside Windows) with Ubuntu. It installs once and asks to restart the computer.",
   "es": "Windows necesita WSL (Linux dentro de Windows) con Ubuntu. Se instala una vez y pide reiniciar la computadora."
  },
+ "O X esconde a janela e a casa segue ligada; para sair, use Sair no ícone perto do relógio.": {
+  "en": "The X hides the window and the house stays on; to quit, use Quit on the icon next to the clock.",
+  "es": "La X oculta la ventana y la casa sigue encendida; para salir, use Salir en el icono junto al reloj."
+ },
+ "O X sai do Solar e desliga a casa.": {
+  "en": "The X quits Solar and turns the house off.",
+  "es": "La X sale de Solar y apaga la casa."
+ },
  "Off-line": {
   "en": "Offline",
   "es": "Desconectada"
@@ -6315,6 +6719,10 @@
   "en": "Another integration",
   "es": "Otra integración"
  },
+ "Outras chaves": {
+  "en": "Other keys",
+  "es": "Otras claves"
+ },
  "Outras integrações": {
   "en": "Other integrations",
   "es": "Otras integraciones"
@@ -6410,6 +6818,10 @@
  "Para desligar os gráficos: Meu perfil, Spotify, no Solar do computador.": {
   "en": "To turn off the graphics: My profile, Spotify, on Solar on the computer.",
   "es": "Para apagar los gráficos: Mi perfil, Spotify, en el Solar de la computadora."
+ },
+ "Para desligar, use o botão Desligar em Meu perfil. Dá também para tirar o acesso pela sua conta do Google, em Segurança, Apps de terceiros.": {
+  "en": "To disconnect, use the Disconnect button in My profile. You can also remove access in your Google account, under Security, Third-party apps.",
+  "es": "Para desconectar, usa el botón Desconectar en Mi perfil. También puedes quitar el acceso en tu cuenta de Google, en Seguridad, Apps de terceros."
  },
  "Para ele entrar pelo app ou navegador. Em branco, sem login.": {
   "en": "For them to sign in through the app or the browser. Blank, no username.",
@@ -6851,6 +7263,10 @@
   "en": "sunset {hora}",
   "es": "se pone {hora}"
  },
+ "Por último no site, a chave que o Solar usa para pedir a sua autorização.": {
+  "en": "Last on the site, the key Solar uses to ask for your authorization.",
+  "es": "Por último en el sitio, la clave que Solar usa para pedir tu autorización."
+ },
  "porção": {
   "en": "portion",
   "es": "porción"
@@ -6963,6 +7379,10 @@
   "en": "Preparing hotend",
   "es": "Preparando el hotend"
  },
+ "Presença": {
+  "en": "Presence",
+  "es": "Presencia"
+ },
  "Preto": {
   "en": "Black",
   "es": "Negro"
@@ -6986,6 +7406,10 @@
  "Primeira busca: as próximas comparam com esta.": {
   "en": "First search: the next ones compare with this one.",
   "es": "Primera búsqueda: las próximas se comparan con esta."
+ },
+ "Primeiro, um \"projeto\" no Google Cloud: é a pasta onde fica o seu app. É grátis e não pede cartão.": {
+  "en": "First, a \"project\" in Google Cloud: the folder where your app lives. It is free and does not ask for a card.",
+  "es": "Primero, un \"proyecto\" en Google Cloud: es la carpeta donde queda tu app. Es gratis y no pide tarjeta."
  },
  "Prioridade": {
   "en": "Priority",
@@ -7111,6 +7535,10 @@
   "en": "Done",
   "es": "Listo"
  },
+ "Pronto quando o status disser <b>Em produção</b> (In production).": {
+  "en": "Done when the status says <b>In production</b>.",
+  "es": "Listo cuando el estado diga <b>En producción</b> (In production)."
+ },
  "Pronto, {nome}! Agora eu te conheço: os avisos da casa chegam aqui. Veja o que eu sei com /help.": {
   "en": "Done, {nome}! Now I know you: the house notices arrive here. See what I can do with /help.",
   "es": "¡Listo, {nome}! Ahora te conozco: los avisos de la casa llegan aquí. Mira lo que sé hacer con /help."
@@ -7122,6 +7550,14 @@
  "Pronto, {nome}! Você entrou na casa. Veja o que eu sei com /help.": {
   "en": "Done, {nome}! You're in the house. See what I can do with /help.",
   "es": "¡Listo, {nome}! Entraste a la casa. Mira lo que sé hacer con /help."
+ },
+ "Pronto, o Gmail {email} está ligado.": {
+  "en": "Done, Gmail {email} is connected.",
+  "es": "Listo, el Gmail {email} está conectado."
+ },
+ "Pronto, o seu Gmail está ligado.": {
+  "en": "Done, your Gmail is connected.",
+  "es": "Listo, tu Gmail está conectado."
  },
  "Pronto, o seu Spotify está ligado.": {
   "en": "Done, your Spotify is connected.",
@@ -7198,6 +7634,10 @@
  "Próximos compromissos": {
   "en": "Upcoming events",
   "es": "Próximos compromisos"
+ },
+ "Publicar o app": {
+  "en": "Publish the app",
+  "es": "Publicar la app"
  },
  "Pulo": {
   "en": "Jump",
@@ -7651,6 +8091,14 @@
   "en": "Script: {nome}",
   "es": "Script: {nome}"
  },
+ "Se a janela falar em verificação, pode confirmar assim mesmo: a verificação só é exigida de apps usados por muita gente.": {
+  "en": "If the window mentions verification, confirm anyway: verification is only required for apps used by many people.",
+  "es": "Si la ventana habla de verificación, puedes confirmar igual: la verificación solo se exige a apps usadas por mucha gente."
+ },
+ "Se a página não tiver <i>Vamos começar</i>, mas mostrar o resumo do app, essa parte já foi feita: pode seguir.": {
+  "en": "If the page has no <i>Get started</i> but shows the app overview, this part is already done: you can go on.",
+  "es": "Si la página no tiene <i>Comenzar</i>, pero muestra el resumen de la app, esa parte ya está hecha: puedes seguir."
+ },
  "Se aparecer <b>Log in</b>, entre com o e-mail e a senha do seu Spotify.": {
   "en": "If <b>Log in</b> shows up, sign in with your Spotify email and password.",
   "es": "Si aparece <b>Log in</b>, entre con el correo y la contraseña de su Spotify."
@@ -7843,10 +8291,6 @@
   "en": "Current password",
   "es": "Contraseña actual"
  },
- "Senha de app do Google": {
-  "en": "Google app password",
-  "es": "Contraseña de aplicación de Google"
- },
  "Senha do app Smart Life (opcional)": {
   "en": "Smart Life app password (optional)",
   "es": "Contraseña de la app Smart Life (opcional)"
@@ -7878,6 +8322,10 @@
  "Séries": {
   "en": "Shows",
   "es": "Series"
+ },
+ "Séries e filmes": {
+  "en": "Shows and movies",
+  "es": "Series y películas"
  },
  "Séries que cada um segue, cinemas e eventos perto de casa e os streamings.": {
   "en": "Shows each one follows, cinemas and events near home, and the streaming services.",
@@ -8050,6 +8498,10 @@
  "Só você vê as senhas e os tokens daqui: o administrador só sabe se estão preenchidos. Em branco, o que já estava continua.": {
   "en": "Only you see the passwords and tokens here: the administrator only knows whether they're filled in. Left blank, what was there stays.",
   "es": "Solo usted ve las contraseñas y los tokens de aquí: el administrador solo sabe si están completos. En blanco, lo que ya estaba sigue."
+ },
+ "Sol: nasce {nasce}, pôr {poe}": {
+  "en": "Sun: rises {nasce}, sets {poe}",
+  "es": "Sol: sale {nasce}, se pone {poe}"
  },
  "Solar": {
   "en": "Solar",
@@ -8254,6 +8706,10 @@
  "termina às {hm}": {
   "en": "ends at {hm}",
   "es": "termina a las {hm}"
+ },
+ "Termina em .apps.googleusercontent.com": {
+  "en": "Ends in .apps.googleusercontent.com",
+  "es": "Termina en .apps.googleusercontent.com"
  },
  "terminou": {
   "en": "finished",
@@ -8519,6 +8975,10 @@
   "en": "Last visit",
   "es": "Última visita"
  },
+ "Último passo. Clique em <b>Ligar o meu Gmail</b>: o navegador abre o Google. Lá:": {
+  "en": "Last step. Click <b>Connect my Gmail</b>: the browser opens Google. There:",
+  "es": "Último paso. Haz clic en <b>Conectar mi Gmail</b>: el navegador abre Google. Allí:"
+ },
  "Último passo. Clique em <b>Ligar o meu Spotify</b>: o navegador abre uma página do Spotify perguntando se o Solar pode ver e controlar o que você ouve. Clique em <b>Concordo</b> (ou <i>Agree</i>). A página diz que pode fechar, e o Solar termina sozinho.": {
   "en": "Last step. Click <b>Connect my Spotify</b>: the browser opens a Spotify page asking whether Solar can see and control what you listen to. Click <b>I agree</b> (or <i>Agree</i>). The page says you can close it, and Solar finishes by itself.",
   "es": "Último paso. Haga clic en <b>Conectar mi Spotify</b>: el navegador abre una página de Spotify preguntando si Solar puede ver y controlar lo que usted escucha. Haga clic en <b>Acepto</b> (o <i>Agree</i>). La página dice que se puede cerrar, y Solar termina solo."
@@ -8598,6 +9058,10 @@
  "Use o seu usuário e a sua senha da casa.": {
   "en": "Use your house username and password.",
   "es": "Use su usuario y su contraseña de la casa."
+ },
+ "Use uma conta pessoal do Gmail. Contas de empresa ou de escola costumam bloquear isso.": {
+  "en": "Use a personal Gmail account. Work or school accounts usually block this.",
+  "es": "Usa una cuenta personal de Gmail. Las cuentas de empresa o de escuela suelen bloquear esto."
  },
  "Uso": {
   "en": "Usage",
@@ -8955,6 +9419,10 @@
   "en": "You can only view this robot.",
   "es": "Usted solo puede ver este robot."
  },
+ "Você vai precisar do e-mail e da senha da sua conta do Gmail.": {
+  "en": "You will need the email and password of your Gmail account.",
+  "es": "Vas a necesitar el correo y la contraseña de tu cuenta de Gmail."
+ },
  "Você vai precisar do e-mail e da senha da sua conta do Spotify.": {
   "en": "You'll need the email and password of your Spotify account.",
   "es": "Va a necesitar el correo y la contraseña de su cuenta de Spotify."
@@ -9062,5 +9530,229 @@
  "Xiaomi (Mi Home)": {
   "en": "Xiaomi (Mi Home)",
   "es": "Xiaomi (Mi Home)"
+ },
+ "Lição do Duolingo": {
+  "en": "Duolingo lesson",
+  "es": "Lección de Duolingo"
+ },
+ "1 dia seguido": {
+  "en": "1 day in a row",
+  "es": "1 día seguido"
+ },
+ "{dias} dias seguidos": {
+  "en": "{dias} days in a row",
+  "es": "{dias} días seguidos"
+ },
+ "Sequência de 1 dia.": {
+  "en": "1-day streak.",
+  "es": "Racha de 1 día."
+ },
+ "Sequência de {dias} dias.": {
+  "en": "{dias}-day streak.",
+  "es": "Racha de {dias} días."
+ },
+ "A lição de hoje está feita.": {
+  "en": "Today's lesson is done.",
+  "es": "La lección de hoy está hecha."
+ },
+ "A lição de hoje ainda falta; o lembrete chega às {hora}, se ela continuar faltando.": {
+  "en": "Today's lesson is still missing; the reminder arrives at {hora} if it's still not done.",
+  "es": "Todavía falta la lección de hoy; el recordatorio llega a las {hora}, si sigue faltando."
+ },
+ "Um lembrete à noite, pelo Telegram e no celular, quando a lição do dia ainda falta, para a sequência não zerar. A página Hoje também mostra.": {
+  "en": "An evening reminder, on Telegram and on the phone, when the day's lesson is still missing, so the streak doesn't reset. The Today page shows it too.",
+  "es": "Un recordatorio por la noche, por Telegram y en el celular, cuando todavía falta la lección del día, para que la racha no se pierda. La página Hoy también lo muestra."
+ },
+ "Falta a lição de hoje. A sequência é de {dias} dias: não deixe zerar.": {
+  "en": "Today's lesson is still missing. Your streak is {dias} days: don't let it reset.",
+  "es": "Falta la lección de hoy. La racha es de {dias} días: no dejes que se pierda."
+ },
+ "Falta a lição de hoje.": {
+  "en": "Today's lesson is still missing.",
+  "es": "Falta la lección de hoy."
+ },
+ "O Duolingo não achou o usuário {usuario}. Confira o nome no seu perfil do Duolingo.": {
+  "en": "Duolingo couldn't find the user {usuario}. Check the name on your Duolingo profile.",
+  "es": "Duolingo no encontró el usuario {usuario}. Revisa el nombre en tu perfil de Duolingo."
+ },
+ "Não deu para ler o Duolingo agora.": {
+  "en": "Couldn't read Duolingo right now.",
+  "es": "No se pudo leer Duolingo ahora."
+ },
+ "O nome do seu perfil no Duolingo: no app, em Perfil, o que vem embaixo do seu nome (sem o @).": {
+  "en": "Your Duolingo profile name: in the app, under Profile, the one below your name (without the @).",
+  "es": "El nombre de tu perfil en Duolingo: en la app, en Perfil, el que aparece debajo de tu nombre (sin la @)."
+ },
+ "Se a lição do dia ainda faltar, o lembrete chega a essa hora (até as 23 h). Em branco, às 20:00.": {
+  "en": "If the day's lesson is still missing, the reminder arrives at this time (until 23:00). Blank: at 20:00.",
+  "es": "Si todavía falta la lección del día, el recordatorio llega a esta hora (hasta las 23:00). En blanco, a las 20:00."
+ },
+ "A hora do lembrete do Duolingo vai como 20:00.": {
+  "en": "The Duolingo reminder time goes like 20:00.",
+  "es": "La hora del recordatorio de Duolingo va como 20:00."
+ },
+ "Verificação em duas etapas": {
+  "en": "2-Step Verification",
+  "es": "Verificación en dos pasos"
+ },
+ "Senha de app": {
+  "en": "App password",
+  "es": "Contraseña de aplicación"
+ },
+ "Entrando no Gmail para conferir...": {
+  "en": "Signing in to Gmail to check...",
+  "es": "Entrando en Gmail para comprobar..."
+ },
+ "A página diz que a configuração não está disponível para a sua conta? Acontece com contas de empresa ou de escola.": {
+  "en": "Does the page say the setting isn't available for your account? That happens with work or school accounts.",
+  "es": "¿La página dice que la opción no está disponible para tu cuenta? Pasa con cuentas de empresa o de escuela."
+ },
+ "Usar o outro jeito": {
+  "en": "Use the other way",
+  "es": "Usar la otra forma"
+ },
+ "Com o Gmail ligado, os seus e-mails não lidos aparecem na página Hoje e no resumo do dia: quem mandou e o assunto. O Solar só lê: nunca manda, apaga nem marca nada como lido.": {
+  "en": "With Gmail connected, your unread emails show on the Today page and in the day summary: who sent them and the subject. Solar only reads: it never sends, deletes or marks anything as read.",
+  "es": "Con Gmail conectado, tus correos no leídos aparecen en la página Hoy y en el resumen del día: quién los mandó y el asunto. Solar solo lee: nunca envía, borra ni marca nada como leído."
+ },
+ "Leva uns 3 minutos. O Google pede uma <b>senha de app</b>: uma senha só para o Solar, diferente da sua, que você pode apagar quando quiser. Para ter senha de app, a conta precisa da <b>verificação em duas etapas</b> (o código no celular ao entrar).": {
+  "en": "It takes about 3 minutes. Google asks for an <b>app password</b>: a password just for Solar, different from yours, that you can delete whenever you want. To have app passwords, the account needs <b>2-Step Verification</b> (the code on your phone when signing in).",
+  "es": "Lleva unos 3 minutos. Google pide una <b>contraseña de aplicación</b>: una contraseña solo para Solar, distinta de la tuya, que puedes borrar cuando quieras. Para tener contraseñas de aplicación, la cuenta necesita la <b>verificación en dos pasos</b> (el código en el celular al entrar)."
+ },
+ "Clique em <b>Abrir a página</b>. Se o Google pedir, entre com a sua conta do Gmail.": {
+  "en": "Click <b>Open the page</b>. If Google asks, sign in with your Gmail account.",
+  "es": "Haz clic en <b>Abrir la página</b>. Si Google lo pide, entra con tu cuenta de Gmail."
+ },
+ "Se a página disser que a verificação em duas etapas está <b>ativada</b> (On), é só seguir.": {
+  "en": "If the page says 2-Step Verification is <b>On</b>, just continue.",
+  "es": "Si la página dice que la verificación en dos pasos está <b>activada</b> (On), solo sigue."
+ },
+ "Se não, clique em <b>Ativar a verificação em duas etapas</b> (Turn on 2-Step Verification) e siga o Google: ele pede o número do seu celular e manda um código por SMS para conferir.": {
+  "en": "If not, click <b>Turn on 2-Step Verification</b> and follow Google: it asks for your phone number and sends a code by SMS to check it.",
+  "es": "Si no, haz clic en <b>Activar la verificación en dos pasos</b> (Turn on 2-Step Verification) y sigue a Google: pide el número de tu celular y manda un código por SMS para comprobarlo."
+ },
+ "Está ativada": {
+  "en": "It's on",
+  "es": "Está activada"
+ },
+ "Clique em <b>Abrir a página</b>. O Google pode pedir a sua senha de novo: é normal.": {
+  "en": "Click <b>Open the page</b>. Google may ask for your password again: that's normal.",
+  "es": "Haz clic en <b>Abrir la página</b>. Google puede pedir tu contraseña de nuevo: es normal."
+ },
+ "Em <b>Nome do app</b> (App name), cole o nome abaixo e clique em <b>Criar</b> (Create).": {
+  "en": "In <b>App name</b>, paste the name below and click <b>Create</b>.",
+  "es": "En <b>Nombre de la aplicación</b> (App name), pega el nombre de abajo y haz clic en <b>Crear</b> (Create)."
+ },
+ "Aparece uma janela com a senha: <b>16 letras</b>, em quatro grupos. Copie e cole aqui embaixo (os espaços não importam). Depois, pode clicar em <b>Concluído</b> (Done) lá.": {
+  "en": "A window shows the password: <b>16 letters</b>, in four groups. Copy it and paste it below (spaces don't matter). Then you can click <b>Done</b> there.",
+  "es": "Aparece una ventana con la contraseña: <b>16 letras</b>, en cuatro grupos. Cópiala y pégala aquí abajo (los espacios no importan). Después, puedes hacer clic en <b>Listo</b> (Done) allí."
+ },
+ "O seu e-mail do Gmail": {
+  "en": "Your Gmail address",
+  "es": "Tu correo de Gmail"
+ },
+ "São 16 letras. Confira se copiou a senha inteira.": {
+  "en": "It's 16 letters. Check that you copied the whole password.",
+  "es": "Son 16 letras. Revisa si copiaste la contraseña entera."
+ },
+ "Pronto: o Gmail está ligado.": {
+  "en": "Done: Gmail is connected.",
+  "es": "Listo: Gmail está conectado."
+ },
+ "O Gmail não respondeu a tempo.": {
+  "en": "Gmail didn't answer in time.",
+  "es": "Gmail no respondió a tiempo."
+ },
+ "Não deu para falar com o Gmail. Confira a internet.": {
+  "en": "Couldn't reach Gmail. Check the internet.",
+  "es": "No se pudo hablar con Gmail. Revisa internet."
+ },
+ "O Gmail fechou a conexão.": {
+  "en": "Gmail closed the connection.",
+  "es": "Gmail cerró la conexión."
+ },
+ "Essa é a senha normal da conta. O Solar precisa da senha de app, a de 16 letras que o Google cria no passo anterior.": {
+  "en": "That's the account's normal password. Solar needs the app password, the 16-letter one Google creates in the previous step.",
+  "es": "Esa es la contraseña normal de la cuenta. Solar necesita la contraseña de aplicación, la de 16 letras que Google crea en el paso anterior."
+ },
+ "O Google não aceitou o e-mail e a senha de app. Confira o e-mail e copie a senha de app de novo.": {
+  "en": "Google didn't accept the email and app password. Check the email and copy the app password again.",
+  "es": "Google no aceptó el correo y la contraseña de aplicación. Revisa el correo y copia la contraseña de aplicación de nuevo."
+ },
+ "O Google pediu para confirmar a entrada pelo navegador. Abra o Gmail no navegador, confirme que foi você e tente de novo.": {
+  "en": "Google asked to confirm the sign-in in the browser. Open Gmail in the browser, confirm it was you and try again.",
+  "es": "Google pidió confirmar el acceso por el navegador. Abre Gmail en el navegador, confirma que fuiste tú e intenta de nuevo."
+ },
+ "O Gmail recusou a entrada ({motivo}).": {
+  "en": "Gmail refused the sign-in ({motivo}).",
+  "es": "Gmail rechazó el acceso ({motivo})."
+ },
+ "O painel da casa não tem Gmail.": {
+  "en": "The house panel doesn't have Gmail.",
+  "es": "El panel de la casa no tiene Gmail."
+ },
+ "Confira o e-mail: ele precisa ser como nome@gmail.com.": {
+  "en": "Check the email: it needs to look like name@gmail.com.",
+  "es": "Revisa el correo: tiene que ser como nombre@gmail.com."
+ },
+ "A senha de app tem 16 letras (o Google mostra em 4 grupos de 4). Confira o que foi copiado.": {
+  "en": "The app password has 16 letters (Google shows it in 4 groups of 4). Check what was copied.",
+  "es": "La contraseña de aplicación tiene 16 letras (Google la muestra en 4 grupos de 4). Revisa lo que copiaste."
+ },
+ "Se o Google levar você de volta para a <b>verificação em duas etapas</b>, ela ainda não está ativada: ative lá (o passo anterior) e clique em <b>Abrir a página</b> de novo.": {
+  "en": "If Google takes you back to <b>2-Step Verification</b>, it isn't on yet: turn it on there (the previous step) and click <b>Open the page</b> again.",
+  "es": "Si Google te lleva de vuelta a la <b>verificación en dos pasos</b>, todavía no está activada: actívala allí (el paso anterior) y haz clic en <b>Abrir la página</b> de nuevo."
+ },
+ "Caixa de entrada em dia.": {
+  "en": "Inbox all caught up.",
+  "es": "Bandeja de entrada al día."
+ },
+ "Os e-mails não lidos da sua caixa de entrada aparecem na Casa, na página Hoje e no resumo do dia. Clicar num deles abre o e-mail no Gmail.": {
+  "en": "The unread emails in your inbox show on Home, on the Today page and in the day summary. Clicking one opens it in Gmail.",
+  "es": "Los correos no leídos de tu bandeja de entrada aparecen en Casa, en la página Hoy y en el resumen del día. Al hacer clic en uno, se abre en Gmail."
+ },
+ "Os não lidos da caixa de entrada aparecem na Casa, na página Hoje e no resumo do dia. Para desligar, use Desligar em Meu perfil; se quiser, apague também a senha de app na página do Google.": {
+  "en": "Unread emails in the inbox show on Home, on the Today page and in the day summary. To disconnect, use Turn off in My profile; if you want, also delete the app password on Google's page.",
+  "es": "Los no leídos de la bandeja de entrada aparecen en Casa, en la página Hoy y en el resumen del día. Para desconectar, usa Apagar en Mi perfil; si quieres, borra también la contraseña de aplicación en la página de Google."
+ },
+ "Entrar de novo como {nome}": {
+  "en": "Sign in again as {nome}",
+  "es": "Entrar de nuevo como {nome}"
+ },
+ "Passou o tempo: entre com o usuário e a senha.": {
+  "en": "Time is up: sign in with your username and password.",
+  "es": "Pasó el tiempo: entra con el usuario y la contraseña."
+ },
+ "Sem conexão com o Solar da casa": {
+  "en": "No connection to the home Solar",
+  "es": "Sin conexión con el Solar de la casa"
+ },
+ "O Solar só responde no Wi-Fi de casa e com ele aberto no computador. O app tenta de novo sozinho.": {
+  "en": "Solar only answers on the home Wi-Fi, with it open on the computer. The app tries again on its own.",
+  "es": "Solar solo responde en el Wi-Fi de casa y con él abierto en la computadora. La app vuelve a intentar sola."
+ },
+ "O seu dia, guardado da última vez em casa:": {
+  "en": "Your day, saved the last time you were home:",
+  "es": "Tu día, guardado la última vez en casa:"
+ },
+ "Guardado às {hora}.": {
+  "en": "Saved at {hora}.",
+  "es": "Guardado a las {hora}."
+ },
+ "Guardado ontem às {hora}.": {
+  "en": "Saved yesterday at {hora}.",
+  "es": "Guardado ayer a las {hora}."
+ },
+ "Sem a senha por 12 horas depois de sair.": {
+  "en": "No password for 12 hours after signing out.",
+  "es": "Sin la contraseña por 12 horas después de salir."
+ },
+ "Duolingo: falta a lição de hoje ({dias} dias seguidos).": {
+  "en": "Duolingo: today's lesson is still missing ({dias} days in a row).",
+  "es": "Duolingo: falta la lección de hoy ({dias} días seguidos)."
+ },
+ "Duolingo: falta a lição de hoje.": {
+  "en": "Duolingo: today's lesson is still missing.",
+  "es": "Duolingo: falta la lección de hoy."
  }
 }

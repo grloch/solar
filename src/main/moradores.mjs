@@ -62,10 +62,8 @@ export const CAMPOS_MORADOR = [
   { chave: 'telegram_token', rotulo: nt('Bot próprio (opcional)'), ajuda: nt('Token de um bot só dele (crie no @BotFather e mande /start para ele); em branco, usa o bot da casa. Não use um bot que já roda em outro programa.'), segredo: true },
   { chave: 'agendas', rotulo: nt('Agendas (links .ics, um por linha)'), multilinha: true, segredo: true, env: 'TRABALHO_ICS' },
   { chave: 'todoist_token', rotulo: nt('Token do Todoist'), segredo: true, env: 'TODOIST_TOKEN' },
-  { chave: 'gmail_usuario', rotulo: nt('Gmail'), env: 'GMAIL_USUARIO' },
-  { chave: 'gmail_senha_app', rotulo: nt('Senha de app do Google'), segredo: true, env: 'GMAIL_SENHA_APP' },
-  { chave: 'duolingo_usuario', rotulo: nt('Usuário do Duolingo'), env: 'DUOLINGO_USUARIO' },
-  { chave: 'duolingo_lembrete', rotulo: nt('Hora do lembrete do Duolingo'), env: 'DUOLINGO_LEMBRETE' },
+  { chave: 'duolingo_usuario', rotulo: nt('Usuário do Duolingo'), ajuda: nt('O nome do seu perfil no Duolingo: no app, em Perfil, o que vem embaixo do seu nome (sem o @).'), env: 'DUOLINGO_USUARIO' },
+  { chave: 'duolingo_lembrete', rotulo: nt('Hora do lembrete do Duolingo'), ajuda: nt('Se a lição do dia ainda faltar, o lembrete chega a essa hora (até as 23 h). Em branco, às 20:00.'), hora: true, env: 'DUOLINGO_LEMBRETE' },
   { chave: 'tmdb_token', rotulo: nt('Token do TMDB (filmes e séries)'), ajuda: nt('O token de leitura da API do TMDB (themoviedb.org, em Configurações, API).'), segredo: true, env: 'TMDB_TOKEN' },
   { chave: 'celular_mac', rotulo: nt('MAC do celular (presença)'), ajuda: nt('O MAC que o celular usa no Wi-Fi da casa (o Android usa um aleatório por rede).') },
 ];
@@ -94,8 +92,8 @@ export const slug = (s) =>
 // Os segredos de cada morador (senhas, tokens, agendas) não ficam no moradores.json: cada um tem o
 // seu arquivo, segredos/<id>.json, que só o dono do sistema lê. Assim o cadastro da casa pode ser
 // lido (pelo painel, pelo bot) sem levar junto as senhas de ninguém.
-// "spotify": a conta ligada pelo login do Spotify em Meu perfil (spotify.mjs); não é campo de tela.
-const SEGREDOS = [...CAMPOS_MORADOR.filter((c) => c.segredo && !c.uso_unico).map((c) => c.chave), 'spotify'];
+// "spotify" e "gmail": as contas ligadas pelo login em Meu perfil (spotify.mjs, gmail.mjs); não são campos de tela.
+const SEGREDOS = [...CAMPOS_MORADOR.filter((c) => c.segredo && !c.uso_unico).map((c) => c.chave), 'spotify', 'gmail'];
 const arqSegredos = (id) => `segredos/${String(id).replace(/[^a-z0-9]/gi, '')}.json`;
 
 export async function lerMoradores(destino) {
@@ -385,6 +383,7 @@ export function conferir(moradores) {
     if (m.usuario_ha && !/^[a-z0-9._-]+$/.test(m.usuario_ha)) return t('Login de {nome}: só letras minúsculas, números, ponto, traço ou sublinhado.', { nome: m.nome });
     if (m.usuario_ha && !m.ha_user_id && (m.senha_ha || '').length < 8) return t('Para criar o login de {nome}, a senha precisa de pelo menos 8 caracteres.', { nome: m.nome });
   }
+  for (const m of moradores) if (String(m.duolingo_lembrete || '').trim() && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(m.duolingo_lembrete).trim())) return t('A hora do lembrete do Duolingo vai como 20:00.');
   const logins = moradores.map((m) => m.usuario_ha).filter(Boolean);
   if (new Set(logins).size !== logins.length) return t('Dois moradores com o mesmo login.');
   return '';

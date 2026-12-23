@@ -958,6 +958,10 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(pn.cookieDaPorta(8133) === 'solar_celular_8133' && pn.cookieDaPorta(8134) !== pn.cookieDaPorta(8133) && pn.lerCookie('solar_celular_8133=a; solar_celular_8134=b', pn.cookieDaPorta(8134)) === 'b', 'painel: um login guardado por porta (o Solar instalado e o do código no mesmo computador)');
   const agora = Date.now();
   ok(Object.keys(pn.sessoesValidas({ a: { sessao: { moradorId: 'a' }, em: agora }, b: { sessao: { moradorId: 'b' }, em: agora - 91 * 864e5 }, c: {} }, agora)).join() === 'a', 'painel: sessão vencida ou vazia não vale');
+  {
+    const l = { a: { sessao: { moradorId: 'a' }, em: agora }, d: { sessao: { moradorId: 'd' }, em: agora, dormente: agora + 3600e3 }, v: { sessao: { moradorId: 'v' }, em: agora, dormente: agora - 1 } };
+    ok(Object.keys(pn.sessoesValidas(l, agora)).join() === 'a,d' && Object.keys(pn.sessoesAtivas(l, agora)).join() === 'a', 'painel: quem saiu fica lembrado 12 h (dormente), sem valer como sessão; depois some');
+  }
   const codigoDoPainel = pn.gerarCodigo();
   const codigos = Array.from({ length: 50 }, () => pn.gerarCodigo());
   ok(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(codigoDoPainel) && new Set(codigos).size === 50, 'painel da casa: código de 8 letras e números, sem os que se confundem');
@@ -1034,6 +1038,20 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ctl2.abort();
   await new Promise((r) => setTimeout(r, 150));
   ok(abriu === 'm1,true' && conexoes.map((x) => x.join()).join(';') === 'm1,true;m1,false', 'painel: a conexão do app com a presença avisa quando abre e quando fecha (a dos avisos, sem ela, não)');
+  {
+    // Sair: a sessão dorme 12 h; o celular oferece voltar sem a senha (só o nome) e volta com o mesmo token.
+    const saiu = await pedir('sessao:sair', [], cookie);
+    const lembrado = saiu.headers.getSetCookie().find((c) => /_lembrado=\S/.test(c) && !/Max-Age=0/.test(c))?.split(';')[0] || '';
+    const depois = (await pedir('casa:painel', [], cookie)).status;
+    const lista = (await (await pedir('sessao:lembradas', [], lembrado)).json()).valor;
+    const semNada = (await (await pedir('sessao:lembradas')).json()).valor;
+    const volta = await pedir('sessao:voltar', [], lembrado);
+    const voltou = (await volta.clone().json()).valor;
+    const deNovo = volta.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => !c.includes('_lembrado') && /=\S/.test(c));
+    const dentro = (await pedir('casa:painel', [], deNovo)).status;
+    const outraVez = (await (await pedir('sessao:voltar', [], lembrado)).json()).valor;
+    ok(Boolean(lembrado) && depois === 401 && lista.length === 1 && lista[0].nome === 'Ana' && !JSON.stringify(lista).includes('m1') && semNada.length === 0 && voltou.ok && deNovo === cookie && dentro === 200 && !outraVez.ok, 'painel: quem sai fica lembrado 12 h e volta sem a senha, uma vez');
+  }
   p.esquecer((s) => s.moradorId === 'm1');
   ok((await pedir('casa:painel', [], cookie)).status === 401, 'painel: morador removido, o celular dele sai');
   await (await pedir('sessao:sair', [], cookie)).text();
@@ -1222,6 +1240,61 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   ok(JSON.stringify(ev.noRaio('Vila Nova, SC', raio, ufs)) === '{"cidade":"Vila Nova","km":7}' && !ev.noRaio('Vila Nova, SP', raio, ufs) && !ev.noRaio('Rio de Janeiro, RJ', raio, ufs) && !ev.noRaio('Evento Online', raio, ufs) && ev.noRaio('Serra Alta, sc', raio, ufs)?.km === 14, 'eventos: só os de cidade no raio, com a distância dela');
   ok(JSON.stringify(mo.PREFERENCIAS.streamings(['netflix', 'netflix', 'X Y', 'prime'])) === '["netflix","prime"]', 'séries e filmes: as preferências chegam limpas');
   {
+    const gm = await import('../src/main/gmail.mjs');
+    ok(gm.remetente('"Fulana de Tal" <fulana@exemplo.com>') === 'Fulana de Tal' && gm.remetente('<so@exemplo.com>') === 'so@exemplo.com' && gm.remetente('nada@exemplo.com') === 'nada@exemplo.com', 'gmail: o remetente pelo nome, ou pelo endereço');
+    const r = gm.resumir({ messages: [{ id: 'a' }, { id: 'b' }], nextPageToken: 'x' }, [{ id: 'a', internalDate: '1700000000000', labelIds: ['IMPORTANT'], payload: { headers: [{ name: 'From', value: 'Loja <l@exemplo.com>' }, { name: 'Subject', value: 'Seu pedido' }] } }, null]);
+    ok(r.naoLidos === 2 && r.mais && r.emails.length === 1 && r.emails[0].de === 'Loja' && r.emails[0].assunto === 'Seu pedido' && r.emails[0].importante && !('payload' in r.emails[0]), 'gmail: o resumo leva quantos, quem e o assunto, sem o corpo');
+    ok(gm.ehIdDoGoogle('123456789012-abcdef0123456789abcdef.apps.googleusercontent.com') && !gm.ehIdDoGoogle('abc') && gm.ehSegredoDoGoogle('GOCSPX-abcdefghij_KLMN') && !gm.ehSegredoDoGoogle('segredo'), 'gmail: confere o ID e a chave secreta antes de abrir o login');
+    {
+      // O IMAP do Gmail (a senha de app), contra um servidor de mentira.
+      const { EventEmitter } = await import('node:events');
+      const cab1 = 'From: =?UTF-8?B?Sm/Do28gU2lsdmE=?= <joao@exemplo.com>\r\nSubject: =?ISO-8859-1?Q?Reuni=E3o_amanh=E3?=\r\n\r\n';
+      const cab2 = 'From: Loja <loja@exemplo.com>\r\nSubject: Seu\r\n pedido\r\n\r\n';
+      const lit = (x) => `{${Buffer.byteLength(x, 'latin1')}}\r\n${x}`;
+      const vistos = [];
+      const servidor = (senhaCerta) => () => {
+        const sk = new EventEmitter();
+        const manda = (x) => setImmediate(() => sk.emit('data', Buffer.from(x, 'latin1')));
+        sk.write = (linha) => {
+          const [tag, cmd] = linha.split(' ');
+          vistos.push(cmd);
+          if (cmd === 'LOGIN') return manda(linha.includes(senhaCerta) ? `${tag} OK logado\r\n` : `${tag} NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)\r\n`);
+          if (cmd === 'EXAMINE') return manda(`* 3 EXISTS\r\n${tag} OK [READ-ONLY] INBOX selected\r\n`);
+          if (cmd === 'UID' && linha.includes('SEARCH')) return manda(`* SEARCH 10 12\r\n${tag} OK SEARCH completed\r\n`);
+          if (cmd === 'UID' && linha.includes('FETCH')) return manda(`* 2 FETCH (X-GM-MSGID 1878543210987654321 X-GM-LABELS (\\Important \\Inbox) UID 12 INTERNALDATE "23-Dec-2026 10:00:00 +0000" BODY[HEADER.FIELDS (FROM SUBJECT)] ${lit(cab1)})\r\n* 1 FETCH (X-GM-MSGID 255 X-GM-LABELS (\\Inbox) UID 10 INTERNALDATE "22-Dec-2026 09:00:00 +0000" BODY[HEADER.FIELDS (FROM SUBJECT)] ${lit(cab2)})\r\n${tag} OK Success\r\n`);
+        };
+        sk.end = () => setImmediate(() => sk.emit('close'));
+        manda('* OK Gimap ready\r\n');
+        return sk;
+      };
+      const lido = await gm.lerPorSenha({ email: 'fulana@exemplo.com', senha: 'abcd efgh ijkl mnop' }, { conectar: servidor('abcdefghijklmnop') });
+      ok(lido.naoLidos === 2 && !lido.mais && lido.emails.length === 2, 'gmail (senha de app): conta os não lidos da caixa de entrada');
+      const [e1, e2] = lido.emails;
+      ok(e1.de === 'João Silva' && e1.assunto === 'Reunião amanhã' && e1.importante && e1.id === BigInt('1878543210987654321').toString(16), 'gmail (senha de app): o remetente e o assunto com acento, a marca de importante e o id da web');
+      ok(e2.de === 'Loja' && e2.assunto === 'Seu pedido' && !e2.importante && e2.quando < e1.quando, 'gmail (senha de app): o cabeçalho dobrado, e o mais novo primeiro');
+      ok(vistos.includes('EXAMINE') && !vistos.includes('SELECT') && !vistos.includes('STORE'), 'gmail (senha de app): só olha (EXAMINE), sem marcar nada como lido');
+      ok(await gm.lerPorSenha({ email: 'fulana@exemplo.com', senha: 'zzzzzzzzzzzzzzzz' }, { conectar: servidor('abcdefghijklmnop') }).then(() => false, (e) => /não aceitou/.test(e.message) && !e.message.includes('zzzz')), 'gmail (senha de app): senha errada vira frase, sem a senha');
+      ok(gm.ehSenhaDeApp('abcd efgh ijkl mnop') && !gm.ehSenhaDeApp('abc') && gm.ehEmail('a@b.com') && !gm.ehEmail('ab.com'), 'gmail (senha de app): confere o e-mail e as 16 letras');
+    }
+    const duo = await import('../src/main/duolingo.mjs');
+    const dec = (x) => duo.decidir({ dia: '2026-12-23', hm: '20:30', lembrete: '20:00', avisadoEm: null, ultimoDia: '2026-12-22', ...x });
+    ok(dec({}) === 'lembrar' && dec({ hm: '19:59' }) === null && dec({ hm: '23:00' }) === null && dec({ avisadoEm: '2026-12-23' }) === null, 'duolingo: lembra uma vez, da hora escolhida até as 23 h');
+    ok(dec({ ultimoDia: '2026-12-23', avisadoEm: '2026-12-23' }) === 'tirar' && dec({ ultimoDia: '2026-12-23' }) === null && dec({ ultimoDia: '2026-12-23', avisadoEm: '2026-12-23:feita' }) === null, 'duolingo: fez a lição, o aviso de hoje sai (uma vez)');
+    ok(duo.horaDoLembrete({ duolingo_lembrete: '21:15' }) === '21:15' && duo.horaDoLembrete({ duolingo_lembrete: '25:00' }) === '20:00' && duo.horaDoLembrete({}) === '20:00', 'duolingo: a hora do lembrete, 20:00 sem uma válida');
+    ok(duo.usuarioDe(' @fulano ') === 'fulano' && duo.usuarioDe('https://www.duolingo.com/profile/Fulano_1?via=x') === 'Fulano_1', 'duolingo: o usuário, também colado do endereço do perfil');
+    const resposta = (corpo) => async () => ({ ok: true, json: async () => corpo });
+    const p = await duo.lerPerfil('fulano', { buscar: resposta({ users: [{ streak: 12, streakData: { currentStreak: { endDate: '2026-12-23' } } }] }) });
+    ok(p.sequencia === 12 && p.ultimoDia === '2026-12-23', 'duolingo: a sequência e o último dia do perfil público');
+    ok(await duo.lerPerfil('ninguem', { buscar: resposta({ users: [] }) }).then(() => false, (e) => e.naoAchou === true), 'duolingo: usuário que não existe diz que não achou');
+  }
+  {
+    const pv = await import('../src/main/previsao.mjs');
+    const min = (iso) => Math.round(Date.parse(iso) / 60e3);
+    const londres = pv.solDoDia(51.5, -0.13, '2026-06-21');
+    ok(Math.abs(min(londres.nasce) - min('2026-06-21T03:43:00Z')) <= 3 && Math.abs(min(londres.poe) - min('2026-06-21T20:21:00Z')) <= 3, 'tempo: o nascer e o pôr do sol de um dia (Londres no solstício)');
+    ok(pv.solDoDia(69.65, 18.96, '2026-06-21').nasce === null, 'tempo: sem nascer nem pôr no sol da meia-noite');
+  }
+  {
     const r = mo.PREFERENCIAS.resumoDoDia;
     ok(r({ manha: '06:00', noite: null }) === undefined && r(undefined) === undefined, 'resumo do dia: o padrão (de manhã às 6h) não se grava');
     ok(JSON.stringify(r({ manha: null, noite: '21:30' })) === '{"manha":null,"noite":"21:30"}', 'resumo do dia: desligar a manhã e ligar a noite');
@@ -1344,6 +1417,7 @@ ok(comLuz.faz[0].acao === 'ligar' && comLuz.faz[0].brilho === 100 && !tela.mudar
   const painel = { painelId: 'p1', moradorId: '', nome: 'Sala', perfil: 'morador' };
   ok(av.quemVe(doAdmin, { moradorId: 'm1' }, gente, pessoas) && !av.quemVe(doAdmin, { moradorId: 'm2' }, gente, pessoas) && !av.quemVe(doAdmin, null, gente, pessoas), 'avisos: o celular de cada um vê só os dele');
   ok(!av.quemVe(doAdmin, painel, gente, pessoas) && av.quemVe(daBia, painel, gente, pessoas) && av.quemVe({ para: 'person.caio' }, painel, gente, pessoas), 'avisos: o painel da casa vê os de quem está em casa (ou sem saber), e não os de quem saiu');
+  ok(av.quemVe({ ...daBia, privado: true }, { moradorId: daBia.para }, gente, pessoas) === av.quemVe(daBia, { moradorId: daBia.para }, gente, pessoas) && !av.quemVe({ ...daBia, privado: true }, painel, gente, pessoas), 'avisos: o privado (o resumo do dia) vai ao celular dele, e não ao painel da casa');
   let agora = 1e6;
   const q = av.criarQuadro({ agora: () => agora });
   const a1 = q.aviso({ id: 'chuva', texto: 'Vai chover', minutos: 10 });

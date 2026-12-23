@@ -13,6 +13,8 @@ export interface Dia30 {
   chance: number | null;
   condicao: string | null;
   tendencia: boolean;
+  nasce?: string | null; // o nascer e o pôr do sol (ISO), calculados no main
+  poe?: string | null;
 }
 
 const SEMANA = diasDaSemana('narrow');
@@ -21,6 +23,7 @@ const dataLocal = (iso: string) => {
   const [a, m, d] = iso.split('-').map(Number);
   return new Date(a, m - 1, d);
 };
+const horaDe = (iso: string) => new Date(iso).toLocaleTimeString(LOCAL, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const graus = (v: number | null) => (v == null ? '–' : `${Math.round(v)}°`);
 // Nos dias de tendência não há condição: o ícone sai da chance de chuva.
 const condicaoDoDia = (d: Dia30) => d.condicao ?? ((d.chance ?? 0) >= 60 ? 'rainy' : (d.chance ?? 0) >= 30 ? 'partlycloudy' : 'sunny');
@@ -40,7 +43,7 @@ export default function Calendario30({ dias, em }: { dias: Dia30[] | null; em: n
   // Um bloco por mês, cada um com a sua grade.
   const meses: Dia30[][] = [];
   for (const d of dias) {
-    const ultimo = meses.at(-1);
+    const ultimo = meses[meses.length - 1]; // sem Array.at: o WebView do Chrome 87 não tem
     if (ultimo && ultimo[0].data.slice(0, 7) === d.data.slice(0, 7)) ultimo.push(d);
     else meses.push([d]);
   }
@@ -65,10 +68,11 @@ export default function Calendario30({ dias, em }: { dias: Dia30[] | null; em: n
                 const c = condicaoDoDia(d);
                 const dia = dataLocal(d.data);
                 return (
-                  <div key={d.data} className={`tempo30-dia ${tom(c)} ${d.tendencia ? 'tendencia' : ''} ${d === dias[0] ? 'hoje' : ''}`}
-                    title={`${dia.toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'long' })}: ${nomeDe(c) || ''}${d.chance != null ? t(', {chance}% de chance de chuva', { chance: d.chance }) : ''}`}>
+                  <div key={d.data} className={`tempo30-dia ${tom(c)} ${d.tendencia ? 'tendencia' : ''} ${d === dias[0] ? 'dia-de-hoje' : ''}`}
+                    title={`${dia.toLocaleDateString(LOCAL, { weekday: 'long', day: 'numeric', month: 'long' })}: ${nomeDe(c) || ''}${d.chance != null ? t(', {chance}% de chance de chuva', { chance: d.chance }) : ''}${d.nasce && d.poe ? `. ${t('Sol: nasce {nasce}, pôr {poe}', { nasce: horaDe(d.nasce), poe: horaDe(d.poe) })}` : ''}`}>
                     <span className="tempo30-topo"><span className="tempo30-numero">{dia.getDate()}</span><Icone nome={iconeDe(c)} /></span>
                     <span className="tempo30-temps"><b>{graus(d.max)}</b> <span className="apagado">{graus(d.min)}</span></span>
+                    {d.nasce && d.poe && <span className="tempo30-sol" aria-hidden="true"><Icone nome="sol" />{horaDe(d.nasce)}<Icone nome="lua" />{horaDe(d.poe)}</span>}
                   </div>
                 );
               })}

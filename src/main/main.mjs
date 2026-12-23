@@ -17,7 +17,7 @@ import { garantirPets } from './banheiro.mjs';
 import * as tg from './telegram.mjs';
 import { agendaDe, comAgendasNovas, feriados, linksDe, listaDeAgendas, semAgenda } from './agenda.mjs';
 import { criarFeriados, lerCidade } from './feriados.mjs';
-import { buscarLugares, criarPrevisao, localLimpo, nomeDoPonto, tempoDoLugar } from './previsao.mjs';
+import { buscarLugares, criarPrevisao, localLimpo, nomeDoPonto, solDoDia, tempoDoLugar } from './previsao.mjs';
 import { criarCinema } from './cinema.mjs';
 import * as historico from './historico.mjs';
 import { impressorasDe } from './impressora.mjs';
@@ -32,7 +32,7 @@ import { lerPermissoes, salvarPermissoes, nivel, regrasDe, acessoDoAparelho, mud
 import { definirLocal, definirPreferencias, definirSegredo, lerMoradores, moradoresParaTela, naTela, CHAVES_PESSOAIS, CAMPOS_PESSOAIS, garantirGrupos, grupoDoPerfil, semCelular, GRUPO_TODOS, PRESENCA, pacoteDaPresenca, rastreadorNaPessoa, RESUMO_PADRAO } from './moradores.mjs';
 import { instalarCasa, salvarMoradoresCasa, salvarMeuPerfil, limpos } from './fluxo.mjs';
 import * as rede from './rede.mjs';
-import { usarIdioma, idiomaAgora, t, nt } from './traduzir.mjs';
+import { usarIdioma, idiomaAgora, noIdioma, t, nt } from './traduzir.mjs';
 import { IDIOMAS } from './idiomas.mjs';
 import * as integ from './integracoes.mjs';
 import { procurarBambu } from './bambu-rede.mjs';
@@ -40,9 +40,11 @@ import * as fluxos from './fluxos.mjs';
 import { arrumarItens, servicoDaAcao } from './compras.mjs';
 import { lerRotinas, salvarRotina, ligarRotina, salvarMinha, apagarMinha } from './rotinas.mjs';
 import { criarQuadro, quemVe, paraTela } from './avisos.mjs';
-import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO, gerarCodigo, resumoDoCodigo, MINUTOS_DO_CODIGO } from './painel.mjs';
+import { criarPainel, enderecos, liberarNoFirewall, PORTA_PADRAO, gerarCodigo, resumoDoCodigo, MINUTOS_DO_CODIGO, HORAS_LEMBRADO } from './painel.mjs';
 import { criarEventos } from './eventos.mjs';
 import * as spotifyApi from './spotify.mjs';
+import * as gmailApi from './gmail.mjs';
+import * as duolingo from './duolingo.mjs';
 import { criarComputador } from './computador.mjs';
 import { iniciarPresencaNoMac } from './presenca.mjs';
 import { abriuAoLigar, iniciaComSistema, iniciarComSistema, podeIniciarComSistema } from './inicio.mjs';
@@ -88,7 +90,15 @@ let vistaAtual = null;
 let bandeja = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => mostrar());
+else if (process.argv.includes('--sair')) app.exit(0); // --sair sem o Solar aberto: nada a fazer (nem desligar a casa)
+// As notificações do Windows (o resumo do dia) precisam do mesmo id do atalho que o instalador cria.
+if (process.platform === 'win32') app.setAppUserModelId('casa.solar.app');
+// Abrir de novo mostra a janela; "Solar.exe --sair" (o instalador) pede para sair de verdade, desligando a casa.
+app.on('second-instance', (_e, argv) => (argv.includes('--sair') ? app.quit() : mostrar()));
+// Fechar a janela (o X) só a esconde: o Solar fica no ícone perto do relógio, com a casa ligada. Sair de verdade é
+// pelo menu do ícone (Sair), pelo instalador ou quando o computador desliga.
+let saindo = false;
+const fecharEsconde = () => lerConfig()?.fecharEsconde !== false; // Meu perfil, Este computador
 
 const enviar = (canal, dados) => {
   janela?.webContents.send(canal, dados);
@@ -144,12 +154,26 @@ function criarJanela() {
   });
   janela.loadFile(renderer('dist/index.html')); // gerado do React por "npm run telas"
   if (comecarMinimizada) janela.once('ready-to-show', () => janela?.minimize());
-  // Fechar a janela é sair do Solar: a casa (os contêineres) para junto (ver "Casa sob o Solar").
+  // Fechar a janela só a esconde (o Solar fica no ícone perto do relógio); sair pelo menu do ícone para a casa junto.
+  janela.on('close', (e) => {
+    // Já escondida, o pedido de fechar vem de fora (o taskkill do instalador antigo): aí sai.
+    if (saindo || !bandeja || !janela?.isVisible() || !fecharEsconde()) return;
+    e.preventDefault();
+    janela.hide();
+    avisarQueFicaNaBandeja();
+  });
+  janela.on('session-end', () => { saindo = true; }); // o Windows desligando ou saindo da conta
   janela.on('closed', () => { janela = null; vista = null; vistaAtual = null; });
   janela.on('resize', () => enviar('janela:redimensionou'));
   if (DEV) janela.on('page-title-updated', (e, texto) => { e.preventDefault(); janela.setTitle(texto + ' (dev)'); });
 }
 
+// Na primeira vez que a janela some, um balão no ícone conta onde o Solar ficou (só uma vez).
+function avisarQueFicaNaBandeja() {
+  if (lerConfig()?.avisouBandeja || process.platform !== 'win32') return;
+  salvarConfig({ avisouBandeja: true });
+  bandeja?.displayBalloon({ title: 'Solar', content: t('O Solar continua aberto aqui, perto do relógio, e a casa segue ligada. Para sair, clique com o botão direito no ícone e em Sair.'), iconType: 'info' });
+}
 function criarBandeja() {
   const icone = nativeImage.createFromPath(renderer(ICONE)).resize({ width: 18, height: 18 });
   bandeja = new Tray(icone);
@@ -391,9 +415,14 @@ ipcMain.handle('rede:conectar', async (_e, endereco) => {
   soAntesDeInstalar();
   try {
     const a = await rede.casaEm(endereco);
-    salvarConfig({ instalado: true, casa: a.casa, assistente: '', haUrl: a.urls[0], haClientId: '', sessao: null, destino: { tipo: 'rede', id: a.id, url: a.urls[0] } });
+    // Esta casa foi deixada há menos de 12 h: volta com quem estava dentro, sem pedir o login.
+    const casasLembradas = valendo(lerSegredos().casasLembradas);
+    const volta = casasLembradas[a.id];
+    delete casasLembradas[a.id];
+    salvarSegredos({ casasLembradas, ...(volta && { refresh_token: volta.refresh_token || '', lembrados: volta.lembrados || {} }) });
+    salvarConfig({ instalado: true, casa: volta?.casa || a.casa, assistente: volta?.assistente || '', haUrl: a.urls[0], haClientId: volta?.haClientId || '', ...(volta?.haUsuario && { haUsuario: volta.haUsuario }), sessao: volta?.sessao || null, destino: { tipo: 'rede', id: a.id, url: a.urls[0] } });
     acompanharRede();
-    return { ok: true };
+    return { ok: true, entrou: Boolean(volta) };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -510,7 +539,7 @@ ipcMain.handle('perfil:ler', async () => {
       telegram: Boolean(String(m.telegram_chat || '').trim()),
       local: m.local_tempo || null,
       perfil: { id: m.perfil, nome: perfis[m.perfil]?.rotulo || m.perfil, descricao: perfis[m.perfil]?.descricao || '' },
-      campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => naTela({ chave, rotulo: chave === 'assistente' ? nt('Nome do seu mordomo') : rotulo, ajuda, segredo, multilinha })),
+      campos: CAMPOS_PESSOAIS.filter((c) => c.chave !== 'agendas').map(({ chave, rotulo, ajuda, segredo, multilinha }) => naTela({ chave, rotulo: chave === 'assistente' ? nt('Nome do seu mordomo') : rotulo, ajuda: chave === 'assistente' ? nt('O nome com que o seu bot próprio se apresenta. Em branco, o da assistente da casa.') : ajuda, segredo, multilinha })),
       valores: Object.fromEntries(CAMPOS_PESSOAIS.filter((c) => !c.segredo).map((c) => [c.chave, m[c.chave] || ''])),
       preenchidos: CAMPOS_PESSOAIS.filter((c) => c.segredo && m[c.chave]).map((c) => c.chave),
       permissoes: {
@@ -764,6 +793,75 @@ ipcMain.handle('spotify:desligar', async () => {
   try {
     const { m } = await euMorador();
     await gravarContaDoSpotify(m.id, null);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+// Gmail de cada morador (gmail.mjs), só leitura: a conta fica nos segredos dele, com a chave do app que ele criou no
+// Google Cloud pelo passo a passo de Meu perfil. Ligar abre o navegador do computador (a volta é no 127.0.0.1).
+const contaDoGmail = async (id) => {
+  const m = (await contexto(), moradoresCache?.find((x) => x.id === id));
+  try {
+    return m?.gmail ? JSON.parse(m.gmail) : null;
+  } catch {
+    return null;
+  }
+};
+async function gravarContaDoGmail(id, conta) {
+  await definirSegredo(lerConfig().destino, id, 'gmail', conta ? JSON.stringify(conta) : '');
+  const m = moradoresCache?.find((x) => x.id === id);
+  if (m) m.gmail = conta ? JSON.stringify(conta) : '';
+  gmail.esquecer(id);
+}
+const gmail = gmailApi.criarGmail({ lerConta: contaDoGmail, gravarConta: gravarContaDoGmail });
+ipcMain.handle('gmail:ler', async (_e, { forcar } = {}) => {
+  try {
+    if (rede.ehRede(lerConfig())) return { ok: true, rede: true };
+    if (sessaoAtual()?.painelId) return { ok: true, semConta: true }; // o painel da casa não é de ninguém
+    const { m } = await euMorador();
+    return { ok: true, ...(await gmail.ler(m.id, { forcar: Boolean(forcar) })) };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('gmail:ligar', async (_e, pedido = {}) => {
+  try {
+    if (peloCelular()) return { ok: false, mensagem: t('O Gmail se liga pelo Solar do computador.') };
+    if (rede.ehRede(lerConfig())) return { ok: false, mensagem: t('O Gmail se liga no Solar que cuida da casa.') };
+    const { m } = await euMorador();
+    const clientId = String(pedido?.clientId || '').trim();
+    const segredo = String(pedido?.segredo || '').trim();
+    if (!gmailApi.ehIdDoGoogle(clientId)) return { ok: false, mensagem: t('O ID do cliente termina em .apps.googleusercontent.com. Confira o que foi copiado.') };
+    if (!gmailApi.ehSegredoDoGoogle(segredo)) return { ok: false, mensagem: t('A chave secreta começa com GOCSPX-. Confira o que foi copiado.') };
+    const conta = await gmailApi.entrar({ clientId, segredo, abrir: (u) => shell.openExternal(u) });
+    await gravarContaDoGmail(m.id, conta);
+    return { ok: true, email: conta.email };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+// O jeito fácil: o e-mail e a senha de app (gmail.mjs, lerPorSenha). Confere entrando antes de guardar.
+ipcMain.handle('gmail:ligar-senha', async (_e, pedido = {}) => {
+  try {
+    if (rede.ehRede(lerConfig())) return { ok: false, mensagem: t('O Gmail se liga no Solar que cuida da casa.') };
+    if (sessaoAtual()?.painelId) return { ok: false, mensagem: t('O painel da casa não tem Gmail.') };
+    const { m } = await euMorador();
+    const email = String(pedido?.email || '').trim().toLowerCase();
+    const senha = gmailApi.senhaDeApp(pedido?.senha);
+    if (!gmailApi.ehEmail(email)) return { ok: false, mensagem: t('Confira o e-mail: ele precisa ser como nome@gmail.com.') };
+    if (!gmailApi.ehSenhaDeApp(senha)) return { ok: false, mensagem: t('A senha de app tem 16 letras (o Google mostra em 4 grupos de 4). Confira o que foi copiado.') };
+    await gmailApi.lerPorSenha({ email, senha }, { soEntrar: true });
+    await gravarContaDoGmail(m.id, { tipo: 'senha', email, senha });
+    return { ok: true, email };
+  } catch (e) {
+    return { ok: false, mensagem: semTokenNoErro(e) };
+  }
+});
+ipcMain.handle('gmail:desligar', async () => {
+  try {
+    const { m } = await euMorador();
+    await gravarContaDoGmail(m.id, null);
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: semTokenNoErro(e) };
@@ -1269,7 +1367,11 @@ const localDeQuemUsa = async () => (await contexto().catch(() => ({}))).eu?.loca
 ipcMain.handle('casa:tempo', async () => {
   try {
     const local = await localDeQuemUsa();
-    return { ok: true, tempo: local ? await tempoDoLugar(local) : await central.tempo() };
+    const tempo = local ? await tempoDoLugar(local) : await central.tempo();
+    // O nascer e o pôr do sol de cada dia (a página do Tempo mostra no dia e na hora escolhida).
+    const lugar = local || (tempo?.dias?.length ? await central.lugarDaCasa().catch(() => null) : null);
+    if (tempo?.dias && lugar) tempo.dias = tempo.dias.map((d) => ({ ...d, ...solDoDia(lugar.latitude, lugar.longitude, diaDe(new Date(d.quando))) }));
+    return { ok: true, tempo };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1285,7 +1387,9 @@ ipcMain.handle('tempo:30', async () => {
       previsoes30.set(chave, criarPrevisao(local ? async () => local : central.lugarDaCasa, arquivo));
     }
     const r = await previsoes30.get(chave)();
-    return { ok: true, dias: r?.dias || [], em: r?.em || null };
+    const lugar = local || (await central.lugarDaCasa().catch(() => null));
+    const dias = (r?.dias || []).map((d) => (lugar ? { ...d, ...solDoDia(lugar.latitude, lugar.longitude, d.data) } : d));
+    return { ok: true, dias, em: r?.em || null };
   } catch (e) {
     return { ok: false, mensagem: e.message };
   }
@@ -1909,6 +2013,210 @@ ipcMain.handle('avisos:responder', async (_e, id, valor) => {
   }
 });
 
+// ---------- O resumo do dia como aviso (hoje/BomDia.tsx na tela) ----------
+// Na hora que cada morador escolheu em Meu perfil (de manhã, o dia de hoje; à noite, o de amanhã), o Solar monta o resumo
+// no idioma dele e manda como aviso só ao celular dele (o app mostra a notificação, mesmo fechado; o painel da casa não
+// vê, porque a agenda é de cada um) e, se ele é quem está neste computador, como notificação do Windows, que abre o
+// resumo na tela. Uma vez por dia cada um (resumos.json), e só nos 30 minutos depois da hora: o Solar aberto mais tarde
+// fica com o resumo na tela, que abre sozinho no primeiro uso.
+const RESUMO_ATRASO_MS = 30 * 60e3;
+const arquivoDosResumos = () => path.join(app.getPath('userData'), 'resumos.json');
+const lerResumosMandados = () => { try { return JSON.parse(fs.readFileSync(arquivoDosResumos(), 'utf8')) || {}; } catch { return {}; } };
+const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const horaCurta = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// semDuolingo: sem a linha da lição de hoje (o "amanhã" que o app guarda para ver fora de casa).
+async function textoDoResumo(m, quando, { semDuolingo = false } = {}) {
+  const noite = quando === 'noite';
+  const sessao = { moradorId: m.id, nome: m.nome, perfil: m.perfil };
+  const pedir = (canal, ...args) => doCelular.run({ sessao }, () => TRATADORES.get(canal)(null, ...args)).catch(() => null);
+  return noIdioma(m.idioma || idiomaDaTela || app.getLocale(), async () => {
+    const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    const inicio = noite ? new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1).getTime() : hoje.getTime();
+    const fim = new Date(new Date(inicio).getFullYear(), new Date(inicio).getMonth(), new Date(inicio).getDate() + 1).getTime();
+    const agora = Date.now();
+    const [agenda, tarefas, tempo, emails] = await Promise.all([pedir('agenda:eventos', { de: inicio, ate: fim }), pedir('hoje:tarefas'), pedir('casa:tempo'), pedir('gmail:ler', { forcar: true })]);
+    const linhas = [];
+    // O tempo: de manhã, o de agora; a mínima, a máxima e a hora da chuva do dia.
+    const tp = tempo?.ok && tempo.tempo;
+    if (tp) {
+      const dia = diaDe(new Date(inicio));
+      const horas = (tp.horas || []).filter((h) => { const q = Date.parse(h.quando); return q >= Math.max(agora - 3600e3, inicio) && q < fim; });
+      const d = (tp.dias || []).find((x) => diaDe(new Date(x.quando)) === dia);
+      const temps = horas.map((h) => h.temperatura);
+      const min = d ? d.min : temps.length ? Math.min(...temps) : null;
+      const max = d ? d.max : temps.length ? Math.max(...temps) : null;
+      const chuva = horas.find((h) => Date.parse(h.quando) > agora && h.chuva >= 0.5);
+      const partes = [];
+      if (!noite && Number.isFinite(tp.temperatura)) partes.push(t('{n}° agora', { n: Math.round(tp.temperatura) }));
+      if (min != null && max != null) partes.push(t('mín. {min}° / máx. {max}°', { min: Math.round(min), max: Math.round(max) }));
+      const sobreChuva = chuva ? t('Chuva perto das {hora}. Leve guarda-chuva.', { hora: horaCurta(Date.parse(chuva.quando)) })
+        : noite && d && d.chuva >= 0.5 ? t('Chuva prevista para amanhã. Leve guarda-chuva.')
+        : noite ? t('Sem chuva prevista para amanhã.') : t('Sem chuva prevista para hoje.');
+      if (partes.length || !noite || d) linhas.push(`${partes.length ? `${partes.join(', ')}. ` : ''}${sobreChuva}`);
+    }
+    // A agenda: o que falta do dia (de manhã) ou o dia todo (à noite).
+    if (agenda?.ok) {
+      const evs = (agenda.eventos || []).filter((e) => !e.recusado && !e.cancelado && e.agenda !== 'feriados' && e.fim > Math.max(agora, inicio) && e.inicio < fim)
+        .sort((a, b) => Number(b.diaTodo) - Number(a.diaTodo) || a.inicio - b.inicio);
+      const feriado = (agenda.eventos || []).find((e) => e.agenda === 'feriados' && e.inicio < fim && e.fim > inicio);
+      if (feriado) linhas.push(t('Feriado: {nome}.', { nome: feriado.titulo }));
+      if (evs.length) linhas.push(`${t('Agenda')}: ${evs.slice(0, 8).map((e) => `${e.diaTodo ? t('dia todo') : horaCurta(e.inicio)} ${e.titulo}`).join(' · ')}${evs.length > 8 ? ` ${t('e mais {n}', { n: evs.length - 8 })}` : ''}`);
+      else if (!agenda.semLinks) linhas.push(noite ? t('Agenda livre amanhã.') : t('Agenda livre hoje.'));
+    }
+    // As tarefas do dia e as que ficaram para trás.
+    if (tarefas?.ok && !tarefas.semToken && !tarefas.rede) {
+      const dia = diaDe(new Date(inicio));
+      const lista = (tarefas.tarefas || []).filter((x) => (x.vence && x.vence.slice(0, 10) <= dia) || (x.prazo && x.prazo <= dia));
+      if (lista.length) linhas.push(`${t('Tarefas')}: ${lista.slice(0, 8).map((x) => x.texto).join(' · ')}${lista.length > 8 ? ` ${t('e mais {n}', { n: lista.length - 8 })}` : ''}`);
+      else linhas.push(noite ? t('Nenhuma tarefa para amanhã.') : t('Nenhuma tarefa para hoje.'));
+    }
+    // Os e-mails não lidos (com o Gmail ligado): quantos e de quem são os mais novos.
+    if (emails?.ok && !emails.semConta && emails.naoLidos) {
+      const n = emails.mais ? `${emails.naoLidos}+` : emails.naoLidos;
+      const de = [...new Set((emails.emails || []).map((e) => e.de).filter(Boolean))].slice(0, 3).join(', ');
+      linhas.push(`${emails.naoLidos === 1 ? t('1 e-mail não lido') : t('{n} e-mails não lidos', { n })}${de ? `: ${de}` : ''}`);
+    }
+    // A lição do Duolingo de hoje, se ainda falta (com o usuário em Meu perfil).
+    if (!semDuolingo && duolingo.usuarioDe(m.duolingo_usuario)) {
+      const d = await lerDuolingo(m).catch(() => null);
+      if (d && !d.erro && d.ultimoDia !== diaDe(new Date())) linhas.push(d.sequencia > 1 ? t('Duolingo: falta a lição de hoje ({dias} dias seguidos).', { dias: d.sequencia }) : t('Duolingo: falta a lição de hoje.'));
+    }
+    const titulo = noite ? t('Boa noite, {nome}', { nome: m.nome }) : t('Bom dia, {nome}', { nome: m.nome });
+    return { titulo, texto: linhas.join('\n') || (noite ? t('Agenda livre amanhã.') : t('Agenda livre hoje.')) };
+  });
+}
+// O dia de quem usa, em texto, para o app do celular guardar e mostrar fora de casa (sem conexão com o Solar): o que
+// falta de hoje e o de amanhã. O painel da casa não é de ninguém: nada.
+ipcMain.handle('resumo:texto', async () => {
+  try {
+    if (sessaoAtual()?.painelId) return { ok: true, nada: true };
+    const { m } = await euMorador();
+    const hoje = await textoDoResumo(m, 'manha');
+    const amanha = await textoDoResumo(m, 'noite', { semDuolingo: true });
+    return { ok: true, dia: diaDe(new Date()), hoje: hoje.texto, amanha: amanha.texto };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+async function mandarResumo(m, quando) {
+  const { titulo, texto } = await textoDoResumo(m, quando);
+  const i = quadro.aviso({ id: `resumo_${quando}_${m.id}`, titulo, texto, para: m.id, privado: true, minutos: 180 });
+  if (i) {
+    const ve = await quemVeAgora();
+    painel?.avisarSe('aviso:novo', paraTela(i), (s) => ve(i, s));
+  }
+  if (lerConfig().sessao?.moradorId === m.id && Notification.isSupported()) {
+    const n = new Notification({ title: titulo, body: texto, icon: nativeImage.createFromPath(renderer(ICONE)) });
+    n.on('click', () => {
+      mostrar();
+      janela?.webContents.send('resumo:abrir', quando);
+    });
+    n.show();
+  }
+  console.log(`resumo do dia (${quando}) mandado a um morador`);
+}
+async function conferirResumos() {
+  const c = lerConfig();
+  if (!c?.instalado || rede.ehRede(c)) return;
+  await contexto().catch(() => {});
+  const mandados = lerResumosMandados();
+  const agora = new Date();
+  let mudou = false;
+  for (const m of moradoresCache || []) {
+    const escolha = m.resumoDoDia || RESUMO_PADRAO;
+    for (const quando of ['manha', 'noite']) {
+      const h = escolha[quando];
+      if (!h) continue;
+      const [hh, mm] = h.split(':').map(Number);
+      const marcada = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), hh, mm).getTime();
+      const chave = `${m.id}|${quando}`;
+      if (agora.getTime() < marcada || agora.getTime() >= marcada + RESUMO_ATRASO_MS || mandados[chave] === diaDe(agora)) continue;
+      mandados[chave] = diaDe(agora);
+      mudou = true;
+      await mandarResumo(m, quando).catch((e) => console.log('resumo do dia:', e.message));
+    }
+  }
+  if (mudou) fs.writeFileSync(arquivoDosResumos(), JSON.stringify(mandados));
+}
+
+// ---------- O lembrete do Duolingo (duolingo.mjs) ----------
+// O perfil público de cada morador que pôs o usuário em Meu perfil, lido a cada 15 min; o lembrete vai pela assistente
+// (script.solar_avisar: o Telegram dele e os celulares). O dia de cada lembrete fica em duolingo.json (userData).
+const duolingoLido = new Map(); // morador -> { usuario, sequencia, ultimoDia, em, erro, naoAchou }
+const arquivoDoDuolingo = () => path.join(app.getPath('userData'), 'duolingo.json');
+const lerDuolingoAvisado = () => { try { return JSON.parse(fs.readFileSync(arquivoDoDuolingo(), 'utf8')) || {}; } catch { return {}; } };
+const DUOLINGO_TEXTO = nt('Falta a lição de hoje. A sequência é de {dias} dias: não deixe zerar.');
+const DUOLINGO_TEXTO_SEM = nt('Falta a lição de hoje.');
+async function lerDuolingo(m, { forcar = false } = {}) {
+  const usuario = duolingo.usuarioDe(m.duolingo_usuario);
+  const antes = duolingoLido.get(m.id);
+  if (!forcar && antes && antes.usuario === usuario && Date.now() - antes.em < duolingo.CICLO_MS - 60e3) return antes;
+  let lido;
+  try {
+    lido = { usuario, ...(await duolingo.lerPerfil(usuario)), em: Date.now() };
+  } catch (e) {
+    lido = { usuario, sequencia: antes?.usuario === usuario ? antes.sequencia : null, ultimoDia: antes?.usuario === usuario ? antes.ultimoDia : null, em: Date.now(), erro: e.message, naoAchou: Boolean(e.naoAchou) };
+  }
+  duolingoLido.set(m.id, lido);
+  return lido;
+}
+async function conferirDuolingo() {
+  const c = lerConfig();
+  if (!c?.instalado || rede.ehRede(c)) return;
+  await contexto().catch(() => {});
+  const avisado = lerDuolingoAvisado();
+  const agora = new Date();
+  const dia = diaDe(agora);
+  const hm = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  let mudou = false;
+  for (const m of moradoresCache || []) {
+    if (!duolingo.usuarioDe(m.duolingo_usuario)) continue;
+    const lido = await lerDuolingo(m, { forcar: true });
+    if (lido.erro) continue;
+    const id = `duolingo_${m.id}`;
+    const fazer = duolingo.decidir({ ultimoDia: lido.ultimoDia, avisadoEm: avisado[m.id], dia, hm, lembrete: duolingo.horaDoLembrete(m) });
+    if (fazer === 'tirar') {
+      quadro.tirar(`aviso:${id}`);
+      painel?.avisar('aviso:fim', { chave: `aviso:${id}`, resposta: '', quem: '', origem: '', semResposta: true });
+      avisado[m.id] = `${dia}:feita`;
+      mudou = true;
+    } else if (fazer === 'lembrar') {
+      const modelo = lido.sequencia > 1 ? DUOLINGO_TEXTO : DUOLINGO_TEXTO_SEM;
+      const valores = { dias: String(lido.sequencia) };
+      try {
+        await central.chamarScript('solar_avisar', { id, titulo: 'Duolingo', texto: noIdioma(m.idioma || app.getLocale(), () => t(modelo, valores)), modelo, valores, para: m.id, minutos: 180 });
+        avisado[m.id] = dia;
+        mudou = true;
+        console.log('duolingo: lembrete mandado a um morador');
+      } catch (e) {
+        console.log('duolingo: o lembrete falhou:', e.message);
+      }
+    }
+  }
+  if (mudou) fs.writeFileSync(arquivoDoDuolingo(), JSON.stringify(avisado));
+}
+// Para a página Hoje e Meu perfil: a sequência de quem está usando e se a lição de hoje já foi.
+ipcMain.handle('duolingo:ler', async (_e, { forcar } = {}) => {
+  try {
+    if (sessaoAtual()?.painelId) return { ok: true, semUsuario: true };
+    const { m } = await euMorador();
+    if (!duolingo.usuarioDe(m.duolingo_usuario)) return { ok: true, semUsuario: true, lembrete: duolingo.horaDoLembrete(m) };
+    const lido = await lerDuolingo(m, { forcar: Boolean(forcar) });
+    const hm = new Date().toTimeString().slice(0, 5);
+    return {
+      ok: true,
+      usuario: lido.usuario,
+      sequencia: lido.sequencia,
+      feitaHoje: lido.ultimoDia === diaDe(new Date()),
+      lembrete: duolingo.horaDoLembrete(m),
+      passouDaHora: hm >= duolingo.horaDoLembrete(m),
+      ...(lido.erro && { erro: lido.naoAchou ? t('O Duolingo não achou o usuário {usuario}. Confira o nome no seu perfil do Duolingo.', { usuario: lido.usuario }) : t('Não deu para ler o Duolingo agora.') }),
+    };
+  } catch (e) {
+    return { ok: false, mensagem: e.message };
+  }
+});
+
 // ---------- Presença pelo app do Android ----------
 // O app, no celular pessoal (o Vigia), fica ligado ao Solar pela rede de casa (a conexão dos avisos, com ?presenca=1):
 // enquanto ela está aberta, o morador está em casa, e o Solar repassa um sinal a cada minuto. Quem conta é o Solar, e não
@@ -2152,7 +2460,13 @@ soAdmin('painel:ligar', async (_e, ligar) => {
 
 // Abrir o Solar quando o computador liga. No computador da casa, só um administrador muda (é o que liga a casa sozinha);
 // num Solar só conectado pela rede, quem está usando o computador.
-ipcMain.handle('inicio:ler', async () => ({ ok: true, pode: podeIniciarComSistema() && !peloCelular(), ligado: iniciaComSistema(), mexe: rede.ehRede(lerConfig()) || (await souAdmin()) }));
+ipcMain.handle('inicio:ler', async () => ({ ok: true, pode: podeIniciarComSistema() && !peloCelular(), ligado: iniciaComSistema(), mexe: rede.ehRede(lerConfig()) || (await souAdmin()), esconde: fecharEsconde() }));
+// O X da janela: esconder perto do relógio (o padrão) ou sair de verdade, desligando a casa. Vale neste computador.
+ipcMain.handle('janela:fechar-esconde', (_e, sim) => {
+  if (peloCelular()) throw new Error(t('Isso se faz no computador.'));
+  salvarConfig({ fecharEsconde: Boolean(sim) });
+  return { ok: true, esconde: fecharEsconde(), mensagem: sim ? t('Fechar a janela deixa o Solar perto do relógio.') : t('Fechar a janela sai do Solar e desliga a casa.') };
+});
 ipcMain.handle('inicio:mudar', async (_e, sim) => {
   if (peloCelular()) throw new Error(t('Isso se faz no computador.'));
   if (!rede.ehRede(lerConfig()) && !(await souAdmin())) throw new Error(t('Só um administrador pode fazer isso.'));
@@ -2161,7 +2475,48 @@ ipcMain.handle('inicio:mudar', async (_e, sim) => {
   return { ok: true, ligado: iniciaComSistema(), mensagem: sim ? t('O Solar vai abrir quando o computador ligar.') : t('O Solar não abre mais sozinho.') };
 });
 
+// ---------- Quem sai fica lembrado por 12 h ----------
+// Trocar de usuário: a entrada oferece voltar sem a senha (sessao:lembradas, sessao:voltar). Na casa da rede, guarda junto
+// o acesso de quem saiu (nos segredos, cifrados). Conectar em outra casa: a casa toda fica lembrada (casasLembradas), e
+// voltar a ela entra direto. Os celulares têm o mesmo, no painel.mjs.
+const LEMBRAR_MS = HORAS_LEMBRADO * 3600e3;
+const valendo = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, x]) => x?.ate > Date.now()));
+function lembrarQuemSai() {
+  const c = lerConfig();
+  if (!c?.sessao) return;
+  const seg = lerSegredos();
+  const chave = c.sessao.moradorId || `admin:${c.haUsuario || ''}`;
+  const item = { sessao: c.sessao, ate: Date.now() + LEMBRAR_MS, ...(rede.ehRede(c) && { refresh_token: seg.refresh_token, haUsuario: c.haUsuario, haClientId: c.haClientId }) };
+  salvarSegredos({ lembrados: { ...valendo(seg.lembrados), [chave]: item } });
+}
+ipcMain.handle('sessao:lembradas', () => {
+  if (lerConfig()?.sessao) return [];
+  return Object.entries(valendo(lerSegredos().lembrados)).map(([chave, x]) => ({ chave, nome: x.sessao.nome }));
+});
+ipcMain.handle('sessao:voltar', (_e, { chave } = {}) => {
+  const seg = lerSegredos();
+  const lembrados = valendo(seg.lembrados);
+  const x = lembrados[String(chave)];
+  if (!x) return { ok: false, mensagem: t('Passou o tempo: entre com o usuário e a senha.') };
+  delete lembrados[String(chave)];
+  salvarSegredos({ lembrados, ...(x.refresh_token && { refresh_token: x.refresh_token }) });
+  if (x.refresh_token) {
+    salvarConfig({ haUsuario: x.haUsuario, haClientId: x.haClientId });
+    central.desconectar();
+  }
+  moradoresCache = null;
+  salvarConfig({ sessao: x.sessao });
+  pintarJanela();
+  return { ok: true, sessao: x.sessao };
+});
+ipcMain.handle('sessao:esquecer-lembrada', (_e, { chave } = {}) => {
+  const lembrados = valendo(lerSegredos().lembrados);
+  delete lembrados[String(chave)];
+  salvarSegredos({ lembrados });
+  return { ok: true };
+});
 ipcMain.handle('sessao:sair', () => {
+  lembrarQuemSai();
   salvarConfig({ sessao: null });
   pintarJanela();
   mostrarVista(null);
@@ -2206,7 +2561,15 @@ ipcMain.handle('casa:esquecer', async () => {
   if (response !== 1) return false;
   clearInterval(acompanhando);
   mostrarVista(null);
-  apagarConfig();
+  // Casa da rede: fica lembrada por 12 h (quem estava dentro e o acesso dele); voltar a ela entra direto.
+  const antes = lerConfig();
+  const seg = lerSegredos();
+  const casasLembradas = valendo(seg.casasLembradas);
+  if (daRede && antes?.destino?.id && antes.sessao) {
+    casasLembradas[antes.destino.id] = { ate: Date.now() + LEMBRAR_MS, casa: antes.casa, assistente: antes.assistente, sessao: antes.sessao, haUsuario: antes.haUsuario, haClientId: antes.haClientId, refresh_token: seg.refresh_token, lembrados: valendo(seg.lembrados) };
+  }
+  if (Object.keys(casasLembradas).length) salvarSegredos({ casasLembradas });
+  apagarConfig({ manter: ['casasLembradas'] });
   moradoresCache = permissoesCache = null;
   central.desconectar();
   await session.fromPartition('persist:casa').clearStorageData();
@@ -2346,6 +2709,7 @@ app.whenReady().then(async () => {
   });
   criarBandeja();
   criarJanela();
+  powerMonitor.on('shutdown', () => { saindo = true; }); // Linux e Mac desligando
   iniciarAtualizacao();
   await new Promise((r) => janela.webContents.once('did-finish-load', r));
   try {
@@ -2367,10 +2731,24 @@ app.whenReady().then(async () => {
   setTimeout(() => contexto().catch(() => {}).then(lerEventosPorTras).catch(() => {}), 2 * 60e3);
   setInterval(() => lerEventosPorTras().catch(() => {}), 3600e3);
   ligarPainel().catch((e) => console.log('painel:', e.message));
+  // O resumo do dia, a cada minuto (no dev, só com SOLAR_RESUMO=1, para não mandar duas vezes com o instalado aberto).
+  // SOLAR_RESUMO_AGORA=manha (ou noite) manda o de quem está neste computador uma vez, na hora, para ver.
+  if (!DEV || process.env.SOLAR_RESUMO === '1') setInterval(() => void conferirResumos().catch((e) => console.log('resumo do dia:', e.message)), 60e3);
+  // O lembrete do Duolingo, a cada 15 min (no dev, só com SOLAR_DUOLINGO=1, pelo mesmo motivo).
+  if (!DEV || process.env.SOLAR_DUOLINGO === '1') {
+    setTimeout(() => void conferirDuolingo().catch((e) => console.log('duolingo:', e.message)), 60e3);
+    setInterval(() => void conferirDuolingo().catch((e) => console.log('duolingo:', e.message)), duolingo.CICLO_MS);
+  }
+  const agoraResumo = process.env.SOLAR_RESUMO_AGORA;
+  if (['manha', 'noite'].includes(agoraResumo)) setTimeout(() => void contexto().then(() => {
+    const m = (moradoresCache || []).find((x) => x.id === lerConfig().sessao?.moradorId);
+    return m && mandarResumo(m, agoraResumo);
+  }).catch((e) => console.log('resumo do dia:', e.message)), 20e3);
 });
 
 // Sair (pela janela, pela bandeja ou pelo sistema): para a casa antes de fechar.
 app.on('before-quit', (e) => {
+  saindo = true;
   computador.fechar();
   if (DEV) return central.desconectar(); // a casa continua ligada
   if (desligada) return;

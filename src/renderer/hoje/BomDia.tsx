@@ -6,13 +6,13 @@
 // janela, voltar a ela, tocar ou teclar. A página Hoje tem os botões para abrir quando quiser.
 import { useEffect, useState } from 'react';
 import { Dialogo, Icone } from '../comum';
-import { chamar, type Resposta } from '../solar';
+import { chamar, useEvento, type Resposta } from '../solar';
 import { useCasa } from '../casa/loja';
 import { useAtencao } from '../casa/atencao';
 import { hora, inicioDoDia, maisDias, useAgenda, useAgora } from '../agenda/dados';
 import { iconeDe, nomeDe } from '../tempo/condicoes';
 import { t, LOCAL } from '../idioma';
-import { Linha, diaLocal, vence } from './PaginaHoje';
+import { Linha, abrirEmail, diaLocal, quandoDoEmail, vence, type Emails } from './PaginaHoje';
 
 export type Quando = 'manha' | 'noite';
 export interface ResumoEscolhido { manha: string | null; noite: string | null } // a hora (HH:MM) de cada um, ou null
@@ -36,8 +36,10 @@ export function ResumoDoDia({ quando = 'manha', nome, fechar, irHoje }: { quando
   const atencao = useAtencao();
   const [tarefas, setTarefas] = useState<Tarefas | null>(null);
   const [episodios, setEpisodios] = useState<Episodio[]>([]);
+  const [emails, setEmails] = useState<Emails | null>(null);
   useEffect(() => {
     chamar<Tarefas>('hoje:tarefas').then(setTarefas, () => setTarefas({ ok: false }));
+    chamar<Emails>('gmail:ler').then(setEmails, () => setEmails(null));
     if (!noite) chamar<Resposta & { hoje?: Episodio[] }>('series:ler').then((r) => setEpisodios((r.ok && r.hoje) || []), () => {});
   }, [noite]);
 
@@ -115,6 +117,14 @@ export function ResumoDoDia({ quando = 'manha', nome, fechar, irHoje }: { quando
                 {comTarefas && semData > 0 && <p className="apagado">{semData === 1 ? t('E 1 aberta sem data.') : t('E {n} abertas sem data.', { n: semData })}</p>}
               </section>
             )}
+            {emails?.ok && !emails.semConta && !emails.rede && (
+              <section className="hoje-secao">
+                <h3>{t('E-mails')}<span className="hoje-extra"> · {!emails.naoLidos ? t('nenhum não lido') : emails.naoLidos === 1 ? t('1 não lido') : t('{n} não lidos', { n: emails.mais ? `${emails.naoLidos}+` : emails.naoLidos })}</span></h3>
+                {emails.emails?.length ? (
+                  <ul className="hoje-lista">{emails.emails.slice(0, 5).map((e) => <Linha key={e.id} icone="email" texto={e.assunto} detalhe={e.de} hora={quandoDoEmail(e.quando)} urgente={e.importante} onClick={() => abrirEmail(emails.email, e.id)} titulo={t('Abrir no Gmail')} />)}</ul>
+                ) : <p className="apagado">{t('Caixa de entrada em dia.')}</p>}
+              </section>
+            )}
             {atencao.length > 0 && (
               <section className="hoje-secao">
                 <h3>{t('Atenção')}</h3>
@@ -182,5 +192,11 @@ export default function BomDia({ nome, quem, irHoje }: { nome?: string; quem: st
       document.removeEventListener('visibilitychange', ver);
     };
   }, [quem, escolha]);
+  // Clicou na notificação do Windows (o resumo que o Solar mandou na hora): abre esse, e ele não abre de novo sozinho hoje.
+  useEvento<Quando>('resumo:abrir', (q) => {
+    if (q !== 'manha' && q !== 'noite') return;
+    try { localStorage.setItem(CHAVE + q, `${diaLocal(new Date())}|${quem}`); } catch {}
+    setAberto(q);
+  });
   return aberto ? <ResumoDoDia quando={aberto} nome={nome} fechar={() => setAberto(null)} irHoje={irHoje} /> : null;
 }
